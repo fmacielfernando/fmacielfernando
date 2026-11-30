@@ -51,6 +51,58 @@ Como funciona: o iframe do YouTube fica numa camada `CSS3DRenderer` **atrás** d
 A tela da TV é desenhada com um material que deixa os pixels transparentes, abrindo um "buraco" por onde o vídeo aparece.
 Por isso os robôs que passam na frente da TV continuam cobrindo a imagem.
 
+## Estratégias dos robôs
+
+Cada robô roda uma estratégia clássica (só compra), definida em `backend/estrategias.py`:
+
+| Robô | Estratégia | Mercado |
+|---|---|---|
+| Órion | Cruzamento de médias (9/21) | BTCUSDT, velas de 4h |
+| Vega | Bandas de Bollinger (volta à média) | ETHUSDT 4h |
+| Atlas | Rompimento de canal (máxima de 20 velas) | BTCUSDT 4h |
+| Lyra | Reversão por RSI (sai da sobrevenda) | ETHUSDT 4h |
+| Sírius | Momento MACD | ETHUSDT 4h |
+
+Todas só compram com o preço acima da média de 200 velas (filtro de tendência) e toda posição tem
+**stop**, **alvo** e **tempo máximo**. Cada robô para de abrir posições no dia se perder 3% do capital.
+O robô só age em velas que fecham com ele ligado (não usa sinal antigo ao iniciar), e posições abertas
+ficam no banco: se o servidor reiniciar, ele continua vigiando.
+
+### Modos de operação
+
+```
+bash iniciar.command                 # padrão: papel
+bash iniciar.command --modo sim      # números aleatórios, sem internet
+bash iniciar.command --modo testnet  # ordens reais na Binance de teste
+```
+
+- **papel**: preço real da Binance e ordens simuladas (taxa de 0,1% + deslize). Não precisa de conta.
+- **testnet**: crie chaves em https://testnet.binance.vision (entra com a conta do GitHub) e, no Terminal:
+  `export BINANCE_TESTNET_KEY=...` e `export BINANCE_TESTNET_SECRET=...` antes de iniciar.
+  A testnet tem preços próprios, que às vezes ficam bem diferentes do mercado real.
+- Não há modo com dinheiro real, de propósito.
+
+Com velas de 4h, cada robô opera poucas vezes por semana: na maior parte do tempo eles estão no sofá.
+Isso é esperado (veja o backtest abaixo).
+
+### Backtest
+
+```
+.venv/bin/python backend/backtest.py --dias 365
+```
+
+Simula cada estratégia no histórico real da Binance: o sinal sai no fechamento e a ordem entra na abertura
+seguinte, stop e alvo na mesma vela contam como stop, e há taxa de 0,1% por ordem + 0,02% de deslize.
+A coluna **Sem taxas** mostra quanto as taxas custam e **Segurar** compara com comprar e esperar.
+
+O que os testes mostraram (2 anos, separados em duas metades, num período de queda):
+- em velas de 15m/5m sem filtro, todas perderam muito: ~200 operações por trimestre e as taxas comem tudo;
+- velas de 4h + filtro de tendência perderam bem menos que segurar a moeda, principalmente por ficar fora do mercado na queda;
+- **nenhuma estratégia mostrou lucro consistente**. As poucas positivas tiveram 8 a 16 operações, pouco demais para concluir algo.
+
+Para criar a sua estratégia: copie uma classe em `estrategias.py`, mude `entrar`/`sair`, troque em `ROBOS_ESTRATEGIA`,
+rode o backtest e só depois deixe rodando em papel. Desconfie de qualquer ajuste que só melhore o passado.
+
 ## Histórico
 
 O histórico de operações e a curva do dia ficam guardados e voltam quando você recarrega a página.

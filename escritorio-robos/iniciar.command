@@ -19,4 +19,5 @@ if [ ! -x .venv/bin/python ]; then
 fi
 
 echo "Para desligar o servidor: Ctrl + C nesta janela."
-exec .venv/bin/python backend/servidor.py --abrir "$@"
+# padrão: robôs operando as estratégias com preço real e dinheiro fictício (troque com --modo sim / testnet)
+exec .venv/bin/python backend/servidor.py --abrir --modo papel "$@"

@@ -6,8 +6,12 @@ Ele NÃO opera: só observa. Quem abre e fecha ordens são os seus robôs
 (EAs no MetaTrader 5, scripts Python etc.).
 
 Modos:
-  python servidor.py --modo sim   # dados aleatórios, funciona em qualquer PC
-  python servidor.py --modo mt5   # lê um terminal MetaTrader 5 aberto (só Windows)
+  python servidor.py --modo sim       # dados aleatórios, funciona em qualquer PC
+  python servidor.py --modo papel     # robôs operam de verdade as estratégias, com preço real e ordens simuladas
+  python servidor.py --modo testnet   # idem, com ordens reais na Binance de teste (precisa de chaves)
+  python servidor.py --modo mt5       # lê um terminal MetaTrader 5 aberto (só Windows)
+
+As estratégias ficam em estrategias.py; teste antes com:  python backtest.py
 
 Depois abra:  http://localhost:8000/?ws=auto
 (o próprio servidor entrega a página; servir por http também é o que
@@ -98,13 +102,13 @@ def agora() -> str:
 
 def historico() -> dict:
     robos = {}
-    for r in ROBOS:
-        pnl, ops = banco.resumo_hoje(r["id"])
-        robos[r["id"]] = {
-            "hist": [{k: o[k] for k in ("hora", "lado", "pnl")} for o in banco.operacoes(r["id"], inicio_do_dia(), 10)],
+    for rid in [r["id"] for r in ROBOS]:
+        pnl, ops = banco.resumo_hoje(rid)
+        robos[rid] = {
+            "hist": [{k: o[k] for k in ("hora", "lado", "pnl")} for o in banco.operacoes(rid, inicio_do_dia(), 10)],
             "pnlDia": pnl,
             "opsDia": ops,
-            "dias": [{k: d[k] for k in ("data", "pnl", "ops")} for d in banco.dias(r["id"], 7)],
+            "dias": [{k: d[k] for k in ("data", "pnl", "ops")} for d in banco.dias(rid, 7)],
         }
     return {"tipo": "historico", "curva": banco.curva_hoje(), "robos": robos}
 
@@ -191,6 +195,131 @@ class FonteSimulada:
         return self.e, fechados
 
 
+# ---------------- fonte: robôs operando estratégias (Binance) ----------------
+class FonteBinance:
+    """Cada robô roda sua estratégia: decide em toda vela fechada e vigia stop/alvo a cada poucos segundos."""
+
+    CAPITAL_PAPEL = 1000.0     # capital fictício de cada robô no modo papel
+    LIMITE_PERDA_DIA = 0.03    # robô para de abrir posições no dia se perder 3% do capital
+
+    def __init__(self, banco: Banco, executor):
+        import mercado
+        from estrategias import ROBOS_ESTRATEGIA
+
+        self.mercado, self.banco, self.ex = mercado, banco, executor
+        self.cfg = ROBOS_ESTRATEGIA
+        self.pos = banco.posicoes()          # posições abertas que sobreviveram a um reinício
+        self.velas: dict = {}                 # (simbolo, intervalo) -> (quando buscou, velas)
+        self.preco: dict = {}
+        self.ult_preco = 0.0
+        self.ultima_vela: dict = {}           # robô -> horário da última vela avaliada
+        self.aviso: dict = {}
+        self.erro_conexao = None
+        self.saldo_conta = None
+        self.ult_saldo = 0.0
+        self.e = {}
+        for rid in self.cfg:
+            pnl, ops = banco.resumo_hoje(rid)
+            hist = [{k: o[k] for k in ("hora", "lado", "pnl")} for o in banco.operacoes(rid, inicio_do_dia(), 10)]
+            self.e[rid] = {"pnlDia": pnl, "opsDia": ops, "hist": hist}
+        self.dia = inicio_do_dia()
+
+    def _velas(self, est):
+        chave = (est.simbolo, est.intervalo)
+        quando, velas = self.velas.get(chave, (0, None))
+        prox = velas[-1].t + 2 * self.mercado.MS[est.intervalo] if velas else 0   # quando deve existir vela nova
+        if velas is None or (time.time() * 1000 >= prox and time.time() - quando > 20):
+            velas = self.mercado.velas_recentes(est.simbolo, est.intervalo, est.aquecimento_total + 60, self.ex.base_dados)
+            self.velas[chave] = (time.time(), velas)
+        return velas
+
+    def _comprar(self, rid, est, valor, preco):
+        x = self.ex.comprar(est.simbolo, valor, preco)
+        self.pos[rid] = {"simbolo": est.simbolo, "qtd": x.qtd, "entrada": x.preco, "custo": x.usdt,
+                         "aberta_em": time.time(), "velas": 0, "hora": agora()}
+        self.banco.salvar_posicao(rid, self.pos[rid])
+
+    def _vender(self, rid, preco, motivo):
+        p = self.pos[rid]
+        x = self.ex.vender(p["simbolo"], p["qtd"], preco)
+        pnl = round(x.usdt - p["custo"], 2)
+        lado = f"Compra · {motivo}"
+        self.banco.registrar_operacao(f"{self.ex.nome.lower()}-{uuid.uuid4().hex}", rid, time.time(), lado, pnl)
+        self.banco.salvar_posicao(rid, None)
+        del self.pos[rid]
+        e = self.e[rid]
+        e["pnlDia"] = round(e["pnlDia"] + pnl, 2)
+        e["opsDia"] += 1
+        e["hist"] = ([{"hora": agora(), "lado": lado, "pnl": pnl}] + e["hist"])[:10]
+        return pnl
+
+    def passo(self):
+        fechados = []
+        if inicio_do_dia() != self.dia:
+            self.dia = inicio_do_dia()
+            for e in self.e.values():
+                e.update(pnlDia=0.0, opsDia=0, hist=[])
+        if time.time() - self.ult_preco > 3:
+            try:
+                self.preco = self.mercado.precos([c["estrategia"].simbolo for c in self.cfg.values()], self.ex.base_dados)
+                self.ult_preco = time.time()
+                self.erro_conexao = None
+            except Exception as erro:
+                self.erro_conexao = f"sem conexão com a Binance ({type(erro).__name__})"
+        if time.time() - self.ult_saldo > 30:
+            try:
+                self.saldo_conta = self.ex.saldo_usdt()
+            except Exception:
+                pass
+            self.ult_saldo = time.time()
+
+        for rid, cfg in self.cfg.items():
+            est, valor = cfg["estrategia"], cfg["valor"]
+            try:
+                velas = self._velas(est)
+                preco = self.preco.get(est.simbolo)
+                limite = self.e[rid]["pnlDia"] <= -self.LIMITE_PERDA_DIA * self.CAPITAL_PAPEL
+                aviso = "limite de perda do dia atingido: sem novas compras hoje" if limite and rid not in self.pos else None
+                if velas and velas[-1].t != self.ultima_vela.get(rid):
+                    primeira = rid not in self.ultima_vela
+                    self.ultima_vela[rid] = velas[-1].t
+                    ind = est.indicadores(velas)
+                    i = len(velas) - 1
+                    if rid in self.pos:
+                        self.pos[rid]["velas"] += 0 if primeira else 1
+                        if not primeira and est.sair(ind, i) and preco:
+                            fechados.append((rid, self._vender(rid, preco, "sinal")))
+                    elif not primeira and preco and est.pode_entrar(ind, i):
+                        # só age em velas que fecharam com o robô ligado (não usa sinal antigo ao iniciar)
+                        if not limite:
+                            self._comprar(rid, est, valor, preco)
+                p = self.pos.get(rid)
+                if p and preco:
+                    if preco <= p["entrada"] * (1 - est.stop):
+                        fechados.append((rid, self._vender(rid, preco, "stop")))
+                    elif preco >= p["entrada"] * (1 + est.alvo):
+                        fechados.append((rid, self._vender(rid, preco, "alvo")))
+                    elif p["velas"] >= est.max_velas:
+                        fechados.append((rid, self._vender(rid, preco, "tempo")))
+                self.aviso[rid] = aviso
+            except Exception as erro:
+                self.aviso[rid] = f"erro: {erro}"[:160]
+
+        estado = {}
+        for rid, cfg in self.cfg.items():
+            est, p, e = cfg["estrategia"], self.pos.get(rid), self.e[rid]
+            preco = self.preco.get(est.simbolo)
+            aberto = None
+            if p:
+                atual = p["qtd"] * (preco or p["entrada"]) * (1 - self.ex.taxa)
+                aberto = {"lado": "Compra", "pnl": round(atual - p["custo"], 2), "hora": p["hora"]}
+            saldo = self.saldo_conta if self.saldo_conta is not None else self.CAPITAL_PAPEL + self.banco.total_geral(rid)
+            estado[rid] = {**e, "saldo": round(saldo, 2), "aberto": aberto, "aviso": self.erro_conexao or self.aviso.get(rid),
+                           "conta": f"{self.ex.nome} · {est.simbolo} {est.intervalo}",
+                           "estrategia": est.resumo(), "regras": est.regras()}
+        return estado, fechados
+
+
 # ---------------- fonte: MetaTrader 5 ----------------
 class FonteMT5:
     def __init__(self, banco: Banco):
@@ -250,7 +379,12 @@ class FonteMT5:
 async def laco():
     ultimo_ponto = 0.0
     while True:
-        estado, fechados = fonte.passo()
+        try:
+            estado, fechados = await asyncio.to_thread(fonte.passo)  # a Binance responde pela rede: fora do laço principal
+        except Exception as erro:
+            print("erro no passo:", erro)
+            await asyncio.sleep(2)
+            continue
         robos = [{"id": rid, **dados} for rid, dados in estado.items()]
         await transmitir({"tipo": "estado", "robos": robos})
         for rid, p in fechados:
@@ -275,13 +409,20 @@ def porta_livre(inicial: int) -> int:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--modo", choices=["sim", "mt5"], default="sim")
+    ap.add_argument("--modo", choices=["sim", "papel", "testnet", "mt5"], default="sim")
     ap.add_argument("--porta", type=int, default=8000)
     ap.add_argument("--abrir", action="store_true", help="abre o navegador sozinho")
     ap.add_argument("--banco", default=str(PASTA / "historico.db"), help="arquivo SQLite do histórico")
     args = ap.parse_args()
     banco = Banco(args.banco)
-    fonte = FonteMT5(banco) if args.modo == "mt5" else FonteSimulada(banco)
+    if args.modo == "mt5":
+        fonte = FonteMT5(banco)
+    elif args.modo in ("papel", "testnet"):
+        import corretora
+        fonte = FonteBinance(banco, corretora.Papel() if args.modo == "papel" else corretora.TestnetBinance())
+        print(f"Modo {args.modo}: robôs operando as estratégias de estrategias.py")
+    else:
+        fonte = FonteSimulada(banco)
 
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")

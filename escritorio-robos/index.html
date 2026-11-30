@@ -58,6 +58,8 @@ td[colspan]{text-align:left;color:var(--mute)}
 #fechar{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
 #fSeguir{margin-top:14px;width:100%;height:44px;border-radius:10px;border:1.5px solid var(--edge);background:rgba(232,195,90,.12);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #fSeguir:hover,#fechar:hover{background:rgba(232,195,90,.22)}
+#fEstrNome{color:var(--ink)!important;font-weight:600}
+#fAviso{color:var(--gold);margin-top:8px}
 #fApagar{display:block;margin-top:4px;padding:10px 0;border:0;background:none;color:var(--mute);font:500 12px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 #fApagar.armado{color:var(--down)}
 .nota{font-size:12px;color:var(--mute);margin-top:10px}
@@ -118,6 +120,8 @@ td[colspan]{text-align:left;color:var(--mute)}
   <button id="fechar" aria-label="Fechar ficha">×</button>
   <div class="fh"><span id="fDot"></span><h2 id="fNome">Robô</h2></div>
   <p id="fConta"></p>
+  <div id="fEstr" hidden><h3>Estratégia</h3><p id="fEstrNome"></p><p class="nota" id="fRegras"></p></div>
+  <p class="nota" id="fAviso" hidden></p>
   <div class="fgrid">
     <div><small>Status</small><b id="fStatus">—</b></div>
     <div><small>Saldo</small><b id="fSaldo">—</b></div>
@@ -248,7 +252,15 @@ function iniciarWS(url) {
       curva.length = 0; curva.push(...(m.curva || []).map(v => +v || 0));
       Object.entries(m.robos || {}).forEach(([id, x]) => { if (estado[id]) Object.assign(estado[id], x); });
     }
-    if (m.tipo === 'estado') { (m.robos || []).forEach(x => { if (estado[x.id]) Object.assign(estado[x.id], x); }); empurrarCurva(); }
+    if (m.tipo === 'estado') {
+      (m.robos || []).forEach(x => {
+        if (!estado[x.id]) return;
+        Object.assign(estado[x.id], x);
+        const i = ROBOS.findIndex(r => r.id === x.id);
+        if (typeof x.conta === 'string' && x.conta !== ROBOS[i].conta) { ROBOS[i].conta = x.conta; if (placas[i]) desenharPlaca(i); }
+      });
+      empurrarCurva();
+    }
     if (m.tipo === 'fechou' && estado[m.id]) aoFechar.forEach(f => f(m.id, m.pnl));
   };
   ws.onclose = () => setTimeout(() => iniciarWS(url), 3000);
@@ -352,6 +364,17 @@ caixa(34, 1.1, .08, new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparen
 caixa(34, .08, .14, ouro, 0, 1.12, 13.9);
 
 // ----- mesas de operação -----
+const placas = [];
+function desenharPlaca(i) {
+  const { g, t } = placas[i];
+  g.fillStyle = '#3a1f12'; g.fillRect(0, 0, 512, 96);
+  g.strokeStyle = '#d8b25a'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
+  g.fillStyle = '#f1d27a'; g.textAlign = 'center';
+  let tam = 38; const txt = ROBOS[i].nome + ' · ' + ROBOS[i].conta;
+  do { g.font = `700 ${tam}px ${FONTE}`; tam -= 2; } while (g.measureText(txt).width > 480 && tam > 18);
+  g.fillText(txt, 256, 62);
+  t.needsUpdate = true;
+}
 const MESA_X = [-14.4, -11.2, -8, -4.8, -1.6];
 const monitores = [];
 const madeiraMesa = M(0x6e2f1c, { roughness: .5 });
@@ -377,11 +400,7 @@ MESA_X.forEach((x, i) => {
   tela(.96, .57, mt, 0, 1.62, -.03, Math.PI, mon);
   // placa com o nome na frente da mesa
   const pl = texCanvas(512, 96);
-  pl.g.fillStyle = '#3a1f12'; pl.g.fillRect(0, 0, 512, 96);
-  pl.g.strokeStyle = '#d8b25a'; pl.g.lineWidth = 6; pl.g.strokeRect(4, 4, 504, 88);
-  pl.g.fillStyle = '#f1d27a'; pl.g.font = `700 38px ${FONTE}`; pl.g.textAlign = 'center';
-  pl.g.fillText(ROBOS[i].nome + ' · ' + ROBOS[i].conta, 256, 62);
-  pl.t.needsUpdate = true;
+  placas.push(pl); desenharPlaca(i);
   tela(2, .38, telaMat(pl.t), x, .62, -9.62);
   monitores.push(tx);
   const lamp = new THREE.PointLight(0xffd9a0, .35, 6); lamp.position.set(x, 3.2, -9.5); scene.add(lamp);
@@ -705,6 +724,9 @@ function abrirFicha(i) { fichaAberta = i; $('#ficha').hidden = false; preencherF
 function preencherFicha() {
   const d = ROBOS[fichaAberta], e = estado[d.id];
   $('#fNome').textContent = d.nome; $('#fConta').textContent = d.conta;
+  $('#fEstr').hidden = !e.estrategia;
+  if (e.estrategia) { $('#fEstrNome').textContent = e.estrategia; $('#fRegras').textContent = e.regras || ''; }
+  $('#fAviso').hidden = !e.aviso; $('#fAviso').textContent = e.aviso ? 'Atenção: ' + e.aviso : '';
   $('#fDot').style.background = '#' + d.cor.toString(16).padStart(6, '0');
   $('#fStatus').textContent = statusTxt(e);
   $('#fSaldo').textContent = saldoFmt(e.saldo);
