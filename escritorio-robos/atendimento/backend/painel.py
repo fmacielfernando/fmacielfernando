@@ -230,7 +230,7 @@ def registrar_painel(app: FastAPI, servicos: list):
         for s in servicos:
             out.append({"slug": s.slug, "nome": s.neg["nome"], "ramo": s.neg.get("ramo", "salao"),
                         "atendente": s.neg.get("atendente", ""), "modo": s.at.modo, "provedor": s.at.provedor,
-                        "whatsapp": bool(s.wa), "andar": "#loja" if s.slug == "loja" else "#atendimento",
+                        "whatsapp": bool(s.wa), "andar": {"loja": "#loja", "consultorio": "#consultorio"}.get(s.slug, "#atendimento"),
                         "erro_ia": s.at.erro_ia})
         return {"negocios": out}
 
@@ -258,6 +258,7 @@ def registrar_painel(app: FastAPI, servicos: list):
             d["servicos"] = [{"id": x["id"], "nome": x["nome"], "preco": x["preco"], "duracao": x["duracao"]} for x in n.get("servicos", [])]
             d["retorno_dias"] = n.get("retorno_dias", 35)
             d["retorno_por_dia"] = n.get("retorno_por_dia", 10)
+            d["convenios"] = n.get("convenios", [])
             d["pix_chave"] = n.get("pix_chave", "")
             d["sinal_percentual"] = n.get("sinal_percentual", 0)
             d["sinal_a_partir_de"] = n.get("sinal_a_partir_de", 150)
@@ -304,6 +305,8 @@ def registrar_painel(app: FastAPI, servicos: list):
                     novo[k] = int(_num(d[k], n.get(k, 0), lo, hi))
             if "pix_chave" in d:
                 novo["pix_chave"] = _texto(d["pix_chave"], 120)
+            if isinstance(d.get("convenios"), list) and n.get("ramo") == "consultorio":
+                novo["convenios"] = [_texto(c, 60) for c in d["convenios"] if _texto(c)][:40]
         if n.get("ramo") != "loja" and isinstance(d.get("servicos"), list):
             antigos = {x["id"]: x for x in n.get("servicos", [])}
             lista, usados = [], set()

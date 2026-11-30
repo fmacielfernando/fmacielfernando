@@ -254,6 +254,27 @@ Mesmos robôs e mesmo servidor do 2º andar, agora vendendo material de constru�
 - Quando tiver a loja de verdade: troque as planilhas pelas suas (pode exportar do sistema da loja em CSV) e o
   `negocio.json`. Para ligar direto no sistema da loja, troque só a leitura da planilha em `atendimento/backend/loja.py`.
 
+## 4º andar: consultório odontológico
+
+Mesma agenda do salão, com as regras de uma clínica. Pasta `consultorio/` (dados de exemplo; troque pelos reais no painel).
+
+- **Robôs:** Clara (recepção e convênios), Davi (agenda e lista de espera), Íris (avaliação e convênios), Téo (confirmações) e
+  você (dentista).
+- **Avaliação primeiro:** tratamentos marcados com `"so_com_avaliacao": true` (restauração, clareamento...) só são agendados
+  depois de uma consulta de avaliação; o preço aparece como "após avaliação" (`preco_texto`). O robô não dá diagnóstico nem
+  orça tratamento pelo WhatsApp.
+- **Urgência:** dor forte, inchaço, sangramento, dente quebrado ou batida vão na hora para você (🚨 no Telegram), com
+  orientação de procurar pronto-socorro nos casos graves.
+- **Convênios:** lista editável no Cérebro; o robô informa quais aceita e nunca promete cobertura.
+- **Confirmação dupla:** lembrete na véspera e, para quem não confirmou, de novo no dia (`confirmar_no_dia`), com botões.
+- **Retorno por procedimento:** `retorno_dias` em cada serviço (limpeza a cada 180 dias, manutenção de aparelho a cada 30).
+  A mensagem tem tom de cuidado ("já faz 6 meses desde a sua limpeza... quer que eu veja um horário para a sua revisão?"),
+  sem promoção, como pedem os conselhos profissionais.
+- **Privacidade:** dado de saúde é sensível. O robô não pede detalhes clínicos além do necessário para marcar, as conversas
+  ficam guardadas por 90 dias e o prontuário continua no sistema da clínica.
+- Webhook da Meta: `https://SEU-ENDERECO/webhook/whatsapp-consultorio`. Também aparece na demonstração (`/demo`).
+- **Antes de vender para clínicas:** confira as regras de publicidade do CFO (e do CFM, para médicos) com um profissional.
+
 ## Avisos no Telegram
 
 O servidor avisa no celular quando um robô compra ou vende (com o resultado), quando um stop é acionado,

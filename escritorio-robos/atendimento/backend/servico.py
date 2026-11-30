@@ -58,7 +58,11 @@ class Servico:
             self.at = AtendenteLoja(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
         else:
             self.ag = Agenda(os.path.join(pasta_dados, "atendimento.db" if slug == "atendimento" else f"{slug}.db"), self.neg)
-            self.at = Atendente(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
+            if self.neg.get("ramo") == "consultorio":
+                from consultorio import AtendenteConsultorio
+                self.at = AtendenteConsultorio(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
+            else:
+                self.at = Atendente(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
         self.autorizado = autorizado
         self.clientes: set[WebSocket] = set()
         self.robos = {r: {"status": "livre", "cliente": None, "ultima": "", "ate": 0.0} for r in self.at.ROBOS_FUNCOES}
@@ -215,10 +219,14 @@ class Servico:
     def texto_retorno(self, a: dict) -> str:
         primeiro = (a["nome"] or "").split()[0] if a.get("nome") else ""
         semanas = max(1, round(a["dias"] / 7))
+        tempo = f"{max(2, round(a['dias'] / 30))} meses" if a["dias"] >= 60 else f"{semanas} semanas"
         servico = f" do seu {a['servico_nome'].lower()}" if a.get("servico_nome") else ""
         com = f" com {a['profissional']}" if a.get("profissional") else ""
+        if self.neg.get("ramo") == "consultorio":              # tom de cuidado, não de propaganda
+            return (f"Olá{', ' + primeiro if primeiro else ''}! Aqui é a {self.neg.get('atendente', 'recepção')}, do {self.neg['nome']}. "
+                    f"Já faz {tempo} desde a sua {a['servico_nome'].lower()}{com}. Quer que eu veja um horário para a sua revisão?")
         return (f"Oi{', ' + primeiro if primeiro else ''}! Aqui é a {self.neg.get('atendente', 'equipe')} do {self.neg['nome']} 😊 "
-                f"Já faz umas {semanas} semanas{servico}{com}. Quer que eu veja um horário para você esta semana?")
+                f"Já faz umas {tempo}{servico}{com}. Quer que eu veja um horário para você esta semana?")
 
     def chamar_de_volta(self) -> int:
         """Convida quem não vem há N dias (negocio.json: retorno_dias; 0 desliga). Só no horário do salão."""
@@ -416,6 +424,21 @@ class Servico:
                 continue
             self._aviso("lembretes", "lembrete", a["telefone"], a["nome"], txt)
 
+    def confirmacao_no_dia(self):
+        """Consultório (negocio.json: confirmar_no_dia): quem não confirmou na véspera recebe uma última confirmação no dia."""
+        if not self.neg.get("confirmar_no_dia") or not self.ag.aberto_agora():
+            return
+        for a in self.ag.precisam_confirmacao_dia():
+            primeiro = a["nome"].split()[0]
+            txt = f"Bom dia, {primeiro}! Sua {a['servico_nome'].lower()} com {a['profissional']} é hoje às {a['inicio'][11:]}. Continua de pé?"
+            r = self._enviar_proativo(a["telefone"], txt, "modelo_lembrete", [primeiro, a["servico_nome"], f"hoje às {a['inicio'][11:]}"],
+                                      self.BOTOES_LEMBRETE)
+            if r == "falhou":
+                continue
+            self.ag.marcar_lembrete2(a["id"])
+            if r == "enviado":
+                self._aviso("lembretes", "lembrete", a["telefone"], a["nome"], txt)
+
     # ---------- lista de espera: abriu vaga, avisa quem estava esperando ----------
     def oferecer_vagas(self) -> int:
         if hasattr(self.ag, "para_cobrar") or not self.ag.aberto_agora():
@@ -548,6 +571,7 @@ class Servico:
                     await asyncio.to_thread(self.chamar_de_volta)
                     await asyncio.to_thread(self.cobrar_de_novo)
                     await asyncio.to_thread(self.oferecer_vagas)
+                    await asyncio.to_thread(self.confirmacao_no_dia)
                     await asyncio.to_thread(self.conferir_paradas)
                     await asyncio.to_thread(self.relatorio_automatico)
                     if self.demo and time.time() - getattr(self, "_limpou", 0) > 3600:

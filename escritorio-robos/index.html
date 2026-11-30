@@ -131,6 +131,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 #demoBoas .opcoes{display:grid;gap:10px}
 #demoBoas button{min-height:52px;border-radius:12px;border:1.5px solid #25d366;background:#0b2a1c;color:#eafff2;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;text-align:left;padding:8px 14px}
 #demoBoas button.loja{border-color:#ff8c1a;background:#2a1806}
+#demoBoas button.odonto{border-color:#2bb3e6;background:#062433}
 #demoBoas button small{display:block;font-weight:400;color:#a9b6c9;font-size:12.5px}
 #demoBoas .nota{font-size:12px;color:#8f9bc4;margin:14px 0 0}
 @media(max-width:640px){#demoCta{left:16px!important;transform:none!important;font-size:13px!important;padding:8px 12px!important}}
@@ -155,7 +156,8 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
 @media(max-width:640px){
 #elevador{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 108px);transform:none;flex-direction:row}
 #elevador span{display:none}
-#elevador button{width:auto;min-width:96px}
+#elevador{left:max(16px,env(safe-area-inset-left,0px))}
+#elevador button{width:auto;min-width:0;flex:1;font-size:11px;padding:4px 3px}
 #simPainel{left:0;right:0;bottom:0;width:auto;height:70%;border-radius:18px 18px 0 0}
 #legenda2,#ficha2{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62%;border-radius:18px 18px 0 0}
 }
@@ -194,6 +196,7 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
   <button type="button" data-andar="1" class="sel" aria-pressed="true">Terraço<br>Criptos</button>
   <button type="button" data-andar="2" aria-pressed="false">2º andar<br>Salão</button>
   <button type="button" data-andar="3" aria-pressed="false">3º andar<br>Loja</button>
+  <button type="button" data-andar="4" aria-pressed="false">4º andar<br>Consultório</button>
 </nav>
 <header id="hud2" hidden>
   <div class="card"><small id="h2r1">Clientes hoje</small><strong id="h2v1">0</strong><span class="sub" id="h2s1"></span></div>
@@ -216,6 +219,7 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
   <div class="opcoes">
     <button type="button" data-demo="2">✂️ Salão de beleza<small>Pergunte preços, peça um horário, tire dúvidas</small></button>
     <button type="button" data-demo="3" class="loja">🧱 Loja de material de construção<small>Peça um orçamento: "piso para uma sala de 4 por 5"</small></button>
+    <button type="button" data-demo="4" class="odonto">🦷 Consultório odontológico<small>Pergunte sobre convênios, marque uma avaliação ou limpeza</small></button>
   </div>
   <p class="nota">Negócios e dados de exemplo. As conversas da demonstração são apagadas em 24 horas.</p>
 </div></div>
@@ -1146,9 +1150,19 @@ const ANDARES = {
          { id: 'entregas', nome: 'Lia', funcao: 'Entregas', cor: 0xff6b6b, corNome: 'coral', faz: 'Calcula o frete pelo bairro e pelo peso (carro ou caminhão), aplica frete grátis acima do valor da loja e informa o prazo.' },
          { id: 'humano', nome: 'Seu Zé', funcao: 'Vendedor', cor: 0xd9d9e6, corNome: 'prata', faz: 'O vendedor de verdade: entra para desconto acima do limite, pedido grande ou de empresa e negociação. Levanta a mão quando precisa de você.' },
        ] },
+  4: { y: -180, slug: 'consultorio', titulo: 'Recepção do consultório', destaque: '#2bb3e6', destaqueHex: 0x2bb3e6, tvFundo: ['#0a3550', '#041826'],
+       parede: 0xf3f7fa, piso: ['#c9d2da', '#a9b4be'], logo: ['SORRISO ODONTOLOGIA', 'consultório odontológico'], hash: '#consultorio',
+       nomeExemplo: 'Sorriso Odontologia', botao: 'Simular paciente', decor: 'consultorio',
+       defs: [
+         { id: 'recepcao', nome: 'Clara', funcao: 'Recepção', cor: 0x19c3d6, corNome: 'ciano', faz: 'Recebe cada mensagem, tira dúvidas sobre o consultório e os convênios, sem dar diagnóstico e sem tom de propaganda.' },
+         { id: 'agenda', nome: 'Davi', funcao: 'Agenda', cor: 0x25d366, corNome: 'verde', faz: 'Consulta os horários de cada dentista, marca, remarca e cancela, e cuida da lista de espera para encaixes.' },
+         { id: 'orcamentos', nome: 'Íris', funcao: 'Avaliação e convênios', cor: 0xffd23f, corNome: 'amarelo', faz: 'Explica cada atendimento e os valores cadastrados. Tratamentos só depois da consulta de avaliação.' },
+         { id: 'lembretes', nome: 'Téo', funcao: 'Confirmações', cor: 0xff6b6b, corNome: 'coral', faz: 'Confirma na véspera e no dia da consulta, e lembra o paciente da revisão a cada 6 meses.' },
+         { id: 'humano', nome: 'Você', funcao: 'Dentista', cor: 0xd9d9e6, corNome: 'prata', faz: 'Entra em urgências (dor, inchaço, sangramento), reclamações e dúvidas sobre tratamento. Levanta a mão até você responder.' },
+       ] },
 };
-const LISTA_ANDARES = [ANDARES[2], ANDARES[3]];
-if (DEMO) { ANDARES[2].slug = 'demo-salao'; ANDARES[3].slug = 'demo-loja'; LISTA_ANDARES.forEach(A => { A.chatDemo = []; }); }
+const LISTA_ANDARES = [ANDARES[2], ANDARES[3], ANDARES[4]];
+if (DEMO) { ANDARES[2].slug = 'demo-salao'; ANDARES[3].slug = 'demo-loja'; ANDARES[4].slug = 'demo-consultorio'; LISTA_ANDARES.forEach(A => { A.chatDemo = []; }); }
 function estadoVazio(A) {
   const robos = {}; A.defs.forEach(d => robos[d.id] = { status: 'livre', cliente: null, ultima: '', hoje: 0 });
   return { modo: 'exemplo', negocio: { nome: A.nomeExemplo }, robos, hud: [], tv: { titulo: '', linhas: [], rodape: '' }, painel: { titulo: '', grande: '', sub: '' }, eventos: [], pendencias: [], chat_sim: {} };
@@ -1163,7 +1177,7 @@ function construirAndar(A) {
   const c = (w, h, d, mat, x, y, z) => caixa(w, h, d, mat, x, y, z, g);
   const pisoT = texMadeira(A.piso[0], A.piso[1]); pisoT.repeat.set(4, 3);
   c(34, .4, 28, M(0xffffff, { map: pisoT }), 0, -.2, 0);
-  const tapete = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), M(A.decor === 'loja' ? 0x5a4a3a : 0x1f5f52)); tapete.rotation.x = -Math.PI / 2; tapete.position.set(8, .01, -8.6); tapete.receiveShadow = true; g.add(tapete);
+  const tapete = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), M(A.decor === 'loja' ? 0x5a4a3a : A.decor === 'consultorio' ? 0x2b6f8f : 0x1f5f52)); tapete.rotation.x = -Math.PI / 2; tapete.position.set(8, .01, -8.6); tapete.receiveShadow = true; g.add(tapete);
   const parede = M(A.parede);
   c(34, 5, .4, parede, 0, 2.5, -13.2); c(.4, 5, 27, parede, 17, 2.5, -.5);
   c(34, .25, .5, M(A.destaqueHex), 0, 4.9, -12.9);
@@ -1191,11 +1205,30 @@ function construirAndar(A) {
     c(2, .25, 2, M(0x8a6a4a), 11, .12, 9);
     for (let a = 0; a < 4; a++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) c(.42, .25, .2, M(0xb5562c), 10.3 + i * .46, .4 + a * .26, 8.3 + j * .46);
     for (let a = 0; a < 3; a++) for (let i = 0; i < 2; i++) c(.9, .32, .6, M(0xc9c1b0), 13.6 + i * 1, .3 + a * .33, 9);
+  } else if (A.decor === 'consultorio') {
+    // sala de atendimento: cadeira odontológica com refletor, armário branco e pia
+    const branco = M(0xf4f7f9), azul = M(0x2bb3e6), cinza = M(0x8a96a3);
+    c(1.2, .5, 1.2, cinza, 12.5, .25, 3.5);                                     // base
+    c(1, .3, 2.4, azul, 12.5, .75, 3.8);                                        // assento
+    const encosto = caixa(1, .3, 1.6, azul, 0, 0, 0, g); encosto.position.set(12.5, 1.35, 2.2); encosto.rotation.x = .9;
+    c(.8, .25, .5, azul, 12.5, 1.95, 1.5);                                      // apoio da cabeça
+    c(.12, 3, .12, cinza, 14.2, 1.5, 2.6); c(1.6, .1, .1, cinza, 13.5, 3, 2.6);   // braço do refletor
+    const luz = caixa(.7, .25, .4, M(0xffffff, { emissive: 0xfff2c0 }), 0, 0, 0, g); luz.position.set(12.8, 2.85, 2.6);
+    c(.8, .9, .6, branco, 14.4, .45, 4.6); c(.9, .05, .7, M(0xdfe6ee), 14.4, .92, 4.6);   // bandeja/mocho
+    c(1.2, 2.4, 3.2, branco, 16.3, 1.2, -1.5); c(1.25, .06, 3.3, M(0xcfd8e0), 16.3, 2.42, -1.5); // armário
+    for (let k = 0; k < 3; k++) c(.06, .6, .9, M(0xb9c4ce), 15.68, .7 + k * .65, -2.5 + k * .9);
+    c(.9, 1, .7, branco, 16.2, .5, 8); c(.6, .1, .4, M(0x9fb5c4), 16.2, 1.02, 8);  // pia
+    const dente = texCanvas(256, 256);
+    { const q = dente.g; q.fillStyle = '#0b4f73'; q.fillRect(0, 0, 256, 256); q.fillStyle = '#ffffff'; q.beginPath();
+      q.moveTo(70, 70); q.bezierCurveTo(70, 30, 120, 40, 128, 60); q.bezierCurveTo(136, 40, 186, 30, 186, 70); q.bezierCurveTo(186, 120, 170, 140, 165, 200);
+      q.bezierCurveTo(160, 225, 140, 220, 138, 190); q.lineTo(128, 150); q.lineTo(118, 190); q.bezierCurveTo(116, 220, 96, 225, 91, 200);
+      q.bezierCurveTo(86, 140, 70, 120, 70, 70); q.fill(); dente.t.needsUpdate = true; }
+    tela(1.6, 1.6, telaMat(dente.t), 16.75, 3.2, 3.5, -Math.PI / 2, g);
   } else {
     c(.9, 1.6, .7, M(0x222831), 16.2, .8, 1); c(.6, .3, .2, M(0x25d366, { emissive: 0x0a5a2a }), 15.85, 1.3, 1);
     c(.6, 1.1, .6, M(0xdfe6ee), 16.2, .55, 4); const gal = mesh(new THREE.CylinderGeometry(.25, .25, .6, 16), M(0x6fc3ff, { transparent: true, opacity: .7 })); gal.position.set(16.2, 1.4, 4); g.add(gal);
   }
-  const sofa = M(A.decor === 'loja' ? 0x5a4636 : 0x2e4a6b, { roughness: .9 });
+  const sofa = M(A.decor === 'loja' ? 0x5a4636 : A.decor === 'consultorio' ? 0x6a8fa8 : 0x2e4a6b, { roughness: .9 });
   c(6.4, .45, 1.2, sofa, 8, .38, -5.5); c(6.4, .9, .32, sofa, 8, .85, -4.95); c(.35, .7, 1.2, sofa, 4.65, .6, -5.5); c(.35, .7, 1.2, sofa, 11.35, .6, -5.5);
   c(1.6, .4, .8, M(0x8a6a4a), 8, .2, -8.6);
   [[-15, 10], [-4, 11]].forEach(([x, z]) => { c(1, .7, 1, M(0xd8cfc0), x, .35, z); const b = mesh(new THREE.IcosahedronGeometry(.8, 0), M(0x3f9a4a, { flatShading: true })); b.position.set(x, 1.4, z); g.add(b); });
@@ -1430,7 +1463,7 @@ function desenharChat() {
   const chave = A.slug + ':' + msgs.length;
   if (box.dataset.n === chave) return;
   box.dataset.n = chave; box.textContent = '';
-  if (!msgs.length) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = A.decor === 'loja' ? 'Escreva como um cliente da loja (ex.: "quanto fica piso para uma sala de 4 por 5?").' : 'Mande "oi" como se fosse um cliente do salão.'; box.append(p); }
+  if (!msgs.length) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = A.decor === 'loja' ? 'Escreva como um cliente da loja (ex.: "quanto fica piso para uma sala de 4 por 5?").' : A.decor === 'consultorio' ? 'Escreva como um paciente (ex.: "vocês atendem Amil Dental? queria marcar uma limpeza").' : 'Mande "oi" como se fosse um cliente do salão.'; box.append(p); }
   msgs.forEach((m, i) => {
     const b = document.createElement('div'); b.className = 'bolha ' + (m.de === 'cliente' ? 'eu' : 'loja'); textoComLinks(b, m.texto);
     const h = document.createElement('small'); h.textContent = m.hora; b.append(h);
@@ -1472,15 +1505,21 @@ function iniciarAndarWS(A, url) {
 const brl = v => 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function exemploAndar(A) {   // sem servidor: conversas fictícias para demonstração
   const e = A.estado;
-  const n = { clientes: 7, msgs: 23, qtd: 4, valor: A.decor === 'loja' ? 4870 : 255 };
-  const roteiros = A.decor === 'loja'
+  const n = { clientes: 7, msgs: 23, qtd: 4, valor: A.decor === 'loja' ? 4870 : A.decor === 'consultorio' ? 680 : 255 };
+  const roteiros = A.decor === 'consultorio'
+    ? [['recepcao', 'Juliana', 'Vocês atendem OdontoPrev?'], ['orcamentos', 'Marcos', 'Quanto custa um clareamento?'],
+       ['agenda', 'Patrícia', 'Queria marcar uma limpeza para sábado'], ['agenda', 'Diego', 'Preciso remarcar minha consulta de quinta'],
+       ['lembretes', 'Fernanda', 'Lembrete: avaliação amanhã às 9h com a Dra. Paula. Confirma?'], ['humano', 'Roberto', 'Estou com muita dor de dente, tem encaixe hoje?']]
+    : A.decor === 'loja'
     ? [['recepcao', 'Marcos', 'Vou reformar o banheiro, 6 m² de piso e parede. O que preciso?'], ['catalogo', 'Juliana', 'Tem porcelanato cinza 60x60?'],
        ['orcamentos', 'Pedro', 'Quantas latas de tinta para 80 m², 2 demãos?'], ['entregas', 'Sandra', 'Quanto fica a entrega no Bela Vista?'],
        ['orcamentos', 'Construtora Silva', 'Fecha o orçamento com 40 sacos de cimento e 3 m³ de areia'], ['humano', 'Roberto', 'Consegue 10% de desconto no Pix?']]
     : [['recepcao', 'Juliana', 'Vocês abrem no sábado?'], ['orcamentos', 'Marcos', 'Quanto custa corte + barba?'],
        ['agenda', 'Patrícia', 'Tem horário amanhã de tarde pra escova?'], ['agenda', 'Diego', 'Quero trocar meu horário de quinta'],
        ['lembretes', 'Fernanda', 'Lembrete: hidratação amanhã às 15:00. Confirma?'], ['humano', 'Roberto', 'Quero falar com o dono sobre o último corte']];
-  const linhas = A.decor === 'loja'
+  const linhas = A.decor === 'consultorio'
+    ? [['08:30', 'Carlos · Limpeza', 'Dra. Paula', true], ['09:00', 'Ana · Avaliação', 'Dr. Marcos', true], ['10:00', 'Bruno · Restauração', 'Dra. Paula', false], ['11:00', 'Lívia · Manutenção de aparelho', 'Dr. Marcos', true], ['14:00', 'Paulo · Avaliação', 'Dra. Paula', false]]
+    : A.decor === 'loja'
     ? [['nº 1021', 'Carlos · Jardim América', 'R$ 1.538,58', true], ['nº 1022', 'Ana · retirada', 'R$ 312,40', false], ['nº 1023', 'Silva · Centro', 'R$ 2.410,00', false], ['nº 1024', 'Rita · Vila Nova', 'R$ 609,02', true]]
     : [['09:30', 'Carlos · Corte masculino', 'Rui', true], ['10:00', 'Ana · Escova', 'Carla', false], ['11:00', 'Bruno · Corte + barba', 'Téo', true], ['14:00', 'Lívia · Hidratação', 'Carla', false], ['16:30', 'Paulo · Corte masculino', 'Rui', true]];
   const montar = () => {
@@ -1488,6 +1527,10 @@ function exemploAndar(A) {   // sem servidor: conversas fictícias para demonstr
       ? [{ rotulo: 'Clientes hoje', valor: String(n.clientes), sub: `${n.msgs} mensagens recebidas` },
          { rotulo: 'Orçado hoje', valor: brl(n.valor), sub: `${n.qtd} orçamentos · ticket médio ${brl(n.valor / n.qtd)}`, cor: 'up' },
          { rotulo: 'Catálogo', valor: '64 produtos', sub: `0 em falta · ${(e.pendencias || []).length} esperando o vendedor`, pequeno: true }]
+      : A.decor === 'consultorio'
+      ? [{ rotulo: 'Pacientes hoje', valor: String(n.clientes), sub: `${n.msgs} mensagens recebidas` },
+         { rotulo: 'Consultas marcadas hoje', valor: brl(n.valor), sub: `${n.qtd} consultas marcadas pelos robôs`, cor: 'up' },
+         { rotulo: 'Agenda de hoje', valor: '5 consultas', sub: `3 confirmadas · ${(e.pendencias || []).length} esperando você`, pequeno: true }]
       : [{ rotulo: 'Clientes hoje', valor: String(n.clientes), sub: `${n.msgs} mensagens recebidas` },
          { rotulo: 'Receita agendada hoje', valor: brl(n.valor), sub: `${n.qtd} horários marcados hoje`, cor: 'up' },
          { rotulo: 'Agenda de hoje', valor: `5 horários · ${brl(395)}`, sub: `3 confirmados · ${(e.pendencias || []).length} esperando você`, pequeno: true }];
@@ -1504,7 +1547,7 @@ function exemploAndar(A) {   // sem servidor: conversas fictícias para demonstr
       setTimeout(() => { r.status = 'livre'; e.pendencias = []; }, 30000); }
     else { r.status = 'atendendo'; r.cliente = cli; r.ultima = txt; setTimeout(() => { if (r.ultima === txt) r.status = 'livre'; }, 25000); }
     r.hoje = (r.hoje || 0) + 1; n.msgs += 2;
-    if (rid === 'orcamentos' || rid === 'agenda') { if (Math.random() < .6) { n.qtd++; n.valor += A.decor === 'loja' ? 640 : 60; } }
+    if (rid === 'orcamentos' || rid === 'agenda') { if (Math.random() < .6) { n.qtd++; n.valor += A.decor === 'loja' ? 640 : A.decor === 'consultorio' ? 120 : 60; } }
     e.eventos.unshift({ ts: new Date().toTimeString().slice(0, 5), robo: rid, tipo: 'resposta', cliente: cli, texto: txt });
     e.eventos.length = Math.min(e.eventos.length, 30);
     montar();
@@ -1535,7 +1578,7 @@ function irAoAndar(n, instantaneo) {
       fichaAberta = null; seguindo = null;
     }
     $('#ficha2').hidden = true; ficha2Aberta = null; $('#simPainel').hidden = true; pendAntes = 0;
-    $('#hud2').hidden = false; $('#simBtn').hidden = false;
+    $('#hud2').hidden = false; $('#simBtn').hidden = false; $('#simBtn').textContent = ANDARES[n].botao || 'Simular cliente';
     $('#legenda2').hidden = innerWidth <= 640; $('#leg2Abrir').hidden = !$('#legenda2').hidden;
     $('#simMsgs').dataset.n = '';
     atualizarAtend();

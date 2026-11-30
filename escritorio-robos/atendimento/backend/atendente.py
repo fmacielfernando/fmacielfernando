@@ -62,6 +62,10 @@ def pede_pessoa(texto: str) -> bool:
     return any(p in t for p in PEDE_PESSOA)
 
 
+def preco_txt(s: dict) -> str:
+    return s.get("preco_texto") or moeda(s["preco"])
+
+
 def moeda(v: float) -> str:
     return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -344,7 +348,7 @@ class Atendente:
             self.aviso("lembretes", "cancelou", telefone, nome, f"{pend['servico_nome']} {pend['quando']} (para remarcar)")
             self.estado_demo[telefone] = {"passo": "servico"}
             return ("Sem problema! Liberei o horário de " + pend["quando"] + ". Qual serviço vamos marcar?\n"
-                    + "\n".join(f"{i} - {s['nome']} ({moeda(s['preco'])})" for i, s in enumerate(self.neg["servicos"], 1)))
+                    + "\n".join(f"{i} - {s['nome']} ({preco_txt(s)})" for i, s in enumerate(self.neg["servicos"], 1)))
         if t in ("sim", "s", "confirmo", "confirmado", "confirmar", "vou sim", "ok", "pode confirmar", "confirmo presenca"):
             self.ag.confirmar(telefone, pend["id"])
             self.aviso("lembretes", "confirmou", telefone, nome, f"{pend['servico_nome']} {pend['quando']}")
@@ -353,6 +357,10 @@ class Atendente:
             self.ag.cancelar(telefone, pend["id"])
             self.aviso("lembretes", "cancelou", telefone, nome, f"{pend['servico_nome']} {pend['quando']}")
             return f"Tudo bem, cancelei seu horário de {pend['quando']}. Quando quiser remarcar é só mandar uma mensagem."
+        return None
+
+    def _bloqueio_agendamento(self, telefone: str, sid: str) -> str | None:
+        """Regra do ramo que impede marcar (ex.: consultório: tratamento só depois da avaliação). None = pode."""
         return None
 
     def _resposta_a_vaga(self, telefone, nome, texto) -> str | None:
@@ -390,6 +398,9 @@ class Atendente:
                 out = {"data": entrada["data"], "dia": dia_bonito(entrada["data"]), "livres": out[:12],
                        "observacao": "lista cortada nos 12 primeiros" if len(out) > 12 else ""}
             elif ferramenta == "agendar":
+                bloqueio = self._bloqueio_agendamento(telefone, entrada["servico_id"])
+                if bloqueio:
+                    return bloqueio, True
                 a = self.ag.agendar(telefone, entrada["nome_cliente"] or nome, entrada["servico_id"], entrada["data"],
                                     entrada["hora"], entrada.get("profissional", ""))
                 self.aviso("agenda", "agendou", telefone, a["nome"], f"{a['servico_nome']} {a['quando']} com {a['profissional']} ({moeda(a['preco'])})")
@@ -530,11 +541,11 @@ class Atendente:
         passo = st["passo"]
         if passo == "menu" and t == "1":
             robo = "orcamentos"
-            linhas = [f"• {s['nome']}: {moeda(s['preco'])} ({s['duracao']} min)" for s in self.neg["servicos"]]
+            linhas = [f"• {s['nome']}: {preco_txt(s)} ({s['duracao']} min)" for s in self.neg["servicos"]]
             resp = "Nossos serviços:\n" + "\n".join(linhas) + "\n\nPara marcar, responda 2."
         elif passo == "menu" and t == "2":
             robo, st = "agenda", {"passo": "servico"}
-            resp = "Qual serviço?\n" + "\n".join(f"{i} - {s['nome']} ({moeda(s['preco'])})" for i, s in enumerate(self.neg["servicos"], 1))
+            resp = "Qual serviço?\n" + "\n".join(f"{i} - {s['nome']} ({preco_txt(s)})" for i, s in enumerate(self.neg["servicos"], 1))
         elif passo == "servico" and t.isdigit() and 1 <= int(t) <= len(self.neg["servicos"]):
             robo = "agenda"
             s = self.neg["servicos"][int(t) - 1]
@@ -555,6 +566,8 @@ class Atendente:
             robo = "agenda"
             st.update(passo="confirmar", nome=texto.strip()[:40])
             resp = self._resumo_demo(st)
+        elif passo == "confirmar" and t in ("sim", "s", "confirmar", "ok") and self._bloqueio_agendamento(telefone, st["servico"]):
+            robo, resp, st = "agenda", self._bloqueio_agendamento(telefone, st["servico"]) + " Responda 2 para marcar.", {"passo": "menu"}
         elif passo == "confirmar" and t in ("sim", "s", "confirmar", "ok"):
             robo = "agenda"
             try:
@@ -593,7 +606,7 @@ class Atendente:
     def _resumo_demo(self, st) -> str:
         s = self.ag.servico(st["servico"])
         return (f"Confirma? {s['nome']} na {dia_bonito(st['data'])} às {st['hora']}, para {st['nome']} "
-                f"({moeda(s['preco'])}). Responda SIM para marcar.")
+                f"({preco_txt(s)}). Responda SIM para marcar.")
 
     def _botoes_demo(self, telefone, st):
         if st.get("passo") == "confirmar":

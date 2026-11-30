@@ -62,7 +62,8 @@ class Agenda:
             """
         )
         colunas = {r[1] for r in self.con.execute("PRAGMA table_info(agendamentos)")}
-        for col, tipo in (("sinal", "REAL NOT NULL DEFAULT 0"), ("sinal_pago", "INTEGER NOT NULL DEFAULT 0"), ("origem", "TEXT")):
+        for col, tipo in (("sinal", "REAL NOT NULL DEFAULT 0"), ("sinal_pago", "INTEGER NOT NULL DEFAULT 0"), ("origem", "TEXT"),
+                          ("lembrete2", "INTEGER NOT NULL DEFAULT 0")):
             if col not in colunas:                  # bancos antigos: colunas novas
                 self.con.execute(f"ALTER TABLE agendamentos ADD COLUMN {col} {tipo}")
         self.con.commit()
@@ -210,6 +211,20 @@ class Agenda:
         return [self._fmt(r) for r in rows
                 if datetime.strptime(r["criado_em"], FMT) <= agora - timedelta(hours=3)]
 
+    def precisam_confirmacao_dia(self, horas: int = 4) -> list[dict]:
+        """No dia: horários que receberam o lembrete da véspera e ainda não foram confirmados, nas próximas N horas."""
+        agora = self.agora()
+        with self.trava:
+            rows = self.con.execute(
+                "SELECT * FROM agendamentos WHERE status = 'marcado' AND lembrete = 1 AND lembrete2 = 0 AND inicio > ? AND inicio <= ?",
+                ((agora + timedelta(minutes=60)).strftime(FMT), (agora + timedelta(hours=horas)).strftime(FMT))).fetchall()
+        return [self._fmt(r) for r in rows]
+
+    def marcar_lembrete2(self, aid: int):
+        with self.trava:
+            self.con.execute("UPDATE agendamentos SET lembrete2 = 1 WHERE id = ?", (aid,))
+            self.con.commit()
+
     def marcar_lembrete(self, aid: int):
         with self.trava:
             self.con.execute("UPDATE agendamentos SET lembrete = 1 WHERE id = ?", (aid,))
@@ -332,10 +347,12 @@ class Agenda:
     def para_retorno(self, dias: int, por_dia: int = 10) -> list[dict]:
         """Clientes cujo último atendimento foi há pelo menos N dias, sem horário futuro, que não receberam convite
         nos últimos N dias e não conversaram na última semana. No máximo `por_dia` convites por dia."""
-        if not dias or dias <= 0:
+        ciclos = [int(s["retorno_dias"]) for s in self.neg.get("servicos", []) if s.get("retorno_dias")]
+        if (not dias or dias <= 0) and not ciclos:
             return []
+        menor = min([d for d in [dias] + ciclos if d and d > 0])
         agora = self.agora()
-        corte = (agora - timedelta(days=dias)).strftime(FMT)
+        corte = (agora - timedelta(days=menor)).strftime(FMT)
         hoje = agora.strftime("%Y-%m-%d")
         with self.trava:
             ja_hoje = self.con.execute("SELECT COUNT(*) FROM retornos WHERE enviado_em LIKE ?", (f"{hoje}%",)).fetchone()[0]
@@ -358,10 +375,19 @@ class Agenda:
                 continue
             d = dict(r)
             try:
-                d["servico_nome"] = self.servico(d["servico"])["nome"]
+                s = self.servico(d["servico"])
+                d["servico_nome"] = s["nome"]
+                ciclo = int(s.get("retorno_dias") or dias or 0)       # limpeza a cada 180 dias, aparelho a cada 30...
             except ErroAgenda:
-                d["servico_nome"] = ""
+                d["servico_nome"], ciclo = "", int(dias or 0)
             d["dias"] = (agora - datetime.strptime(d["inicio"], FMT)).days
+            if not ciclo or d["dias"] < ciclo:
+                continue
+            with self.trava:
+                recente = self.con.execute("SELECT 1 FROM retornos WHERE telefone = ? AND enviado_em >= ?",
+                                           (d["telefone"], (agora - timedelta(days=ciclo)).strftime(FMT))).fetchone()
+            if recente:
+                continue
             out.append(d)
             if len(out) >= vagas:
                 break
@@ -582,6 +608,20 @@ class Agenda:
         n = self.numeros_do_dia()
         brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
         dia = self.do_dia()
+        if self.neg.get("ramo") == "consultorio":
+            return {
+                "hud": [
+                    {"rotulo": "Pacientes hoje", "valor": str(n["clientes_hoje"]), "sub": f"{n['mensagens_hoje']} mensagens recebidas"},
+                    {"rotulo": "Consultas marcadas hoje", "valor": brl(n["receita_agendada"]), "sub": f"{n['agendados_hoje']} consultas marcadas pelos robôs", "cor": "up"},
+                    {"rotulo": "Agenda de hoje", "valor": f"{n['horarios_hoje']} consultas", "sub": f"{n['confirmados']} confirmadas · {pendencias} esperando você", "pequeno": True},
+                ],
+                "tv": {"titulo": "CONSULTAS DE HOJE", "vazio": "Nenhuma consulta marcada ainda hoje.",
+                       "linhas": [{"a": a["inicio"][11:], "b": f"{a['nome'].split()[0]} · {a['servico_nome']}", "c": a["profissional"],
+                                   "ok": a["status"] == "confirmado"} for a in dia],
+                       "rodape": f"{n['horarios_hoje']} consultas hoje · {n['confirmados']} confirmadas"},
+                "painel": {"titulo": "CONSULTÓRIO · marcado hoje pelos robôs", "grande": brl(n["receita_agendada"]),
+                           "sub": f"{n['agendados_hoje']} consultas marcadas · {n['clientes_hoje']} pacientes atendidos · {pendencias} esperando você"},
+            }
         return {
             "hud": [
                 {"rotulo": "Clientes hoje", "valor": str(n["clientes_hoje"]), "sub": f"{n['mensagens_hoje']} mensagens recebidas"},

@@ -18,6 +18,10 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1418;--card:#182027;--ink:#e8edf1;--mute:#9aa8b4;--linha:#2a3540;--cor:#3ccf86;--cor-fundo:#16352a;--alerta:#ffb366;--alerta-fundo:#3a2a14;--erro:#ff8a80;--erro-fundo:#3a1c1c;--campo:#10171c;--sombra:0 1px 2px rgba(0,0,0,.4);--topo1:#0a3a24;--topo2:#0f5c37;--chat:#0b141a;--eu:#005c4b;--eu-ink:#e9edef}}
 :root[data-theme="dark"]{--bg:#0f1418;--card:#182027;--ink:#e8edf1;--mute:#9aa8b4;--linha:#2a3540;--cor:#3ccf86;--cor-fundo:#16352a;--alerta:#ffb366;--alerta-fundo:#3a2a14;--erro:#ff8a80;--erro-fundo:#3a1c1c;--campo:#10171c;--sombra:0 1px 2px rgba(0,0,0,.4);--topo1:#0a3a24;--topo2:#0f5c37;--chat:#0b141a;--eu:#005c4b;--eu-ink:#e9edef}
 body.loja{--cor:#d96a00;--cor-fundo:#fff0e0;--topo1:#8a3d00;--topo2:#d96a00}
+body.consultorio{--cor:#0b84b8;--cor-fundo:#e3f3fa;--topo1:#0b4f73;--topo2:#1690c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.consultorio{--cor:#5cc6f2;--cor-fundo:#12303f;--topo1:#08324a;--topo2:#0e5f85}}
+:root[data-theme="dark"] body.consultorio{--cor:#5cc6f2;--cor-fundo:#12303f;--topo1:#08324a;--topo2:#0e5f85}
+body.consultorio .sem.dinheiro{background:linear-gradient(135deg,#0b4f73,#1690c4)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.loja{--cor:#ff9d3c;--cor-fundo:#3a2814;--topo1:#4a2200;--topo2:#7a3a00}}
 :root[data-theme="dark"] body.loja{--cor:#ff9d3c;--cor-fundo:#3a2814;--topo1:#4a2200;--topo2:#7a3a00}
 *{box-sizing:border-box}
@@ -327,11 +331,16 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <div id="cHorario"></div>
     </div>
     <div class="card" id="cardServicos" hidden>
-      <h2>Serviços e preços</h2>
+      <h2 id="tituloServicos">Serviços e preços</h2>
       <p class="ajuda">Serviço novo é oferecido por todos os profissionais.</p>
       <div class="cab-serv"><span>Serviço</span><span>Preço (R$)</span><span>Minutos</span><span></span></div>
       <div id="cServicos"></div>
       <button class="btn sec peq" id="addServico" type="button">+ Adicionar serviço</button>
+    </div>
+    <div class="card" id="cardConvenios" hidden>
+      <h2>Convênios aceitos</h2>
+      <p class="ajuda">Um por linha. O robô diz quais aceita, mas nunca promete cobertura: avisa que a recepção confere com o plano.</p>
+      <textarea id="cConvenios" style="min-height:90px"></textarea>
     </div>
     <div class="card" id="cardRetorno" hidden>
       <h2>Chamar clientes de volta</h2>
@@ -550,6 +559,7 @@ const el = (tag, props = {}, ...filhos) => {
 };
 const negAtual = () => negocios.find(n => n.slug === atual);
 
+const icone = r => r === 'loja' ? '🧱 ' : r === 'consultorio' ? '🦷 ' : '✂️ ';
 // ---------------- início ----------------
 async function iniciar() {
   try { negocios = (await api('/api/painel/negocios')).negocios; }
@@ -557,7 +567,7 @@ async function iniciar() {
   if (!negocios.length) { $('#semServidor').hidden = false; $('#semServidor h2').textContent = 'Nenhum negócio ligado no servidor'; return; }
   $('#app').hidden = false; $('#abas').hidden = false;
   const box = $('#negocios');
-  negocios.forEach(n => box.append(el('button', { textContent: n.ramo === 'loja' ? '🧱 ' + n.nome : '✂️ ' + n.nome, onclick: () => escolher(n.slug), role: 'tab' })));
+  negocios.forEach(n => box.append(el('button', { textContent: icone(n.ramo) + n.nome, onclick: () => escolher(n.slug), role: 'tab' })));
   box.querySelectorAll('button').forEach((b, i) => b.dataset.slug = negocios[i].slug);
   const salvo = lembrar('painel-negocio');
   escolher(negocios.some(n => n.slug === salvo) ? salvo : negocios[0].slug);
@@ -568,7 +578,8 @@ async function iniciar() {
 async function escolher(slug) {
   atual = slug; guardar('painel-negocio', slug);
   const n = negAtual();
-  document.body.classList.toggle('loja', n.ramo === 'loja');
+  document.body.classList.toggle('loja', n.ramo === 'loja'); document.body.classList.toggle('consultorio', n.ramo === 'consultorio');
+  $('#tituloServicos').textContent = n.ramo === 'consultorio' ? 'Procedimentos e valores' : 'Serviços e preços';
   $$('#negocios button').forEach(b => { b.classList.toggle('sel', b.dataset.slug === slug); b.setAttribute('aria-selected', b.dataset.slug === slug); });
   $('#titulo').textContent = n.nome;
   $('[data-aba="planilha"]').hidden = n.ramo !== 'loja';
@@ -635,7 +646,7 @@ function simTel() {
 const CORES = ['#22c3dc', '#2ecc71', '#f5b83d', '#ff6b6b', '#c3ccd5'];
 const avatar = cor => `<svg viewBox="0 0 40 40" aria-hidden="true"><line x1="20" y1="3" x2="20" y2="9" stroke="${cor}" stroke-width="2.5" stroke-linecap="round"/><circle cx="20" cy="3.5" r="2.6" fill="#ffd54a"/><rect x="3" y="17" width="4" height="9" rx="2" fill="${cor}"/><rect x="33" y="17" width="4" height="9" rx="2" fill="${cor}"/><rect x="6" y="9" width="28" height="24" rx="9" fill="${cor}"/><rect x="10" y="14" width="20" height="11" rx="5.5" fill="#13212e"/><circle cx="15.5" cy="19.5" r="2.4" fill="#7dffd0"/><circle cx="24.5" cy="19.5" r="2.4" fill="#7dffd0"/><rect x="16" y="28" width="8" height="2" rx="1" fill="#13212e" opacity=".55"/></svg>`;
 const ROTULO = { livre: 'livre', atendendo: 'atendendo', mao: 'chamando' };
-function nomesRobos() { return negAtual().ramo === 'loja' ? [cerebro?.atendente || 'Beto', 'Nina', 'Caio', 'Lia', 'Você'] : [cerebro?.atendente || 'Bia', 'Léo', 'Duda', 'Rafa', 'Você']; }
+function nomesRobos() { if (negAtual().ramo === 'consultorio') return [cerebro?.atendente || 'Clara', 'Davi', 'Íris', 'Téo', 'Você']; return negAtual().ramo === 'loja' ? [cerebro?.atendente || 'Beto', 'Nina', 'Caio', 'Lia', 'Você'] : [cerebro?.atendente || 'Bia', 'Léo', 'Duda', 'Rafa', 'Você']; }
 function desenharAoVivo() {
   const s = estado; if (!s) return;
   const chips = $('#chips'); chips.textContent = '';
@@ -705,7 +716,7 @@ function textoComLinks(alvo, texto) {
 function desenharChat() {
   const box = $('#chat'), msgs = ((estado && estado.chat_sim) || {})['sim-' + simTel()] || [];
   const chave = atual + ':' + msgs.length; if (box.dataset.n === chave) return; box.dataset.n = chave; box.textContent = '';
-  if (!msgs.length) box.append(el('p', { className: 'ajuda', textContent: negAtual().ramo === 'loja' ? 'Ex.: "quanto fica piso para uma sala de 4 por 5?"' : 'Ex.: "oi, quanto custa corte e barba?"' }));
+  if (!msgs.length) box.append(el('p', { className: 'ajuda', textContent: negAtual().ramo === 'consultorio' ? 'Ex.: "vocês atendem Amil Dental? queria marcar uma limpeza"' : negAtual().ramo === 'loja' ? 'Ex.: "quanto fica piso para uma sala de 4 por 5?"' : 'Ex.: "oi, quanto custa corte e barba?"' }));
   msgs.forEach((m, i) => {
     const b = el('div', { className: 'bolha ' + (m.de === 'cliente' ? 'eu' : 'robo') }); textoComLinks(b, m.texto);
     if (m.botoes && i === msgs.length - 1) b.append(el('div', { className: 'botoes-msg' }, ...m.botoes.map(t => el('button', { type: 'button', textContent: t, onclick: () => { $('#txtChat').value = t; $('#formChat').requestSubmit(); } }))));
@@ -932,7 +943,7 @@ async function carregarCerebro() {
     h.lastChild.dataset.dia = k;
   });
   const loja = c.ramo === 'loja';
-  $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja; $('#cardRetorno').hidden = loja; $('#cardSinal').hidden = loja;
+  $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja; $('#cardRetorno').hidden = loja; $('#cardSinal').hidden = loja; $('#cardConvenios').hidden = c.ramo !== 'consultorio'; $('#cConvenios').value = (c.convenios || []).join('\n');
   if (loja) { $('#cDesconto').value = c.desconto_maximo_percentual; $('#cFreteGratis').value = c.frete_gratis_acima; $('#cValidade').value = c.validade_orcamento_dias; $('#cPerda').value = c.perda_padrao_percentual; $('#cCobrar').value = c.cobrar_orcamento_horas; $('#cCobrar2').value = c.cobrar_de_novo_dias ?? 3; }
   else { $('#cServicos').textContent = ''; (c.servicos || []).forEach(linhaServico); $('#cRetorno').value = c.retorno_dias; $('#cRetornoDia').value = c.retorno_por_dia; $('#cPix').value = c.pix_chave || ''; $('#cSinalPct').value = c.sinal_percentual || 0; $('#cSinalMin').value = c.sinal_a_partir_de ?? 150; }
   mensagem($('#msgCerebro'));
@@ -953,12 +964,12 @@ $('#salvarCerebro').addEventListener('click', async () => {
   const corpo = { nome: $('#cNome').value, atendente: $('#cAtendente').value, telefone: $('#cTelefone').value, endereco: $('#cEndereco').value,
     tom: $('#cTom').value, politicas: $('#cPoliticas').value.split('\n'), espera_dono_minutos: $('#cEspera').value, guardar_conversas_dias: $('#cGuardar').value, aviso_ia: $('#cAvisoIA').checked, horario, conhecimento: $('#cConhecimento').value };
   if (cerebro.ramo === 'loja') Object.assign(corpo, { desconto_maximo_percentual: $('#cDesconto').value, frete_gratis_acima: $('#cFreteGratis').value, validade_orcamento_dias: $('#cValidade').value, perda_padrao_percentual: $('#cPerda').value, cobrar_orcamento_horas: $('#cCobrar').value, cobrar_de_novo_dias: $('#cCobrar2').value });
-  else corpo.retorno_dias = $('#cRetorno').value, corpo.retorno_por_dia = $('#cRetornoDia').value, corpo.pix_chave = $('#cPix').value, corpo.sinal_percentual = $('#cSinalPct').value, corpo.sinal_a_partir_de = $('#cSinalMin').value, corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
+  else corpo.retorno_dias = $('#cRetorno').value, corpo.retorno_por_dia = $('#cRetornoDia').value, corpo.pix_chave = $('#cPix').value, corpo.convenios = $('#cConvenios').value.split('\n'), corpo.sinal_percentual = $('#cSinalPct').value, corpo.sinal_a_partir_de = $('#cSinalMin').value, corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
   try {
     const r = await api(`/api/painel/${atual}/cerebro`, corpo);
     guardar('cerebro-' + atual, '1');
     await carregarCerebro(); mensagem($('#msgCerebro'), 'ok', r.mensagem + ' Teste na aba Robôs.');
-    const n = negAtual(); n.nome = cerebro.nome; $('#titulo').textContent = n.nome; $(`#negocios button[data-slug="${atual}"]`).textContent = (n.ramo === 'loja' ? '🧱 ' : '✂️ ') + n.nome;
+    const n = negAtual(); n.nome = cerebro.nome; $('#titulo').textContent = n.nome; $(`#negocios button[data-slug="${atual}"]`).textContent = icone(n.ramo) + n.nome;
     desenharPassos();
   } catch (e) { mensagem($('#msgCerebro'), 'erro', 'Não salvou: ' + e.message); }
   b.disabled = false; b.textContent = 'Salvar';

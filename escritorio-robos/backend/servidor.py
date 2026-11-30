@@ -726,9 +726,15 @@ if __name__ == "__main__":
                                                                   pasta_negocio("loja", PASTA.parent / "loja"), "loja"))  # 3º andar
             except Exception as erro:
                 print("Loja desligada:", erro)
+        if (PASTA.parent / "consultorio" / "negocio.json").exists():
+            try:
+                ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado,
+                                                                  pasta_negocio("consultorio", PASTA.parent / "consultorio"), "consultorio"))  # 4º andar
+            except Exception as erro:
+                print("Consultório desligado:", erro)
         if not args.sem_demo and (PASTA.parent / "demo").exists():
             try:                                    # demonstração pública: negócios de exemplo, separados dos de verdade
-                for nome in ("salao", "loja"):
+                for nome in ("salao", "loja", "consultorio"):
                     DEMOS.append(servico_atendimento.registrar(app, dados, autorizado, pasta_negocio("demo-" + nome, PASTA.parent / "demo" / nome),
                                                                "demo-" + nome, demo=True))
 
