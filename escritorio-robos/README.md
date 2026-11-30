@@ -115,6 +115,23 @@ sudo unzip -o copia-AAAA-MM-DD-HHMM.zip -d /var/lib/escritorio-robos
 sudo chown -R escritorio: /var/lib/escritorio-robos && sudo systemctl start escritorio-robos
 ```
 
+## Colocar no domínio pelo Mac (Cloudflare, grátis)
+
+Para colocar o seu domínio no ar rodando no próprio Mac (bom para testar o WhatsApp, o Asaas e mostrar a demonstração;
+para clientes pagantes, prefira uma VPS):
+
+1. **Domínio na Cloudflare (uma vez):** crie uma conta grátis em cloudflare.com › "Adicionar um domínio" ›
+   `escritoriodosrobos.com.br` › plano **Free**. A Cloudflare mostra **dois servidores de nome** (terminam em
+   `ns.cloudflare.com`). No **registro.br**, abra o domínio › **DNS** › **Alterar servidores DNS** e cole os dois.
+   Se o domínio for administrado pela HostGator, troque no painel dela (Domínios › Servidores de nome). Em minutos ou
+   algumas horas a Cloudflare avisa por e-mail que o domínio está ativo.
+2. **No Mac:** no Terminal, `bash ` + arraste `ligar_no_dominio.command` + Enter. Na primeira vez ele instala o programa
+   da Cloudflare, abre o navegador para você entrar e clicar no domínio, cria o túnel, liga o domínio ao Mac e pede a
+   senha do administrador (e, se quiser, o seu WhatsApp para o botão da demonstração).
+3. Pronto: `https://escritoriodosrobos.com.br` no ar enquanto a janela estiver aberta (o Mac não dorme). Para ligar
+   de novo, rode o mesmo arquivo. Os dados ficam em `~/EscritorioDosRobos-dados` (fora da pasta do programa: atualizar
+   o programa não apaga nada), com cópia de segurança diária.
+
 ## Colocar na nuvem com https (recomendado para o WhatsApp de verdade)
 
 O `nuvem/instalar_nuvem.sh` instala tudo num servidor Ubuntu com **https automático e grátis** (Caddy), senha, serviço
