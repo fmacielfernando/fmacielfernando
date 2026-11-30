@@ -137,7 +137,7 @@ button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a13
 @app.middleware("http")
 async def exigir_senha(request: Request, call_next):
     caminho = request.url.path
-    livre = (caminho == "/entrar" or caminho.startswith(("/webhook/", "/orcamento/"))       # Meta e clientes
+    livre = (caminho in ("/entrar", "/privacidade") or caminho.startswith(("/webhook/", "/orcamento/"))       # Meta e clientes
              or (DEMOS and (caminho in ("/demo", "/demo/", "/icone-192.png") or caminho.startswith("/modelos/")
                             or (caminho.startswith("/api/demo-") and caminho.endswith(("/simulador", "/simulador-chat"))))))
     if SENHA is None or livre or autorizado(request.cookies):

@@ -280,7 +280,7 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <h2>Testar como cliente</h2>
       <p class="ajuda">Escreva como se fosse um cliente no WhatsApp. Serve para conferir o que você mudou no cérebro.</p>
       <div class="chat" id="chat" aria-live="polite"></div>
-      <form class="form-chat" id="formChat"><input id="txtChat" placeholder="Ex.: quanto custa?" autocomplete="off" aria-label="Mensagem de teste"><button class="mic" type="button" id="mic" title="Gravar um áudio de teste" aria-label="Gravar áudio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn">Enviar</button></form>
+      <form class="form-chat" id="formChat"><input id="txtChat" placeholder="Ex.: quanto custa?" autocomplete="off" aria-label="Mensagem de teste"><label class="mic" id="fotoBtn" title="Mandar uma foto de teste (ex.: lista de materiais)" aria-label="Mandar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg><input type="file" id="fotoArq" accept="image/*,application/pdf" hidden></label><button class="mic" type="button" id="mic" title="Gravar um áudio de teste" aria-label="Gravar áudio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn">Enviar</button></form>
       <p class="ajuda" id="micAviso" hidden style="margin-top:6px"></p>
       <div class="linha-btn"><button class="btn sec peq" id="novaConversa" type="button">Começar outra conversa</button></div>
     </div>
@@ -364,6 +364,8 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <input id="cCobrar" type="number" min="0" max="720" inputmode="numeric">
       <p class="ajuda" style="margin-top:6px">Só manda no horário da loja e uma vez por orçamento. Pelo WhatsApp, até 23 horas funciona sempre;
       mais que isso precisa de um modelo de mensagem aprovado pela Meta (aba WhatsApp).</p>
+      <label for="cCobrar2">Se ainda não responder, um segundo e último lembrete depois de <small>(dias; 0 = não mandar)</small></label>
+      <input id="cCobrar2" type="number" min="0" max="30" inputmode="numeric">
     </div>
     <div class="card">
       <h2>Regras da casa</h2>
@@ -371,6 +373,12 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <textarea id="cPoliticas"></textarea>
       <label for="cEspera">Se ninguém responder um cliente que pediu uma pessoa, o robô volta depois de <small>(minutos)</small></label>
       <input id="cEspera" type="number" min="1" max="240" inputmode="numeric">
+      <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:14px"><input type="checkbox" id="cAvisoIA" style="width:22px;min-height:22px;height:22px">
+        Avisar o cliente, na primeira resposta, que é um atendimento virtual (recomendado)</label>
+      <label for="cGuardar">Guardar as conversas por <small>(dias; depois disso são apagadas sozinhas · 0 = guardar sempre)</small></label>
+      <input id="cGuardar" type="number" min="0" max="3650" inputmode="numeric">
+      <p class="ajuda" style="margin-top:6px">Página de privacidade para os clientes (pode mandar o link): <a href="/privacidade" target="_blank" rel="noopener">/privacidade</a>.
+      Se um cliente mandar "apagar meus dados", você recebe o pedido e apaga em Conversas.</p>
     </div>
     <div class="card">
       <h2>O que o atendente sabe</h2>
@@ -759,6 +767,8 @@ async function carregarSemana() {
     tile('Orçamentos', a.orcamentos, 'orcamentos'); tile('Valor orçado', fmtBRL(a.valor_orcado), 'valor_orcado', true);
     tile('Vendidos', `${a.vendidos} · ${fmtBRL(a.valor_vendido)}`, 'vendidos');
     tile('Recuperados', `${a.recuperados} de ${a.acompanhamentos}`, 'recuperados'); tile('Precisaram de você', a.chamou_voce, '');
+    const mot = Object.entries(a.motivos_perda || {});
+    if (mot.length) box.append(el('div', { className: 'sem', style: 'grid-column:1/-1' }, el('small', { textContent: 'Por que não fecharam' }), el('b', { style: 'font-size:15px;white-space:normal', textContent: mot.map(([m, n]) => `${m} (${n})`).join(' · ') })));
   } else {
     tile('Horários marcados', a.horarios, 'horarios'); tile('Receita marcada', fmtBRL(a.receita), 'receita', true);
     tile('Chamados de volta', a.convites_retorno, 'convites_retorno'); tile('Voltaram e marcaram', a.voltaram, 'voltaram');
@@ -788,6 +798,13 @@ $('#mic').addEventListener('click', async () => {
     catch (e) { aviso.textContent = 'Não consegui enviar o áudio: ' + e.message; }
   };
   gravador.start(); $('#mic').classList.add('gravando'); aviso.hidden = false; aviso.textContent = 'Gravando... toque de novo no microfone para enviar.';
+});
+$('#fotoArq').addEventListener('change', async e => {
+  const arq = e.target.files[0]; e.target.value = ''; if (!arq) return;
+  const aviso = $('#micAviso'); aviso.hidden = false; aviso.textContent = 'Lendo a foto...';
+  const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(arq); });
+  try { await api(`/api/${atual}/simulador-midia`, { telefone: simTel(), nome: 'Teste', dados: b64, mime: arq.type || 'image/jpeg' }); aviso.hidden = true; }
+  catch (err) { aviso.textContent = 'Não consegui enviar a foto: ' + err.message; }
 });
 async function carregarAudio() {
   try {
@@ -841,8 +858,15 @@ async function atualizarConversa(forcar) {
       const linha = el('div', { className: 'orc' }, el('span', {}, el('a', { href: o.link, target: '_blank', rel: 'noopener', textContent: 'nº ' + o.numero }),
         ` · ${brl(o.total)} · ${ROT[o.status] || o.status}${o.cobrado_em ? ' · acompanhamento ' + (o.cobrado_em.includes('sem envio') ? 'não enviado' : 'enviado') : ''}`));
       const marcar = (st, txt) => el('button', { className: 'btn sec peq', type: 'button', textContent: txt, onclick: async () => { await api(`/api/painel/${atual}/orcamento`, { numero: o.numero, status: st }); atualizarConversa(true); } });
-      if (o.status === 'aberto') linha.append(marcar('fechado', 'Vendido'), marcar('perdido', 'Não fechou'));
-      else linha.append(marcar('aberto', 'Reabrir'));
+      if (o.motivo) linha.firstChild.append(` · ${o.motivo}`);
+      if (o.status === 'aberto') {
+        const perdeu = el('button', { className: 'btn sec peq', type: 'button', textContent: 'Não fechou', onclick: () => {
+          perdeu.replaceWith(el('div', { className: 'botoes-msg', style: 'width:100%' }, el('small', { textContent: 'Por quê? ', style: 'align-self:center;color:var(--mute)' }),
+            ...['Preço', 'Prazo de entrega', 'Comprou em outro lugar', 'Desistiu ou adiou', 'Outro'].map(m => el('button', { type: 'button', textContent: m,
+              onclick: async () => { await api(`/api/painel/${atual}/orcamento`, { numero: o.numero, status: 'perdido', motivo: m }); atualizarConversa(true); } }))));
+        } });
+        linha.append(marcar('fechado', 'Vendido'), perdeu);
+      } else linha.append(marcar('aberto', 'Reabrir'));
       box.append(linha);
     });
     extra.append(box);
@@ -868,6 +892,12 @@ async function atualizarConversa(forcar) {
     fio.append(b);
   });
   if (!r.mensagens.length) fio.append(el('p', { className: 'ajuda', textContent: 'Sem mensagens.' }));
+  const tel = convAberta.tel;
+  fio.append(el('details', { style: 'margin-top:16px' }, el('summary', { textContent: 'Privacidade (LGPD)' }),
+    el('p', { className: 'ajuda', textContent: 'Se o cliente pedir, apague tudo o que o sistema guarda dele: conversas, horários, orçamentos e lista de espera. Não dá para desfazer.' }),
+    el('button', { className: 'btn sec peq', type: 'button', textContent: 'Apagar dados deste cliente', onclick: async () => {
+      if (!confirm('Apagar todos os dados deste cliente? Não dá para desfazer.')) return;
+      const x = await api(`/api/painel/${atual}/apagar-cliente`, { telefone: tel }); alert(x.mensagem); fecharConversa(); carregarConversas(); } })));
 }
 function abrirEnsinar(bolha, pergunta, errada) {
   document.querySelectorAll('.ensinar').forEach(x => x.remove());
@@ -892,7 +922,7 @@ async function carregarCerebro() {
   cerebro = await api(`/api/painel/${atual}/cerebro`);
   const c = cerebro;
   $('#cNome').value = c.nome; $('#cAtendente').value = c.atendente; $('#cTelefone').value = c.telefone; $('#cEndereco').value = c.endereco;
-  $('#cTom').value = c.tom; $('#cPoliticas').value = (c.politicas || []).join('\n'); $('#cEspera').value = c.espera_dono_minutos; $('#cConhecimento').value = c.conhecimento;
+  $('#cTom').value = c.tom; $('#cPoliticas').value = (c.politicas || []).join('\n'); $('#cEspera').value = c.espera_dono_minutos; $('#cGuardar').value = c.guardar_conversas_dias ?? 180; $('#cAvisoIA').checked = c.aviso_ia !== false; $('#cConhecimento').value = c.conhecimento;
   const h = $('#cHorario'); h.textContent = '';
   DIAS.forEach(([k, nome]) => {
     const v = c.horario[k], aberto = el('input', { type: 'checkbox', checked: !!v, id: 'h-' + k });
@@ -903,7 +933,7 @@ async function carregarCerebro() {
   });
   const loja = c.ramo === 'loja';
   $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja; $('#cardRetorno').hidden = loja; $('#cardSinal').hidden = loja;
-  if (loja) { $('#cDesconto').value = c.desconto_maximo_percentual; $('#cFreteGratis').value = c.frete_gratis_acima; $('#cValidade').value = c.validade_orcamento_dias; $('#cPerda').value = c.perda_padrao_percentual; $('#cCobrar').value = c.cobrar_orcamento_horas; }
+  if (loja) { $('#cDesconto').value = c.desconto_maximo_percentual; $('#cFreteGratis').value = c.frete_gratis_acima; $('#cValidade').value = c.validade_orcamento_dias; $('#cPerda').value = c.perda_padrao_percentual; $('#cCobrar').value = c.cobrar_orcamento_horas; $('#cCobrar2').value = c.cobrar_de_novo_dias ?? 3; }
   else { $('#cServicos').textContent = ''; (c.servicos || []).forEach(linhaServico); $('#cRetorno').value = c.retorno_dias; $('#cRetornoDia').value = c.retorno_por_dia; $('#cPix').value = c.pix_chave || ''; $('#cSinalPct').value = c.sinal_percentual || 0; $('#cSinalMin').value = c.sinal_a_partir_de ?? 150; }
   mensagem($('#msgCerebro'));
 }
@@ -921,8 +951,8 @@ $('#salvarCerebro').addEventListener('click', async () => {
   const horario = {};
   $$('#cHorario .dia').forEach(d => { const [c, de, ate] = d.querySelectorAll('input'); horario[d.dataset.dia] = c.checked ? [de.value, ate.value] : null; });
   const corpo = { nome: $('#cNome').value, atendente: $('#cAtendente').value, telefone: $('#cTelefone').value, endereco: $('#cEndereco').value,
-    tom: $('#cTom').value, politicas: $('#cPoliticas').value.split('\n'), espera_dono_minutos: $('#cEspera').value, horario, conhecimento: $('#cConhecimento').value };
-  if (cerebro.ramo === 'loja') Object.assign(corpo, { desconto_maximo_percentual: $('#cDesconto').value, frete_gratis_acima: $('#cFreteGratis').value, validade_orcamento_dias: $('#cValidade').value, perda_padrao_percentual: $('#cPerda').value, cobrar_orcamento_horas: $('#cCobrar').value });
+    tom: $('#cTom').value, politicas: $('#cPoliticas').value.split('\n'), espera_dono_minutos: $('#cEspera').value, guardar_conversas_dias: $('#cGuardar').value, aviso_ia: $('#cAvisoIA').checked, horario, conhecimento: $('#cConhecimento').value };
+  if (cerebro.ramo === 'loja') Object.assign(corpo, { desconto_maximo_percentual: $('#cDesconto').value, frete_gratis_acima: $('#cFreteGratis').value, validade_orcamento_dias: $('#cValidade').value, perda_padrao_percentual: $('#cPerda').value, cobrar_orcamento_horas: $('#cCobrar').value, cobrar_de_novo_dias: $('#cCobrar2').value });
   else corpo.retorno_dias = $('#cRetorno').value, corpo.retorno_por_dia = $('#cRetornoDia').value, corpo.pix_chave = $('#cPix').value, corpo.sinal_percentual = $('#cSinalPct').value, corpo.sinal_a_partir_de = $('#cSinalMin').value, corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
   try {
     const r = await api(`/api/painel/${atual}/cerebro`, corpo);

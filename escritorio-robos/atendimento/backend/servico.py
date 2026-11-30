@@ -187,6 +187,30 @@ class Servico:
             n += 1
         return n
 
+    def cobrar_de_novo(self) -> int:
+        """Segundo (e último) lembrete do orçamento, N dias depois do primeiro (negocio.json: cobrar_de_novo_dias; 0 desliga)."""
+        dias = self.neg.get("cobrar_de_novo_dias", 3)
+        if not hasattr(self.ag, "para_cobrar_de_novo") or not dias or not self.ag.aberto_agora():
+            return 0
+        n = 0
+        base = (self.neg.get("url_publica") or os.environ.get("ESCRITORIO_URL") or "").rstrip("/")
+        for o in self.ag.para_cobrar_de_novo(float(dias)):
+            tel = o["telefone"]
+            primeiro = (o["nome"] or "").split()[0] if o["nome"] and o["nome"] != "Cliente" else ""
+            validade = o["validade"][8:10] + "/" + o["validade"][5:7]
+            texto = (f"Oi{', ' + primeiro if primeiro else ''}! Passando só para saber se ainda precisa do material do orçamento nº {o['numero']} "
+                     f"({moeda(o['total'])}). Os preços valem até {validade}. Se quiser ajustar algo ou fechar, me chama por aqui 🙂 "
+                     f"{base}/orcamento/{o['token']}")
+            r = self._enviar_proativo(tel, texto, "modelo_cobranca", [primeiro or "cliente", str(o["numero"]), moeda(o["total"])])
+            if r == "falhou":
+                continue
+            self.ag.marcar_cobrado2(o["id"], " sem envio" if r == "sem_modelo" else "")
+            if r == "enviado":
+                self.at.contexto[tel] = f"Você mandou ao cliente um segundo lembrete do orçamento nº {o['numero']}: \"{texto}\"."
+                self._aviso("orcamentos", "cobranca", tel, o["nome"], f"2º lembrete · Nº {o['numero']} · {moeda(o['total'])}")
+                n += 1
+        return n
+
     # ---------- salão: chamar de volta quem sumiu ----------
     def texto_retorno(self, a: dict) -> str:
         primeiro = (a["nome"] or "").split()[0] if a.get("nome") else ""
@@ -238,6 +262,8 @@ class Servico:
                   f"👥 {a['clientes']} clientes atendidos{comp('clientes')} · {a['mensagens']} mensagens",
                   f"🌙 {a['fora_do_horario']} mensagens fora do horário respondidas na hora"]
         if r["ramo"] == "loja":
+            if a.get("motivos_perda"):
+                linhas.append("❌ Não fecharam por: " + ", ".join(f"{m} ({n})" for m, n in a["motivos_perda"].items()))
             linhas += [f"🧾 {a['orcamentos']} orçamentos{comp('orcamentos')} · {moeda(a['valor_orcado'])}",
                        f"✅ {a['vendidos']} marcados como vendidos · {moeda(a['valor_vendido'])}",
                        f"🔁 {a['acompanhamentos']} acompanhamentos enviados · {a['recuperados']} viraram venda ({moeda(a['valor_recuperado'])})"]
@@ -270,6 +296,16 @@ class Servico:
         self.ag.ajuste("relatorio_semana", semana)
         self.telegram.enviar(self.texto_relatorio(self.relatorio(7)))
 
+    def midia_whatsapp(self, telefone: str, nome: str, tipo: str, media_id: str):
+        import audio
+        dados, mime = b"", ""
+        if media_id and tipo in ("image", "document"):
+            try:
+                dados, mime = audio.baixar_midia_whatsapp(self.wa, media_id)
+            except Exception as erro:
+                print("WhatsApp: não consegui baixar o anexo:", erro)
+        self.receber_midia(telefone, nome, tipo, dados, mime)
+
     def audio_whatsapp(self, telefone: str, nome: str, media_id: str):
         import audio
         try:
@@ -296,21 +332,56 @@ class Servico:
         self.at.contexto[telefone] = (self.at.contexto.get(telefone, "") + " " + nota).strip()
         return self.receber(telefone, nome, texto, audio=True)
 
-    def receber(self, telefone: str, nome: str, texto: str, audio: bool = False) -> str | None:
+    def receber(self, telefone: str, nome: str, texto: str, audio: bool = False, prefixo: str = "") -> str | None:
         """Mensagem de cliente (de qualquer canal). Roda fora do laço principal: a IA pode demorar alguns segundos."""
-        mostrar = ("🎤 " + texto) if audio else texto
+        mostrar = (("🎤 " + texto) if audio else texto) if not prefixo else prefixo + texto
         if telefone.startswith("sim-"):
             self.chat_sim.setdefault(telefone, []).append({"de": "cliente", "texto": mostrar, "hora": time.strftime("%H:%M")})
         self.ag.registrar_mensagem(telefone, nome, "cliente", mostrar)
+        if self._pedido_lgpd(texto):
+            resp = (f"Pode deixar! Seu pedido para apagar seus dados foi registrado e a equipe do {self.neg['nome']} vai cuidar disso. "
+                    "Se tiver um horário ou orçamento em aberto, avisamos antes.")
+            self._aviso("humano", "chamou_humano", telefone, nome, "Pedido de LGPD: o cliente quer que os dados dele sejam apagados "
+                        "(no painel: Conversas › abrir › Apagar dados deste cliente).")
+            self.enviar(telefone, resp)
+            return resp
+        primeira = self.neg.get("aviso_ia", True) and not self._robo_falou_recentemente(telefone)
         resp = self.at.responder(telefone, nome, texto)
         botoes = self.at.botoes.pop(telefone, None)
         if resp:
+            if primeira and not self.ag.conversa(telefone)["pausada"]:
+                resp += (f"\n\n🤖 Este é o atendimento virtual do {self.neg['nome']}"
+                         f"{' (' + self.neg['atendente'] + ')' if self.neg.get('atendente') else ''}. Se quiser falar com uma pessoa, é só pedir.")
             self.enviar(telefone, resp, botoes=botoes)
         return resp
 
-    def receber_midia(self, telefone: str, nome: str, tipo: str) -> str:
-        """Foto, PDF ou figurinha. O caso mais comum é o comprovante do sinal: avisa o dono para conferir."""
+    def _robo_falou_recentemente(self, telefone: str, horas: int = 12) -> bool:
+        desde = (self.ag.agora() - timedelta(hours=horas)).strftime("%Y-%m-%d %H:%M:%S")
+        with self.ag.trava:
+            return bool(self.ag.con.execute("SELECT 1 FROM mensagens WHERE telefone = ? AND de = 'robo' AND ts >= ? LIMIT 1",
+                                            (telefone, desde)).fetchone())
+
+    @staticmethod
+    def _pedido_lgpd(texto: str) -> bool:
+        from atendente import normal
+        import re
+        t = normal(texto)
+        return "lgpd" in t or bool(re.search(r"\b(apag|exclu|delet|remov|tir)\w*\s+(todos\s+)?(os\s+)?meus\s+dados", t))
+
+    def receber_midia(self, telefone: str, nome: str, tipo: str, dados: bytes = b"", mime: str = "") -> str:
+        """Foto, PDF ou figurinha. Na loja, a foto da lista de materiais vira orçamento; no salão, o caso mais comum é o
+        comprovante do sinal: avisa o dono para conferir."""
         rotulo = {"image": "📷 (foto)", "document": "📎 (arquivo)", "video": "🎬 (vídeo)", "sticker": "(figurinha)"}.get(tipo, "📎 (anexo)")
+        if hasattr(self.ag, "para_cobrar") and dados and tipo in ("image", "document"):
+            import visao
+            texto, origem = visao.ler(dados, mime, self.at.compat, usar_claude=bool(self.at.cliente))
+            if texto:
+                self.at.contexto[telefone] = (self.at.contexto.get(telefone, "") + " O cliente mandou uma FOTO/ARQUIVO (lista de materiais). "
+                                              "A transcrição automática está na mensagem dele e pode ter erros: procure cada item com "
+                                              "buscar_produtos, calcule o que faltar, pergunte só o que não der para entender (e o bairro), "
+                                              "e monte o orçamento.").strip()
+                return self.receber(telefone, nome, "Lista que mandei na foto:\n" + texto, prefixo="📷 ") or ""
+            self.ag.registrar_mensagem(telefone, nome, "sistema", f"📷 Não consegui ler a foto: {origem}")
         self.ag.registrar_mensagem(telefone, nome, "cliente", rotulo)
         if tipo == "sticker":
             return ""
@@ -475,12 +546,16 @@ class Servico:
                     await asyncio.to_thread(self.dono_demorou)
                     await asyncio.to_thread(self.cobrar_orcamentos)
                     await asyncio.to_thread(self.chamar_de_volta)
+                    await asyncio.to_thread(self.cobrar_de_novo)
                     await asyncio.to_thread(self.oferecer_vagas)
                     await asyncio.to_thread(self.conferir_paradas)
                     await asyncio.to_thread(self.relatorio_automatico)
                     if self.demo and time.time() - getattr(self, "_limpou", 0) > 3600:
                         self._limpou = time.time()
                         await asyncio.to_thread(self.limpar_demo)
+                    if not self.demo and time.time() - getattr(self, "_limpou", 0) > 6 * 3600:
+                        self._limpou = time.time()       # LGPD: não guardar conversa para sempre
+                        await asyncio.to_thread(self.ag.apagar_antigas, int(self.neg.get("guardar_conversas_dias", 180)))
                 if self.clientes:
                     await self.transmitir()
             except Exception as erro:
@@ -544,7 +619,7 @@ table{{width:100%;border-collapse:collapse;margin:16px 0}}th,td{{padding:8px 6px
 <tr><td colspan="3" class="n">Frete</td><td class="n">{frete}</td></tr>
 <tr class="tot"><td colspan="3" class="n">Total</td><td class="n">{total}</td></tr></tbody></table></div>
 <p class="nota">Peso aproximado: {peso} kg. Preços e estoque sujeitos a alteração após a validade; o estoque não fica reservado até o pagamento.
-Orçamento gerado pelo atendimento automático da loja.</p><button onclick="print()">Imprimir ou salvar em PDF</button></body></html>"""
+Orçamento gerado pelo atendimento automático da loja. <a href="/privacidade">Privacidade</a></p><button onclick="print()">Imprimir ou salvar em PDF</button></body></html>"""
 
 
 def pagina_orcamento(s: "Servico", o: dict) -> str:
@@ -605,6 +680,25 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
             """Só a conversa deste visitante (o código dele é longo e aleatório)."""
             tel = "sim-" + "".join(ch for ch in telefone if ch.isalnum())[:24]
             return {"mensagens": s.chat_sim.get(tel, [])[-60:], "esperando": any(p["telefone"] == tel for p in s._pausadas())}
+
+    @app.post(f"/api/{slug}/simulador-midia")
+    async def simulador_midia(request: Request):
+        import base64
+        if s.demo:
+            return JSONResponse({"erro": "anexos desligados na demonstração"}, status_code=403)
+        d = await request.json()
+        tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:24]
+        try:
+            dados = base64.b64decode(str(d.get("dados", "")), validate=False)
+        except Exception:
+            return JSONResponse({"erro": "arquivo inválido"}, status_code=400)
+        mime = str(d.get("mime", "image/jpeg"))[:60]
+        tipo = "document" if mime == "application/pdf" else "image"
+        if s.demo is False and tel.startswith("sim-"):
+            s.chat_sim.setdefault(tel, []).append({"de": "cliente", "texto": "📷 (foto enviada)", "hora": time.strftime("%H:%M")})
+        resp = await asyncio.to_thread(s.receber_midia, tel, str(d.get("nome", ""))[:40], tipo, dados, mime)
+        await s.transmitir()
+        return {"resposta": resp}
 
     @app.post(f"/api/{slug}/simulador-audio")
     async def simulador_audio(request: Request):
@@ -687,7 +781,8 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
                     elif m.get("type") == "button" and m.get("button", {}).get("text"):      # botão de um modelo (lembrete etc.)
                         asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), m["button"]["text"]))
                     elif m.get("type") in ("image", "document", "video", "sticker"):
-                        asyncio.create_task(asyncio.to_thread(s.receber_midia, tel, nomes.get(tel, ""), m["type"]))
+                        mid = (m.get(m["type"]) or {}).get("id", "")
+                        asyncio.create_task(asyncio.to_thread(s.midia_whatsapp, tel, nomes.get(tel, ""), m["type"], mid))
                     elif m.get("type") == "audio" and m.get("audio", {}).get("id"):
                         asyncio.create_task(asyncio.to_thread(s.audio_whatsapp, tel, nomes.get(tel, ""), m["audio"]["id"]))
         return {"ok": True}

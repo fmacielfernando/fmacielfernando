@@ -538,6 +538,30 @@ class Agenda:
             raise ErroAgenda("Horário não encontrado.")
         return self.por_id(int(aid))
 
+    # ---------- privacidade (LGPD) ----------
+    def apagar_cliente(self, telefone: str) -> dict:
+        """Apaga tudo o que o sistema guarda deste cliente (pedido do titular dos dados)."""
+        n = {}
+        with self.trava:
+            tabelas = [r[0] for r in self.con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+            for tab in ("mensagens", "conversas", "eventos", "lista_espera", "retornos", "agendamentos", "orcamentos"):
+                if tab in tabelas:
+                    n[tab] = self.con.execute(f"DELETE FROM {tab} WHERE telefone = ?", (telefone,)).rowcount
+            self.con.commit()
+        return n
+
+    def apagar_antigas(self, dias: int) -> int:
+        """Conversas mais antigas que N dias (os horários e orçamentos ficam: são registros do negócio)."""
+        if not dias or dias <= 0:
+            return 0
+        corte = self.agora() - timedelta(days=dias)
+        with self.trava:
+            n = self.con.execute("DELETE FROM mensagens WHERE ts < ?", (corte.strftime("%Y-%m-%d %H:%M:%S"),)).rowcount
+            self.con.execute("DELETE FROM eventos WHERE ts < ?", (corte.strftime("%Y-%m-%d %H:%M:%S"),))
+            self.con.execute("DELETE FROM conversas WHERE atualizado_em < ?", (corte.strftime(FMT),))
+            self.con.commit()
+        return n
+
     def aberto_agora(self) -> bool:
         agora = self.agora()
         e = self.expediente(agora)

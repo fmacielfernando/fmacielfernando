@@ -183,6 +183,22 @@ def _id_servico(nome: str, usados: set) -> str:
     return sid
 
 
+PAGINA_PRIVACIDADE = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacidade do atendimento</title><style>body{font:16px/1.6 system-ui,sans-serif;color:#1d2731;max-width:720px;margin:0 auto;padding:24px 16px}
+h1{font-size:24px}h2{font-size:18px;margin-top:28px}li{margin:6px 0}.nota{color:#5b6875;font-size:14px}</style></head><body>
+<h1>Como cuidamos dos seus dados no atendimento pelo WhatsApp</h1>
+<p>O atendimento é feito por uma assistente virtual (inteligência artificial) e, quando você pede ou quando é preciso, por uma pessoa da equipe.</p>
+<ul>
+<li><b>O que guardamos:</b> seu nome e telefone do WhatsApp, as mensagens da conversa (áudios viram texto), horários marcados e orçamentos.</li>
+<li><b>Para quê:</b> responder suas dúvidas, marcar e lembrar horários, fazer e acompanhar orçamentos.</li>
+<li><b>Com quem:</b> o texto das mensagens é processado por um serviço de inteligência artificial contratado pelo negócio, só para gerar as respostas. Não vendemos seus dados.</li>
+<li><b>Seus direitos (LGPD):</b> pedir uma cópia, correção ou a exclusão dos seus dados. É só mandar <b>"apagar meus dados"</b> no WhatsApp.</li>
+<li><b>Mensagens automáticas:</b> lembretes e avisos sobre seus horários e orçamentos. Se não quiser receber, é só responder pedindo.</li>
+</ul>
+{blocos}
+<p class="nota">Página gerada pelo sistema de atendimento do negócio.</p></body></html>"""
+
+
 def registrar_painel(app: FastAPI, servicos: list):
     por_slug = {s.slug: s for s in servicos}
 
@@ -232,11 +248,12 @@ def registrar_painel(app: FastAPI, servicos: list):
         d = {"ramo": n.get("ramo", "salao"), "nome": n.get("nome", ""), "tipo": n.get("tipo", ""), "endereco": n.get("endereco", ""),
              "telefone": n.get("telefone", ""), "atendente": n.get("atendente", ""), "tom": n.get("tom", ""),
              "politicas": n.get("politicas", []), "horario": n.get("horario", {}), "conhecimento": conhecimento,
-             "espera_dono_minutos": n.get("espera_dono_minutos", 10)}
+             "espera_dono_minutos": n.get("espera_dono_minutos", 10), "guardar_conversas_dias": n.get("guardar_conversas_dias", 180),
+             "aviso_ia": n.get("aviso_ia", True)}
         if d["ramo"] == "loja":
             d.update({k: n.get(k, v) for k, v in (("desconto_maximo_percentual", 5), ("frete_gratis_acima", 0),
                                                    ("validade_orcamento_dias", 5), ("perda_padrao_percentual", 10),
-                                                   ("cobrar_orcamento_horas", 20))})
+                                                   ("cobrar_orcamento_horas", 20), ("cobrar_de_novo_dias", 3))})
         else:
             d["servicos"] = [{"id": x["id"], "nome": x["nome"], "preco": x["preco"], "duracao": x["duracao"]} for x in n.get("servicos", [])]
             d["retorno_dias"] = n.get("retorno_dias", 35)
@@ -263,6 +280,10 @@ def registrar_painel(app: FastAPI, servicos: list):
             novo["politicas"] = [_texto(p, 300) for p in d["politicas"] if _texto(p)][:30]
         if "espera_dono_minutos" in d:
             novo["espera_dono_minutos"] = int(_num(d["espera_dono_minutos"], 10, 1, 240))
+        if "guardar_conversas_dias" in d:
+            novo["guardar_conversas_dias"] = int(_num(d["guardar_conversas_dias"], 180, 0, 3650))
+        if "aviso_ia" in d:
+            novo["aviso_ia"] = bool(d["aviso_ia"])
         if isinstance(d.get("horario"), dict):
             h = {}
             for dia in ("seg", "ter", "qua", "qui", "sex", "sab", "dom"):
@@ -273,7 +294,7 @@ def registrar_painel(app: FastAPI, servicos: list):
         if n.get("ramo") == "loja":
             for k, lo, hi in (("desconto_maximo_percentual", 0, 50), ("frete_gratis_acima", 0, 1e7),
                               ("validade_orcamento_dias", 1, 60), ("perda_padrao_percentual", 0, 50),
-                              ("cobrar_orcamento_horas", 0, 24 * 30)):
+                              ("cobrar_orcamento_horas", 0, 24 * 30), ("cobrar_de_novo_dias", 0, 30)):
                 if k in d:
                     v = _num(d[k], n.get(k, 0), lo, hi)
                     novo[k] = int(v) if float(v).is_integer() else v
@@ -496,11 +517,39 @@ def registrar_painel(app: FastAPI, servicos: list):
             return recusa()
         d = await request.json()
         try:
-            r = s.ag.mudar_status(int(d.get("numero", 0)), str(d.get("status", "")))
+            r = s.ag.mudar_status(int(d.get("numero", 0)), str(d.get("status", "")), _texto(d.get("motivo"), 60))
         except Exception as erro:
             return JSONResponse({"erro": str(erro)}, status_code=400)
         await avisar(s)
         return {"ok": True, **r}
+
+    @app.post("/api/painel/{slug}/apagar-cliente")
+    async def apagar_cliente(slug: str, request: Request):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        tel = str((await request.json()).get("telefone", ""))
+        if not tel:
+            return JSONResponse({"erro": "faltou o telefone"}, status_code=400)
+        n = s.ag.apagar_cliente(tel)
+        s.chat_sim.pop(tel, None)
+        for d in (s.at.contexto, s.at.ofertas_vaga, s.at.ultimas, s.at.pedidos_pessoa, s.at.estado_demo):
+            d.pop(tel, None)
+        await avisar(s)
+        return {"ok": True, "mensagem": f"Apagado: {sum(n.values())} registros deste cliente.", "detalhes": n}
+
+    @app.get("/privacidade")
+    async def privacidade():
+        from html import escape as e
+        from fastapi.responses import HTMLResponse
+        blocos = "".join(
+            f"<h2>{e(s.neg['nome'])}</h2><p>{e(s.neg.get('endereco', ''))} · {e(s.neg.get('telefone', ''))}</p>"
+            f"<p>Conversas guardadas por <b>{int(s.neg.get('guardar_conversas_dias', 180)) or 'tempo indeterminado'}"
+            f"{' dias' if int(s.neg.get('guardar_conversas_dias', 180)) else ''}</b>; horários e orçamentos ficam como registro do negócio.</p>"
+            for s in servicos)
+        return HTMLResponse(PAGINA_PRIVACIDADE.replace("{blocos}", blocos))
 
     @app.post("/api/painel/{slug}/sinal")
     async def sinal(slug: str, request: Request):

@@ -112,6 +112,19 @@ para o celular, onde o dono do negócio configura tudo sem mexer em arquivos:
   também é passado para você na hora, com um pedido de desculpas. Você recebe o aviso no Telegram e, com o painel aberto,
   um som e uma notificação no aparelho (botão "Avisar neste aparelho"). Para o robô tentar resolver antes de chamar,
   coloque `"tentar_resolver_antes": true` no negocio.json.
+- **Aviso de atendimento virtual:** a primeira resposta de cada conversa termina com "🤖 Este é o atendimento virtual do
+  (negócio). Se quiser falar com uma pessoa, é só pedir." (desliga no Cérebro).
+- **Orçamento pela foto da lista** (loja): o cliente manda a foto da lista do pedreiro (ou um PDF) e o vendedor lê os itens,
+  procura no catálogo e monta o orçamento. Usa a IA ligada: Claude lê fotos e PDFs; com o Qwen usa o modelo de visão
+  `qwen-vl-max` (mesma chave; outro modelo em `ia.json` › `"visao": {"modelo": "..."}`); PDF com texto também funciona sem
+  IA com `.venv/bin/pip install pypdf`. Se não der para ler, o vendedor avisa você. No painel, o "Testar como cliente" tem
+  um botão de câmera para testar.
+- **Segundo lembrete do orçamento e motivo da perda** (loja): se o cliente não responder ao primeiro acompanhamento, vai um
+  segundo e último lembrete 3 dias depois (muda no Cérebro; 0 desliga). Ao marcar "Não fechou", você escolhe o motivo
+  (preço, prazo de entrega, comprou em outro lugar, desistiu ou outro), e o Resultado mostra por que os orçamentos não fecham.
+- **Privacidade (LGPD):** as conversas são apagadas sozinhas depois de 180 dias (muda no Cérebro; horários e orçamentos
+  ficam como registro). Página pública `/privacidade` para mandar aos clientes. Se o cliente escrever "apagar meus dados",
+  você recebe o pedido; em Conversas › Privacidade › "Apagar dados deste cliente" tudo dele é apagado.
 - **Clientes sem resposta:** se uma mensagem ficar 5 minutos sem resposta (`alerta_sem_resposta_minutos`), aparece um
   alerta vermelho no topo do painel e um aviso no Telegram, uma vez por mensagem.
 - **Lembrete com botões** (salão): "Confirmo", "Preciso remarcar" e "Cancelar". "Preciso remarcar" já oferece novos
