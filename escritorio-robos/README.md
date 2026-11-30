@@ -124,6 +124,19 @@ E a pergunta principal, se os suportes são respeitados: em ~13 mil toques em su
 cair 3% em **51%** das vezes, contra **49%** em momentos aleatórios. Suportes "muito fortes" (50%) não foram melhores que os fracos (52%).
 Ou seja: do jeito que os níveis foram medidos aqui, a vantagem é menor que o custo das taxas.
 
+#### E com um stop largo?
+
+Testamos 36 combinações: stop de 1% a 20% abaixo do 2º suporte, confirmado no fechamento de 4h, diário ou semanal,
+com e sem filtro de tendência (6 moedas, 6 a 9 anos). "Falso" = o preço voltou ao suporte rompido em até 30 dias.
+
+- Stop curto (1%): **~70% dos stops foram falsos**. A preocupação de "o preço vai até o stop e volta" é real.
+- Stop largo (20%): só ~15% de falsos, mas cada stop custa muito; o resultado piorou (ex.: ADA −91%, SOL −80%).
+- Não há como fugir da troca: stop curto erra muitas vezes e perde pouco; stop largo erra pouco e perde muito.
+- Melhor combinação: **stop 3% abaixo do 2º suporte, no fechamento diário, + filtro de tendência**. Positiva em 4 de 6 moedas,
+  pior queda de −43% a −61% (contra −73% a −95% sem stop), mas abaixo de "segurar" em 4 de 6 (BTC −41% contra +419%).
+  Metade dos stops dela foram falsos, e mesmo assim foi a melhor: o stop falso é o preço do seguro.
+- Cuidado: escolher a melhor entre 36 favorece a sorte. As vizinhas (1% e 5% no diário + tendência) deram resultados parecidos, o que é um bom sinal.
+
 ## Histórico
 
 O histórico de operações e a curva do dia ficam guardados e voltam quando você recarrega a página.
