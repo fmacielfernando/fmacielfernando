@@ -59,6 +59,78 @@ def testar_endereco(base_url: str, chave: str, modelo: str) -> tuple[bool, str]:
         return False, f"não respondeu ({type(e).__name__})"
 
 
+def modelo_inexistente(detalhe: str) -> bool:
+    """A API aceitou a chave mas não conhece o modelo (ex.: 404 'Model not exist')."""
+    return detalhe.startswith(("400", "404")) and "model" in detalhe.lower()
+
+
+# nomes de modelos de texto comuns, testados quando a API não lista os modelos do plano
+MODELOS_COMUNS = ["qwen3.5-plus", "qwen3-max", "qwen-plus-latest", "qwen-max", "qwen-plus", "qwen3-coder-plus",
+                  "qwen-flash", "qwen-turbo", "qwen3-235b-a22b-instruct-2507", "qwen3-max-preview"]
+NAO_TEXTO = ("wan", "image", "vl", "audio", "tts", "asr", "embed", "rerank", "ocr", "omni", "video", "speech", "mt-")
+
+
+def listar_modelos(base_url: str, chave: str) -> list:
+    """GET /models (formato OpenAI). Lista vazia se o endereço não oferecer a lista."""
+    req = urllib.request.Request(f"{base_url.rstrip('/')}/models", headers={"Authorization": f"Bearer {chave}"})
+    try:
+        with urllib.request.urlopen(req, timeout=12) as r:
+            dados = json.loads(r.read())
+        return [m.get("id", "") for m in dados.get("data", []) if isinstance(m, dict) and m.get("id")]
+    except Exception:
+        return []
+
+
+def achar_modelo(base_url: str, chave: str, relatorio: list) -> str | None:
+    """Descobre um modelo de texto que funcione nesse endereço (pela lista do plano ou pelos nomes comuns)."""
+    ids = listar_modelos(base_url, chave)
+    if ids:
+        relatorio.append("modelos do seu plano: " + ", ".join(ids[:20]))
+        texto = [m for m in ids if not any(x in m.lower() for x in NAO_TEXTO)]
+        candidatos = sorted(texto, key=lambda m: (0 if "plus" in m else 1 if "max" in m else 2 if "qwen" in m else 3, m))
+    else:
+        candidatos = MODELOS_COMUNS
+    for m in candidatos[:12]:
+        ok, det = testar_endereco(base_url, chave, m)
+        if ok:
+            relatorio.append(f"modelo '{m}' funcionou")
+            return m
+    relatorio.append("nenhum modelo de texto testado funcionou")
+    return None
+
+
+def resolver_qwen(chave: str, modelo: str, preferido: str | None = None):
+    """Acha endereço e modelo que funcionam com a chave. Devolve (endereço, modelo, relatório) ou (None, None, relatório)."""
+    urls = list(ENDERECOS_QWEN.items())
+    if preferido:
+        urls.sort(key=lambda kv: kv[1].rstrip("/") != preferido.rstrip("/"))
+    relatorio = []
+    for regiao, url in urls:
+        ok, det = testar_endereco(url, chave, modelo)
+        if ok:
+            relatorio.append(f"{regiao}: funcionou com '{modelo}'")
+            return url.rstrip("/"), modelo, relatorio
+        if modelo_inexistente(det):
+            relatorio.append(f"{regiao}: chave ACEITA, mas o modelo '{modelo}' não existe nesse plano")
+            m = achar_modelo(url, chave, relatorio)
+            if m:
+                return url.rstrip("/"), m, relatorio
+        else:
+            relatorio.append(f"{regiao}: {det[:70]}")
+    return None, None, relatorio
+
+
+def salvar_config(cfg_novo: dict):
+    cfg = ler_config_ia()
+    cfg.update(cfg_novo)
+    try:
+        with open(ARQUIVO_IA, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+        os.chmod(ARQUIVO_IA, 0o600)
+    except OSError:
+        pass
+
+
 def pista_da_chave(chave: str) -> str:
     """Pelo começo da chave, de onde ela parece ser (sem mostrar a chave)."""
     if chave.startswith("sk-or-"):
@@ -108,32 +180,28 @@ class ProvedorCompat:
         return self.base_url.split("//")[-1].split("/")[0]
 
     def verificar(self) -> str:
-        """Ao iniciar: testa a chave. Se for recusada no endereço atual, tenta os outros endereços do Qwen
-        e, achando um que funcione, passa a usá-lo e guarda em ia.json. Devolve um texto para o Terminal."""
+        """Ao iniciar: testa chave e modelo. Se não funcionarem, procura o endereço e o modelo certos
+        (só para o Qwen), passa a usá-los e guarda em ia.json. Devolve um texto para o Terminal."""
         ok, detalhe = testar_endereco(self.base_url, self.chave, self.modelo)
         if ok:
-            return f"chave conferida em {self.host}"
-        if not detalhe.startswith(("401", "403")) or self.nome != "Qwen":
+            return f"chave e modelo conferidos em {self.host}"
+        if self.nome != "Qwen" or not (detalhe.startswith(("401", "403")) or modelo_inexistente(detalhe)):
             return f"não deu para conferir agora ({detalhe[:120]}); seguindo com {self.host}"
-        resultados = [f"{self.host}: recusada"]
-        for regiao, url in ENDERECOS_QWEN.items():
-            if url.rstrip("/") == self.base_url:
-                continue
-            ok, det = testar_endereco(url, self.chave, self.modelo)
-            if ok:
-                self.base_url = url.rstrip("/")
-                cfg = ler_config_ia()
-                cfg.update({"provedor": cfg.get("provedor", "qwen"), "chave": cfg.get("chave", self.chave),
-                            "base_url": self.base_url, "modelo": self.modelo})
-                try:
-                    with open(ARQUIVO_IA, "w", encoding="utf-8") as f:
-                        json.dump(cfg, f, ensure_ascii=False, indent=2)
-                    os.chmod(ARQUIVO_IA, 0o600)
-                except OSError:
-                    pass
-                return f"a chave não valia em {resultados[0].split(':')[0]}, mas funciona no endereço {regiao}: passei a usar esse"
-            resultados.append(f"{regiao}: {det[:60]}")
-        raise ErroChave("a chave foi recusada em todos os endereços do Qwen (" + "; ".join(resultados) +
+        url, modelo, relatorio = resolver_qwen(self.chave, self.modelo, self.base_url)
+        if url:
+            mudou = []
+            if url != self.base_url:
+                mudou.append(f"endereço {url.split('//')[-1].split('/')[0]}")
+            if modelo != self.modelo:
+                mudou.append(f"modelo '{modelo}' (o '{self.modelo}' não existe no seu plano)")
+            self.base_url, self.modelo = url, modelo
+            salvar_config({"provedor": "qwen", "chave": self.chave, "base_url": url, "modelo": modelo})
+            return "passei a usar " + " e ".join(mudou) + ". Guardado para as próximas vezes."
+        if any("ACEITA" in r for r in relatorio):
+            raise ErroProvedor("a chave é aceita, mas nenhum modelo de texto funcionou (" + "; ".join(relatorio) +
+                               "). Veja no console do Qwen Cloud o nome de um modelo de texto do seu plano e configure com"
+                               " configurar_ia.py")
+        raise ErroChave("a chave foi recusada em todos os endereços do Qwen (" + "; ".join(relatorio) +
                         "). Gere uma chave nova no console do Qwen Cloud, dentro do workspace do seu plano")
 
     @staticmethod

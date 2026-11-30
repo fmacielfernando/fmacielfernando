@@ -33,19 +33,12 @@ def diagnosticar_chave():
     pista = pc.pista_da_chave(chave)
     if pista:
         print("  A chave " + pista)
-    funcionou, modelo_recusado = None, False
-    for regiao, url in pc.ENDERECOS_QWEN.items():
-        ok, detalhe = pc.testar_endereco(url, chave, modelo)
-        print(f"  {'OK ' if ok else '-- '} {regiao}: {detalhe}")
-        if ok and not funcionou:
-            funcionou = url
-        if not ok and detalhe.startswith(("400", "404")) and "model" in detalhe.lower():
-            modelo_recusado = True
-    if funcionou:
-        print(f"\nA chave funciona neste endereço. Rode antes de iniciar:\n  export ATENDIMENTO_BASE_URL={funcionou}\n")
-    elif modelo_recusado:
-        print(f"\nAlgum endereço aceitou a chave mas recusou o modelo '{modelo}'. Veja no console quais modelos de texto o seu"
-              " plano libera e rode, por exemplo:  export ATENDIMENTO_MODELO=qwen-max\n")
+    url, modelo_ok, relatorio = pc.resolver_qwen(chave, modelo)
+    for r in relatorio:
+        print("  ·", r)
+    if url:
+        print(f"\nFunciona com: endereço {url} e modelo '{modelo_ok}'. Salve com o configurador:"
+              "\n  .venv/bin/python atendimento/backend/configurar_ia.py\n")
     else:
         print("\nA chave não funcionou em nenhuma região. Confira no site do Model Studio (Alibaba Cloud) se a chave"
               " está ativa, se a conta tem saldo/cota gratuita e se o modelo está liberado; ou crie uma chave nova.\n")

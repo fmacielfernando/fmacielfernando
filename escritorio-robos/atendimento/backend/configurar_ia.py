@@ -40,22 +40,16 @@ def qwen():
     if pista:
         print("Atenção: a chave " + pista)
     modelo = input("Modelo de texto [qwen-plus]: ").strip() or "qwen-plus"
-    print(f"\nTestando a chave (começa com '{chave[:3]}…', {len(chave)} caracteres) em cada endereço:")
-    achou, modelo_recusado = None, False
-    for regiao, url in pc.ENDERECOS_QWEN.items():
-        ok, detalhe = pc.testar_endereco(url, chave, modelo)
-        print(f"  {'OK ' if ok else '-- '} {regiao}: {detalhe}")
-        if ok:
-            achou = url
-            break
-        if detalhe.startswith(("400", "404")) and "model" in detalhe.lower():
-            modelo_recusado = True
-    if achou:
-        salvar({"provedor": "qwen", "chave": chave, "base_url": achou, "modelo": modelo})
+    print(f"\nTestando a chave (começa com '{chave[:3]}…', {len(chave)} caracteres) nos endereços do Qwen...")
+    url, modelo_ok, relatorio = pc.resolver_qwen(chave, modelo)
+    for r in relatorio:
+        print("  ·", r)
+    if url:
+        salvar({"provedor": "qwen", "chave": chave, "base_url": url, "modelo": modelo_ok})
         return
-    if modelo_recusado:
-        print(f"\nUm endereço aceitou a chave mas recusou o modelo '{modelo}'. Rode de novo e digite outro modelo"
-              " (veja no console quais modelos de texto o seu plano libera, ex.: qwen-max, qwen-turbo, qwen3-max).")
+    if any("ACEITA" in r for r in relatorio):
+        print("\nA chave é aceita, mas nenhum modelo de texto testado funcionou. Rode de novo e digite o nome de um modelo"
+              " de texto que aparece no console do seu plano.")
     else:
         print("\nA chave não funcionou em nenhum endereço. No console do Qwen Cloud, gere uma chave NOVA dentro do"
               " workspace do seu plano (ex.: Token Plan Individual), copie com o botão de copiar e rode de novo.")
