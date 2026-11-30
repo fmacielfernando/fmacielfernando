@@ -8,9 +8,10 @@ Tabelas:
 import sqlite3
 import time
 from datetime import datetime
+from typing import Optional
 
 
-def inicio_do_dia(ts: float | None = None) -> float:
+def inicio_do_dia(ts: Optional[float] = None) -> float:
     d = datetime.fromtimestamp(ts if ts is not None else time.time())
     return d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
 
@@ -47,12 +48,12 @@ class Banco:
         self.con.commit()
         return cur.rowcount == 1
 
-    def registrar_curva(self, total: float, ts: float | None = None) -> None:
+    def registrar_curva(self, total: float, ts: Optional[float] = None) -> None:
         self.con.execute("INSERT OR REPLACE INTO curva (ts, total) VALUES (?, ?)", (ts or time.time(), round(total, 2)))
         self.con.commit()
 
     # ---------- leitura ----------
-    def operacoes(self, robo: str | None = None, desde: float = 0, limite: int = 100) -> list[dict]:
+    def operacoes(self, robo: Optional[str] = None, desde: float = 0, limite: int = 100) -> list[dict]:
         sql = "SELECT robo, fechada_em, lado, pnl FROM operacoes WHERE fechada_em >= ?"
         args: list = [desde]
         if robo:
@@ -81,7 +82,7 @@ class Banco:
     def total_geral(self, robo: str) -> float:
         return round(self.con.execute("SELECT COALESCE(SUM(pnl), 0) FROM operacoes WHERE robo = ?", (robo,)).fetchone()[0], 2)
 
-    def dias(self, robo: str | None = None, n: int = 7, incluir_hoje: bool = False) -> list[dict]:
+    def dias(self, robo: Optional[str] = None, n: int = 7, incluir_hoje: bool = False) -> list[dict]:
         """Resultado por dia (mais recente primeiro)."""
         ate = time.time() + 1 if incluir_hoje else inicio_do_dia()
         sql = (

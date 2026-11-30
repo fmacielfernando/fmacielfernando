@@ -16,6 +16,16 @@ Clique em um robô (ou na plaquinha dele) para abrir a **ficha**: saldo, realiza
 Abra `index.html` no navegador (ele carrega o modelo de `modelos/robo-modelo.js`, então mantenha a pasta junto) (precisa de internet para baixar o Three.js do CDN).
 Sem parâmetros ele usa **dados simulados** (aleatórios, média zero).
 
+## Rodar com o servidor no Mac (mais fácil)
+
+1. Baixe o projeto: no GitHub, abra o branch `ccr-5c0a8f21-mgbj97`, clique em **Code → Download ZIP** e descompacte.
+2. Abra o **Terminal**, digite `bash ` (com espaço), arraste o arquivo `escritorio-robos/iniciar.command` para a janela e aperte Enter.
+3. Na primeira vez ele prepara tudo sozinho (cerca de um minuto). Depois abre o navegador na página.
+
+Para desligar: `Ctrl + C` no Terminal. Para ligar de novo, repita o passo 2.
+Se o Mac pedir para instalar as "ferramentas de linha de comando", aceite: é o que traz o `python3`.
+Funciona com o Python que vem no Mac (3.9) ou mais novo.
+
 ## TV com vídeo de verdade
 
 No botão **Canal da TV** (canto inferior direito):

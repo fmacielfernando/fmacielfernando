@@ -28,12 +28,15 @@ import json
 import random
 import re
 import socket
+import threading
 import urllib.request
+import webbrowser
 import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
@@ -63,7 +66,7 @@ async def ciclo_de_vida(_app):
 
 app = FastAPI(lifespan=ciclo_de_vida)
 clientes: set[WebSocket] = set()
-banco: Banco | None = None
+banco: Optional[Banco] = None
 fonte = None
 
 
@@ -107,12 +110,12 @@ def historico() -> dict:
 
 
 @app.get("/api/operacoes")
-async def api_operacoes(robo: str | None = None, dias: int = 7, limite: int = 500):
+async def api_operacoes(robo: Optional[str] = None, dias: int = 7, limite: int = 500):
     desde = inicio_do_dia() - (dias - 1) * 86400
     return banco.operacoes(robo, desde, limite)
 
 
-def id_do_canal(html: str) -> str | None:
+def id_do_canal(html: str) -> Optional[str]:
     for padrao in (
         r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"',
         r'"externalId":"(UC[\w-]{22})"',
@@ -145,7 +148,7 @@ async def api_youtube_canal(u: str):
 
 
 @app.get("/api/dias")
-async def api_dias(robo: str | None = None, n: int = 30):
+async def api_dias(robo: Optional[str] = None, n: int = 30):
     return banco.dias(robo, n, incluir_hoje=True)
 
 
@@ -274,6 +277,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modo", choices=["sim", "mt5"], default="sim")
     ap.add_argument("--porta", type=int, default=8000)
+    ap.add_argument("--abrir", action="store_true", help="abre o navegador sozinho")
     ap.add_argument("--banco", default=str(PASTA / "historico.db"), help="arquivo SQLite do histórico")
     args = ap.parse_args()
     banco = Banco(args.banco)
@@ -285,4 +289,6 @@ if __name__ == "__main__":
     if porta != args.porta:
         print(f"A porta {args.porta} já está em uso por outro programa; usando a {porta}.")
     print(f"\n  Abra no navegador:  http://localhost:{porta}/?ws=auto\n")
+    if args.abrir:
+        threading.Timer(1.5, webbrowser.open, [f"http://localhost:{porta}/?ws=auto"]).start()
     uvicorn.run(app, host="127.0.0.1", port=porta)
