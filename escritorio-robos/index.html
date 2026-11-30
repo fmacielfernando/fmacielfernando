@@ -118,6 +118,9 @@ td[colspan]{text-align:left;color:var(--mute)}
 #simForm button:disabled{opacity:.5}
 #simNovo{height:36px;border-radius:8px;border:1px solid #3b4a54;background:transparent;color:#cfe9dc;font:500 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0 8px}
 #simAviso{margin:0;padding:8px 12px;background:#3a2a10;color:#ffd98a;font-size:12px}
+#simErro{margin:0;border-radius:0}
+.ia-erro{margin:0 4px 8px;padding:8px 10px;border-radius:8px;background:#3a1218;color:#ffb3bb;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.badge.erro{background:var(--down);color:#fff}
 #simEspera{margin:0;padding:8px 12px;background:#0f3d2e;color:#cfe9dc;font-size:12px}
 #leg2Abrir.alerta{border-color:#ffb020;color:#ffb020;box-shadow:0 0 0 3px rgba(255,176,32,.25)}
 .pend.nova{background:rgba(255,176,32,.08);border-radius:8px}
@@ -179,6 +182,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 </header>
 <section id="legenda2" hidden aria-label="Atendentes">
   <header><h3>Atendentes do WhatsApp</h3><button id="leg2Fechar" aria-label="Fechar">×</button></header>
+  <p id="iaErro" class="ia-erro" hidden></p>
   <div id="legLista2"></div>
   <h3 style="margin:12px 4px 4px;font:700 15px 'Chakra Petch',system-ui,sans-serif">Esperando você</h3>
   <div id="pendLista"></div>
@@ -187,6 +191,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 <button id="simBtn" hidden>Simular cliente</button>
 <section id="simPainel" hidden aria-label="Simulador de WhatsApp">
   <header><b>WhatsApp</b><input id="simNome" placeholder="Seu nome" aria-label="Nome do cliente"><button id="simNovo" type="button">Nova conversa</button><button id="simFechar" aria-label="Fechar">×</button></header>
+  <p id="simErro" class="ia-erro" hidden></p>
   <p id="simEspera" hidden>⏳ Esta conversa está com a equipe. Você é o dono: responda em <b>Esperando você</b>, no painel Atendentes.</p>
   <p id="simAviso" hidden>Para conversar, abra a página pelo servidor no computador (bash iniciar.command). Aqui está rodando só o exemplo.</p>
   <div id="simMsgs"></div>
@@ -1299,7 +1304,11 @@ function atualizarHUD2() {
   $('#h2Conf').textContent = `${n.confirmados || 0} confirmados · ${(atend.pendencias || []).length} esperando você`;
   const b = $('#h2Modo');
   b.textContent = atend.modo === 'ia' ? 'IA ligada · ' + String(atend.provedor || 'Claude').split(' (')[0] : atend.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
-  b.classList.toggle('live', atend.modo === 'ia');
+  b.classList.toggle('live', atend.modo === 'ia' && !atend.erro_ia);
+  b.classList.toggle('erro', !!atend.erro_ia);
+  if (atend.erro_ia) b.textContent = 'IA com erro: veja o aviso';
+  const txtErro = atend.erro_ia ? '⚠️ A IA deu erro (' + atend.erro_ia + '). O cliente recebeu o menu de demonstração no lugar. Confira a chave, o modelo e o endereço, ou rode o teste: atendimento/backend/testar_ia.py' : '';
+  for (const q of ['#iaErro', '#simErro']) { $(q).hidden = !txtErro; $(q).textContent = txtErro; }
   ROBOS2.forEach((d, i) => { legLinhas2[i].st.textContent = statusAtend(d.id); legLinhas2[i].hj.textContent = `${(atend.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
   atualizarPendencias($('#pendLista'));
   const pend = atend.pendencias || [];

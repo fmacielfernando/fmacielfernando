@@ -73,9 +73,9 @@ class Servico:
             r.update(status="atendendo", cliente=quem, ultima=texto[:120], ate=time.time() + TEMPO_NA_MESA)
         if tipo == "chamou_humano":
             self.robos["humano"].update(status="mao", cliente=quem, ultima=texto[:120], ate=0)
-        if self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano"):
-            icone = {"agendou": "📅", "cancelou": "🗑️", "chamou_humano": "🙋"}[tipo]
-            acao = {"agendou": "marcou", "cancelou": "cancelou", "chamou_humano": "precisa de você"}[tipo]
+        if self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano", "erro_ia"):
+            icone = {"agendou": "📅", "cancelou": "🗑️", "chamou_humano": "🙋", "erro_ia": "⚠️"}[tipo]
+            acao = {"agendou": "marcou", "cancelou": "cancelou", "chamou_humano": "precisa de você", "erro_ia": "recebeu o menu porque a IA deu erro"}[tipo]
             self.telegram.enviar(f"{icone} {self.neg['nome']}: {quem} {acao}. {texto}")
 
     # ---------- canais ----------
@@ -135,6 +135,7 @@ class Servico:
             "tipo": "atendimento",
             "negocio": {"nome": self.neg["nome"], "tipo": self.neg["tipo"]},
             "modo": self.at.modo, "provedor": self.at.provedor, "whatsapp": bool(self.wa),
+            "erro_ia": self.at.erro_ia or (self.at.ultimo_erro and f"{self.at.ultimo_erro['hora']} · {self.at.ultimo_erro['texto']}"),
             "robos": {rid: {**{k: v for k, v in r.items() if k != "ate"}, "funcao": ROBOS[rid], "hoje": hoje.get(rid, 0)}
                       for rid, r in self.robos.items()},
             "numeros": self.ag.numeros_do_dia(),

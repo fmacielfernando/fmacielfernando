@@ -152,7 +152,8 @@ class Atendente:
         self.pedidos_pessoa: dict = {}         # telefone -> quantas vezes pediu uma pessoa nesta conversa
         self.cliente = None                    # Claude (SDK da Anthropic)
         self.compat = None                     # Qwen ou outra API no formato da OpenAI
-        self.erro_ia = None
+        self.erro_ia = None                    # problema ao ligar a IA (ex.: chave recusada)
+        self.ultimo_erro = None                # último erro numa conversa: {"hora", "texto"}
         provedor = os.environ.get("ATENDIMENTO_PROVEDOR", "").strip().lower()
         if provedor in ("qwen", "compat") and usar_ia is not False:
             from provedor_compat import ErroChave, ErroProvedor, ProvedorCompat
@@ -215,21 +216,28 @@ class Atendente:
             except ErroChave as erro:
                 self.compat = None
                 self.erro_ia = f"Chave recusada ({erro}): usando o modo demonstração."
+                self._registrar_erro(telefone, nome, self.erro_ia)
             except ErroProvedor as erro:
-                self.aviso("humano", "chamou_humano", telefone, nome, f"IA fora do ar ({erro})"[:200])
-                self.ag.pausar(telefone, True)
-                return "Tive um probleminha aqui 😅 Já avisei a equipe e alguém te responde em instantes."
+                self._registrar_erro(telefone, nome, f"{self.compat.descricao}: {erro}")
+                return self._responder_demo(telefone, nome, texto)
         if self.cliente:
             try:
                 return self._responder_ia(telefone, nome, texto, conv, nota)
             except self.anthropic.AuthenticationError:
                 self.cliente = None
                 self.erro_ia = "Chave da API recusada: usando o modo demonstração."
+                self._registrar_erro(telefone, nome, self.erro_ia)
             except (self.anthropic.RateLimitError, self.anthropic.APIConnectionError, self.anthropic.APIStatusError) as erro:
-                self.aviso("humano", "chamou_humano", telefone, nome, f"IA fora do ar ({type(erro).__name__})")
-                self.ag.pausar(telefone, True)
-                return "Tive um probleminha aqui 😅 Já avisei a equipe e alguém te responde em instantes."
+                self._registrar_erro(telefone, nome, f"Claude: {type(erro).__name__}: {str(erro)[:200]}")
+                return self._responder_demo(telefone, nome, texto)
         return self._responder_demo(telefone, nome, texto)
+
+    def _registrar_erro(self, telefone, nome, texto):
+        """Erro da IA: aparece no Terminal, na página e nos avisos do dono. O cliente recebe o menu (não fica sem resposta)."""
+        hora = self.ag.agora().strftime("%H:%M")
+        self.ultimo_erro = {"hora": hora, "texto": texto[:300]}
+        print(f"[{hora}] ERRO DA IA: {texto}")
+        self.aviso("humano", "erro_ia", telefone, nome, texto[:300])
 
     def chamar_dono(self, telefone, nome, motivo) -> str:
         self.ag.pausar(telefone, True)
@@ -368,9 +376,9 @@ class Atendente:
                 self.pedidos_pessoa.pop(telefone, None)
         msgs = msgs + [{"role": "user", "content": texto}]
         agora = self.ag.agora()
-        topo = [{"role": "system", "content": self.sistema},
-                {"role": "system", "content": (f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. "
-                                               f"Cliente: {nome or 'sem nome informado'}. {nota}").strip()}]
+        # uma única mensagem de sistema (alguns provedores recusam duas)
+        topo = [{"role": "system", "content": self.sistema + "\n\n" + (
+            f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. Cliente: {nome or 'sem nome informado'}. {nota}").strip()}]
         ferramentas = self.compat.ferramentas(FERRAMENTAS)
         robo, resposta = "recepcao", ""
         for _ in range(MAX_PASSOS_FERRAMENTAS):

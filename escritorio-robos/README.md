@@ -100,6 +100,13 @@ A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita
   As mesmas ferramentas (horários, agendar, cancelar, chamar o dono) e as mesmas regras valem para qualquer IA.
   Outro provedor compatível: `ATENDIMENTO_PROVEDOR=compat` + `ATENDIMENTO_BASE_URL` + `ATENDIMENTO_MODELO` + `ATENDIMENTO_API_KEY`.
 - **Sem chave**: modo demonstração com menu guiado (1 a 4), sem custo.
+- **Como saber se a IA está funcionando**:
+  1. Ao iniciar, o Terminal mostra `Atendimento: modo IA · Qwen (qwen-plus)` (ou Claude).
+  2. No 2º andar, a etiqueta do topo diz "IA ligada · Qwen".
+  3. Teste direto, sem a página (no mesmo Terminal dos `export`):
+     `.venv/bin/python atendimento/backend/testar_ia.py` manda 3 perguntas e mostra as respostas ou o **erro exato** da API.
+  Se a IA der erro numa conversa, o cliente recebe o menu (nunca fica sem resposta), o erro aparece em vermelho na
+  página e no Terminal (`ERRO DA IA: ...`) e chega um aviso no Telegram.
 - **WhatsApp de verdade** (API oficial da Meta, paga por conversa): crie `atendimento/whatsapp.json` com
   `token`, `phone_number_id`, `verify_token`, `app_secret` e `versao`, e cadastre `https://SEU-ENDERECO/webhook/whatsapp`
   no painel da Meta (precisa de um endereço público com HTTPS, ex.: servidor na nuvem).
