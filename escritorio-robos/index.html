@@ -63,6 +63,8 @@ td[colspan]{text-align:left;color:var(--mute)}
 #fSeguir:hover,#fechar:hover{background:rgba(232,195,90,.22)}
 #fEstrNome{color:var(--ink)!important;font-weight:600}
 #fSituacao{color:var(--gold)!important;margin-top:6px}
+#fPreco{color:var(--ink)!important;font-size:13px}
+#hPrecos{display:block;margin-top:2px;white-space:normal}
 #fAviso{color:var(--gold);margin-top:8px}
 #fApagar{display:block;margin-top:4px;padding:10px 0;border:0;background:none;color:var(--mute);font:500 12px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 #fApagar.armado{color:var(--down)}
@@ -117,7 +119,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 <header id="hud">
   <div class="card"><small>Robôs na lista</small><strong id="hRobos">5</strong><span class="sub" id="hOper">0 operando</span></div>
   <div class="card"><small>Realizado do dia</small><strong id="hDia">US$ +0,00</strong><span class="sub" id="hAberto">em aberto: +0,00</span></div>
-  <div class="card chart"><div class="row"><small>Curva do dia (todos)</small><span class="badge" id="modo">Simulação · dados fictícios</span></div><canvas id="spark"></canvas></div>
+  <div class="card chart"><div class="row"><small>Curva do dia (todos)</small><span class="badge" id="modo">Simulação · dados fictícios</span></div><canvas id="spark"></canvas><span class="sub" id="hPrecos" hidden></span></div>
 </header>
 <div id="hint">Arraste para girar · role para zoom · clique num robô para ver a ficha</div>
 <div id="tip" hidden></div>
@@ -147,6 +149,7 @@ td[colspan]{text-align:left;color:var(--mute)}
   <button id="fechar" aria-label="Fechar ficha">×</button>
   <div class="fh"><span id="fDot"></span><h2 id="fNome">Robô</h2></div>
   <p id="fConta"></p>
+  <p id="fPreco" hidden></p>
   <div id="fEstr" hidden><h3>Estratégia</h3><p id="fEstrNome"></p><p id="fSituacao"></p><p class="nota" id="fRegras"></p></div>
   <p class="nota" id="fAviso" hidden></p>
   <div class="fgrid">
@@ -201,6 +204,8 @@ const ROBOS = [
 const estado = {};
 ROBOS.forEach(r => estado[r.id] = { saldo: r.saldo, pnlDia: 0, opsDia: 0, aberto: null, hist: [], dias: [] });
 const curva = [];
+let mercadoReal = null;   // preços reais enviados pelo servidor (modo papel/testnet)
+const fmtPreco = v => v.toLocaleString('pt-BR', { minimumFractionDigits: v >= 100 ? 0 : v >= 1 ? 2 : 4, maximumFractionDigits: v >= 100 ? 0 : v >= 1 ? 2 : 4 });
 const aoFechar = [];
 const totalDia = () => ROBOS.reduce((s, r) => s + estado[r.id].pnlDia, 0);
 const totalAberto = () => ROBOS.reduce((s, r) => s + (estado[r.id].aberto ? estado[r.id].aberto.pnl : 0), 0);
@@ -287,6 +292,7 @@ function iniciarWS(url) {
       Object.entries(m.robos || {}).forEach(([id, x]) => { if (estado[id]) Object.assign(estado[id], x); });
     }
     if (m.tipo === 'estado') {
+      if (m.mercado) mercadoReal = m.mercado;
       (m.robos || []).forEach(x => {
         if (!estado[x.id]) return;
         Object.assign(estado[x.id], x);
@@ -643,7 +649,7 @@ function desenharMonitor(i) {
   const { g, t } = monitores[i], e = estado[ROBOS[i].id];
   g.fillStyle = '#05070f'; g.fillRect(0, 0, 320, 190);
   g.fillStyle = '#7fb6ff'; g.font = `600 20px ${FONTE}`; g.fillText('Realizado do dia', 16, 32);
-  g.fillStyle = '#e8c35a'; g.textAlign = 'right'; g.fillText('demo', 304, 32); g.textAlign = 'left';
+  g.fillStyle = '#e8c35a'; g.textAlign = 'right'; g.fillText(ROBOS[i].conta.split(' · ')[0].toLowerCase(), 304, 32); g.textAlign = 'left';
   g.fillStyle = e.pnlDia >= 0 ? '#3ef08f' : '#ff5d6c'; g.font = `700 52px ${FONTE}`; g.fillText(num(e.pnlDia), 16, 100);
   g.font = `600 18px ${FONTE}`;
   if (e.aberto) { g.fillStyle = e.aberto.pnl >= 0 ? '#3ef08f' : '#ff5d6c'; g.fillText(`${e.aberto.lado} aberta: ${num(e.aberto.pnl)}`, 16, 150); }
@@ -674,22 +680,30 @@ const MANCHETES = ['Cripto: volatilidade segue alta na sessão', 'Bolsas america
 let tickerX = 640;
 function desenharTV(dt) {
   const { g, t } = tv;
-  if (Math.random() < .3) { btc += gauss() * 35; btcHist.push(btc); if (btcHist.length > 80) btcHist.shift(); }
+  const real = mercadoReal && mercadoReal.precos && mercadoReal.precos.BTCUSDT;
+  if (!real && Math.random() < .3) { btc += gauss() * 35; btcHist.push(btc); if (btcHist.length > 80) btcHist.shift(); }
   const gr = g.createLinearGradient(0, 0, 0, 360); gr.addColorStop(0, '#0d1a4f'); gr.addColorStop(1, '#050a24');
   g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
   g.fillStyle = '#d4202c'; g.fillRect(24, 22, 110, 36);
   g.fillStyle = '#fff'; g.font = `700 22px ${FONTE}`; g.fillText('AO VIVO', 36, 48);
-  g.fillStyle = '#dfe5ff'; g.fillText('MERCADOS AGORA', 150, 48);
-  const ini = btcHist[0], v = btcHist[btcHist.length - 1], ch = (v - ini) / ini * 100;
-  g.font = `700 54px ${FONTE}`; g.fillStyle = '#fff'; g.fillText('BTC/USD ' + Math.round(v).toLocaleString('pt-BR'), 24, 122);
-  g.font = `600 26px ${FONTE}`; g.fillStyle = ch >= 0 ? '#3ef08f' : '#ff5d6c'; g.fillText((ch >= 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(2).replace('.', ',') + '%', 26, 160);
-  linhaGrafico(g, btcHist.map(x => x - ini), 24, 180, 592, 110, ch >= 0 ? '#3ef08f' : '#ff5d6c');
+  g.fillStyle = '#dfe5ff'; g.fillText(real ? 'MERCADO REAL' : 'MERCADOS AGORA', 150, 48);
+  const serie = real ? (mercadoReal.btc_1h || []).concat([real]) : btcHist;
+  const v = serie[serie.length - 1];
+  const ref = real ? serie[Math.max(0, serie.length - 25)] : serie[0];   // real: variação em 24 h
+  const ch = (v - ref) / ref * 100;
+  g.font = `700 54px ${FONTE}`; g.fillStyle = '#fff'; g.fillText((real ? 'BTC/USDT ' : 'BTC/USD ') + Math.round(v).toLocaleString('pt-BR'), 24, 122);
+  g.font = `600 26px ${FONTE}`; g.fillStyle = ch >= 0 ? '#3ef08f' : '#ff5d6c'; g.fillText((ch >= 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(2).replace('.', ',') + '%' + (real ? ' em 24h' : ''), 26, 160);
+  linhaGrafico(g, serie.map(x => x - serie[0]), 24, 180, 592, 110, ch >= 0 ? '#3ef08f' : '#ff5d6c');
+  if (real) { g.fillStyle = 'rgba(255,255,255,.6)'; g.font = `500 14px ${FONTE}`; g.fillText('últimos 4 dias · velas de 1h', 24, 304); }
   g.fillStyle = '#d4202c'; g.fillRect(0, 312, 640, 48);
   g.fillStyle = '#fff'; g.font = `600 22px ${FONTE}`;
-  const txt = MANCHETES.join('   •   ') + '   •   ';
+  const txt = (real
+    ? Object.entries(mercadoReal.precos).map(([s, p]) => s.replace('USDT', '') + ' ' + fmtPreco(p)).concat(ROBOS.map(r => r.nome + ': ' + (estado[r.id].aberto ? 'comprado' : 'fora do mercado')))
+    : MANCHETES).join('   •   ') + '   •   ';
   const w = g.measureText(txt).width; tickerX -= dt * 90; if (tickerX < -w) tickerX += w;
   g.fillText(txt, tickerX, 344); g.fillText(txt, tickerX + w, 344);
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = `500 14px ${FONTE}`; g.fillText('simulação', 560, 46);
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = `500 14px ${FONTE}`; g.textAlign = 'right';
+  g.fillText(real ? mercadoReal.fonte : 'simulação', 616, 46); g.textAlign = 'left';
   t.needsUpdate = true;
 }
 const CORES = ['#ff4757', '#ffa502', '#2ed573', '#1e90ff', '#a55eea', '#eccc68'];
@@ -752,6 +766,11 @@ function atualizarHUD() {
     rotulos[i].el.classList.toggle('on', !!e.aberto);
   });
   desenharSpark();
+  const hp = $('#hPrecos');
+  if (mercadoReal && mercadoReal.precos) {
+    hp.hidden = false;
+    hp.textContent = 'Agora (' + mercadoReal.fonte + '): ' + Object.entries(mercadoReal.precos).map(([s, p]) => s.replace('USDT', '') + ' ' + fmtPreco(p)).join(' · ');
+  }
   atualizarLegenda();
   if (fichaAberta !== null) preencherFicha();
 }
@@ -801,6 +820,7 @@ function abrirFicha(i) { fichaAberta = i; $('#ficha').hidden = false; if (innerW
 function preencherFicha() {
   const d = ROBOS[fichaAberta], e = estado[d.id];
   $('#fNome').textContent = d.nome; $('#fConta').textContent = d.conta;
+  $('#fPreco').hidden = !e.preco; if (e.preco) $('#fPreco').textContent = `Preço agora: ${e.simbolo.replace('USDT', '')} ${fmtPreco(e.preco)} USDT · banca simulada de ${saldoFmt(e.capital || 1000)}`;
   $('#fEstr').hidden = !e.estrategia;
   if (e.estrategia) { $('#fEstrNome').textContent = e.estrategia; $('#fRegras').textContent = e.regras || ''; $('#fSituacao').textContent = e.situacao || ''; $('#fSituacao').hidden = !e.situacao; }
   $('#fAviso').hidden = !e.aviso; $('#fAviso').textContent = e.aviso ? 'Atenção: ' + e.aviso : '';

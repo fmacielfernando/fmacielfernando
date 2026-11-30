@@ -63,6 +63,10 @@ Cada robô testa uma hipótese ao vivo. A escalação fica em `backend/robos.py`
 | Lyra | Tendência rápida: média de 50 dias + Nasdaq | SOL |
 | Sírius | Consenso: 4 votos (médias de 50, 100, 200 e Nasdaq); comprado com 3 ou mais | ETH |
 
+Com o servidor em modo papel ou testnet, a TV do escritório mostra o **preço real do BTC** (gráfico de 1h dos últimos 4 dias,
+variação em 24h) e a faixa de baixo mostra as cotações e quem está comprado; o topo da página e a ficha de cada robô mostram o preço
+atual do ativo. No modo simulação (sem servidor, ou no link do Claude) a TV mostra preços fictícios e avisa "simulação".
+
 Cada robô tem uma cor (Órion azul, Vega rosa, Atlas laranja, Lyra verde, Sírius roxo), usada no corpo, na plaquinha
 com o nome e na faixa da mesa. A **legenda** (canto esquerdo; no celular, botão "Legenda dos robôs") mostra a cor, a estratégia,
 o placar ao vivo e o resultado do teste desde 2017. Na ficha, a seção **Histórico da estratégia** explica em palavras os acertos

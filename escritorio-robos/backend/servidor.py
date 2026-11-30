@@ -219,6 +219,9 @@ class FonteBinance:
         self.erro_conexao = None
         self.saldo_conta = None
         self.ult_saldo = 0.0
+        self.mercado_info = None              # preços reais para a TV e o painel da página
+        self.ult_grafico = 0.0
+        self.grafico_btc: list = []
         self.e = {}
         for rid in self.cfg:
             pnl, ops = banco.resumo_hoje(rid)
@@ -328,11 +331,17 @@ class FonteBinance:
                 e.update(pnlDia=0.0, opsDia=0, hist=[])
         if time.time() - self.ult_preco > 3:
             try:
-                self.preco = self.mercado.precos([c["estrategia"].simbolo for c in self.cfg.values()], self.ex.base_dados)
+                self.preco = self.mercado.precos([c["estrategia"].simbolo for c in self.cfg.values()] + ["BTCUSDT"], self.ex.base_dados)
                 self.ult_preco = time.time()
                 self.erro_conexao = None
             except Exception as erro:
                 self.erro_conexao = f"sem conexão com a Binance ({type(erro).__name__})"
+        if time.time() - self.ult_grafico > 300:          # gráfico real do BTC (velas de 1h) para a TV
+            try:
+                self.grafico_btc = [x.c for x in self.mercado.velas_recentes("BTCUSDT", "1h", 96, self.ex.base_dados)]
+            except Exception:
+                pass
+            self.ult_grafico = time.time()
         if time.time() - self.ult_saldo > 30:
             try:
                 self.saldo_conta = self.ex.saldo_usdt()
@@ -378,6 +387,12 @@ class FonteBinance:
             except Exception as erro:
                 self.aviso[rid] = f"erro: {erro}"[:160]
 
+        simbolos = sorted({c["estrategia"].simbolo for c in self.cfg.values()} | {"BTCUSDT"})
+        if "BTCUSDT" not in self.preco and self.grafico_btc:
+            self.preco["BTCUSDT"] = self.grafico_btc[-1]
+        self.mercado_info = {"fonte": "Binance" + (" testnet" if self.ex.nome == "Testnet" else ""),
+                             "precos": {s: self.preco[s] for s in simbolos if s in self.preco},
+                             "btc_1h": self.grafico_btc}
         estado = {}
         for rid, cfg in self.cfg.items():
             est, p, e = cfg["estrategia"], self.pos.get(rid), self.e[rid]
@@ -387,7 +402,7 @@ class FonteBinance:
                 atual = p["qtd"] * (preco or p["entrada"]) * (1 - self.ex.taxa)
                 aberto = {"lado": "Compra", "pnl": round(atual - p["custo"], 2), "hora": p["hora"]}
             saldo = self.saldo_conta if self.saldo_conta is not None else self.CAPITAL_PAPEL + self.banco.total_geral(rid)
-            estado[rid] = {**e, "saldo": round(saldo, 2), "aberto": aberto, "aviso": self.erro_conexao or self.aviso.get(rid),
+            estado[rid] = {**e, "saldo": round(saldo, 2), "aberto": aberto, "preco": preco, "simbolo": est.simbolo, "aviso": self.erro_conexao or self.aviso.get(rid),
                            "conta": f"{self.ex.nome} · {est.simbolo} {est.intervalo}",
                            "capital": round(cfg.get("capital", self.CAPITAL_PAPEL), 2),
                            "estrategia": est.resumo(), "regras": est.regras(), "situacao": self.situacao.get(rid, ""),
@@ -461,7 +476,10 @@ async def laco():
             await asyncio.sleep(2)
             continue
         robos = [{"id": rid, **dados} for rid, dados in estado.items()]
-        await transmitir({"tipo": "estado", "robos": robos})
+        msg = {"tipo": "estado", "robos": robos}
+        if getattr(fonte, "mercado_info", None):
+            msg["mercado"] = fonte.mercado_info
+        await transmitir(msg)
         for rid, p in fechados:
             await transmitir({"tipo": "fechou", "id": rid, "pnl": p})
         if fechados or time.time() - ultimo_ponto >= 10:  # um ponto da curva a cada 10 s
