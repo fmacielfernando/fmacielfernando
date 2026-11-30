@@ -164,6 +164,29 @@ dialog::backdrop{background:rgba(10,14,25,.55)}
       <div id="msgConfig"></div>
     </div>
     <div class="card" style="max-width:640px">
+      <h2>Cobrança automática (Asaas) <span class="selo" id="asSelo"></span></h2>
+      <p class="ajuda">Com o Asaas ligado, cada cliente novo (com plano e CPF/CNPJ) ganha uma assinatura mensal lá: o Asaas manda a cobrança
+      (Pix, boleto ou cartão), avisa o sistema quando pagam e os robôs são liberados ou pausados sozinhos. Comece no ambiente de
+      <b>teste</b> (conta sandbox, dinheiro de mentira) e depois troque para produção.</p>
+      <div class="grade" style="grid-template-columns:1fr 1fr;background:none">
+        <label>Ambiente<select id="asAmb"><option value="sandbox">Teste (sandbox)</option><option value="producao">Produção (dinheiro de verdade)</option></select></label>
+        <label>Forma de cobrança<select id="asForma"><option value="UNDEFINED">O cliente escolhe</option><option value="PIX">Pix</option><option value="BOLETO">Boleto</option><option value="CREDIT_CARD">Cartão de crédito</option></select></label>
+      </div>
+      <label>Chave de API do Asaas <small id="asChaveAtual" style="font-weight:400;color:var(--mute)"></small>
+        <input id="asChave" type="password" autocomplete="off" placeholder="Asaas › Integrações › Chaves de API (fica guardada só no servidor)"></label>
+      <div class="linha-btn"><button class="btn" id="asSalvar" type="button">Salvar e testar</button><button class="btn sec" id="asSinc" type="button">Conferir cobranças agora</button>
+        <button class="btn perigo" id="asDesligar" type="button">Desligar</button></div>
+      <div id="asMsg"></div>
+      <h3 style="font-size:14px;margin:16px 0 4px">Avisos do Asaas (webhook)</h3>
+      <p class="ajuda">É assim que o Asaas avisa na hora quando um cliente paga. Precisa do servidor na nuvem (https). Sem isso, o sistema confere
+      sozinho no Asaas a cada 10 minutos.</p>
+      <label>Endereço<div style="display:flex;gap:8px"><input id="asUrl" readonly style="flex:1"><button class="btn sec" type="button" data-copiar="asUrl">Copiar</button></div></label>
+      <label>Token de autenticação<div style="display:flex;gap:8px"><input id="asToken" readonly style="flex:1"><button class="btn sec" type="button" data-copiar="asToken">Copiar</button></div></label>
+      <div class="linha-btn"><button class="btn sec" id="asWebhook" type="button">Cadastrar no Asaas automaticamente</button></div>
+      <p class="ajuda" style="margin-top:8px">Ou à mão: Asaas › Integrações › Webhooks › Adicionar: cole o endereço e o token, versão da API v3, envio sequencial,
+      e marque os eventos de cobrança (criada, confirmada, recebida, vencida, removida, estornada).</p>
+    </div>
+    <div class="card" style="max-width:640px">
       <h2>Cópias de segurança</h2>
       <p class="ajuda">Todo dia, de madrugada, o sistema copia tudo: clientes, faturas, negócios, conversas e chaves. As cópias ficam
       no servidor; para ter uma fora dele, baixe de vez em quando ou mande para o seu Telegram.</p>
@@ -263,7 +286,7 @@ $('#novoCliente').addEventListener('click', () => {
   const ramo = el('select', { id: 'nRamo' }, ...Object.entries(R.ramos).map(([k, v]) => el('option', { value: k, textContent: v })));
   const plano = el('select', { id: 'nPlano' }, el('option', { value: '', textContent: 'Escolher depois' }), ...R.planos.filter(p => p.ativo).map(p => el('option', { value: p.id, textContent: `${p.nome} · ${brl(p.preco)}/mês` })));
   f.append(campo('Nome do negócio', 'nNegocio'), el('label', { textContent: 'Ramo' }, ramo), campo('Nome do dono', 'nDono'), campo('E-mail (é o login dele)', 'nEmail', 'email'),
-    campo('WhatsApp do dono', 'nTel', 'tel'), campo('CPF ou CNPJ (para a cobrança)', 'nDoc'), el('label', { textContent: 'Plano' }, plano),
+    campo('WhatsApp do dono', 'nTel', 'tel'), campo('CPF ou CNPJ (o Asaas exige para cobrar)', 'nDoc'), el('label', { textContent: 'Plano' }, plano),
     campo('Dias de teste grátis', 'nTeste', 'number', { value: R.config.teste_dias, min: 0, max: 90 }));
   const res = el('div'), bt = el('button', { className: 'btn', type: 'button', textContent: 'Criar cliente' });
   bt.onclick = async () => {
@@ -272,6 +295,7 @@ $('#novoCliente').addEventListener('click', () => {
       const r = await api('/api/admin/clientes', { negocio: $('#nNegocio').value, ramo: ramo.value, dono: $('#nDono').value, email: $('#nEmail').value, telefone: $('#nTel').value, documento: $('#nDoc').value, plano_id: plano.value || null, teste_dias: $('#nTeste').value });
       f.textContent = ''; bt.remove();
       f.append(el('div', { className: 'msg ok', textContent: `Pronto! ${r.cliente.negocio} já está no ar com o negócio de exemplo do ramo.` }),
+        r.asaas ? el('div', { className: 'msg ' + (r.asaas.startsWith('Cobrança automática') ? 'ok' : 'aviso'), textContent: r.asaas }) : '',
         el('p', {}, 'Mande para o cliente:'), el('p', {}, 'Endereço: ', el('b', { textContent: location.origin + '/entrar' })), el('p', {}, 'E-mail: ', el('b', { textContent: r.cliente.email })),
         el('p', {}, 'Senha inicial: ', el('span', { className: 'senha-nova', textContent: r.senha })),
         el('p', { className: 'ajuda', textContent: 'Anote a senha agora: ela não aparece de novo (dá para gerar outra no cadastro do cliente).' }),
@@ -298,12 +322,15 @@ async function abrirCliente(cid) {
       el('div', {}, el('small', { textContent: 'Dono' }), el('b', { textContent: c.dono || '—' })),
       el('div', {}, el('small', { textContent: 'Contato' }), el('b', { textContent: [c.email, c.telefone].filter(Boolean).join(' · ') })),
       el('div', {}, el('small', { textContent: 'Ramo' }), el('b', { textContent: R.ramos[c.ramo] || c.ramo })),
-      el('div', {}, el('small', { textContent: 'Robôs' }), el('b', { textContent: c.pausado_manual ? 'pausados por você' : (['suspenso', 'cancelado'].includes(c.status) ? 'pausados' : 'funcionando') }))),
+      el('div', {}, el('small', { textContent: 'Robôs' }), el('b', { textContent: c.pausado_manual ? 'pausados por você' : (['suspenso', 'cancelado'].includes(c.status) ? 'pausados' : 'funcionando') })),
+      el('div', {}, el('small', { textContent: 'Cobrança' }), el('b', { textContent: c.gateway_ativa ? 'automática (Asaas)' : c.gateway_assinatura ? 'Asaas (assinatura cancelada)' : 'manual (Pix)' })),
+      el('div', {}, el('small', { textContent: 'CPF/CNPJ' }), el('b', { textContent: c.documento || '—' }))),
     c.cancelar_em ? el('div', { className: 'msg aviso', textContent: `Cancelamento ${c.status === 'cancelado' ? 'feito' : 'agendado para ' + dataBR(c.cancelar_em)} · motivo: ${c.motivo_cancelamento || '—'}` }) : '',
     el('div', { className: 'linha-btn' },
       el('a', { className: 'btn', href: `/painel?n=${encodeURIComponent(c.slug)}`, target: '_blank', textContent: 'Abrir painel do cliente' }),
       el('a', { className: 'btn sec', href: `/?ws=auto&n=${encodeURIComponent(c.slug)}&r=${c.ramo}`, target: '_blank', textContent: 'Escritório 3D' }),
-      el('button', { className: 'btn sec', type: 'button', textContent: 'Gerar fatura', onclick: async () => { try { await api(`/api/admin/clientes/${cid}/fatura`, {}); await abrirCliente(cid); } catch (e) { msg(res, 'erro', e.message); corpo.append(res); } } })));
+      !c.gateway_ativa && R.asaas_ligado && !c.cancelar_em ? el('button', { className: 'btn', type: 'button', textContent: 'Cobrar pelo Asaas', onclick: () => acao({ acao: 'asaas' }, r => r.mensagem) }) : '',
+      c.gateway_ativa || c.cancelar_em ? '' : el('button', { className: 'btn sec', type: 'button', textContent: 'Gerar fatura', onclick: async () => { try { await api(`/api/admin/clientes/${cid}/fatura`, {}); await abrirCliente(cid); } catch (e) { msg(res, 'erro', e.message); corpo.append(res); } } })));
   // faturas
   const tf = el('tbody');
   d.faturas.forEach(f => {
@@ -311,6 +338,7 @@ async function abrirCliente(cid) {
     if (['pendente', 'vencido'].includes(f.status)) acoes.append(el('button', { className: 'btn', type: 'button', textContent: 'Marcar paga', onclick: () => pagar(f, () => abrirCliente(cid)) }), ' ',
       el('button', { className: 'btn sec', type: 'button', textContent: 'Cancelar', onclick: async () => { await api('/api/admin/faturas/' + f.id, { acao: 'cancelar' }); abrirCliente(cid); } }));
     if (f.status === 'pago') acoes.append(el('button', { className: 'btn sec', type: 'button', textContent: 'Estornar', onclick: async () => { if (confirm('Marcar esta fatura como estornada?')) { await api('/api/admin/faturas/' + f.id, { acao: 'estornar' }); abrirCliente(cid); } } }));
+    if (f.link) acoes.prepend(el('a', { className: 'btn sec', href: f.link, target: '_blank', rel: 'noopener', textContent: 'Ver cobrança' }), ' ');
     tf.append(el('tr', {}, el('td', { textContent: dataBR(f.vencimento) }), el('td', { className: 'n', textContent: brl(f.valor) }), el('td', {}, selo(f.status)), el('td', { textContent: f.pago_em ? dataBR(f.pago_em) + ' · ' + (f.metodo || '') : '' }), acoes));
   });
   if (!d.faturas.length) tf.append(el('tr', {}, el('td', { colSpan: 5, className: 'vazio', textContent: 'Sem faturas ainda. Elas são geradas sozinhas alguns dias antes do vencimento, ou toque em "Gerar fatura".' })));
@@ -326,7 +354,11 @@ async function abrirCliente(cid) {
       c.pausado_manual || c.status === 'cancelado' || c.cancelar_em
         ? el('button', { className: 'btn sec', type: 'button', textContent: 'Reativar', onclick: () => acao({ acao: 'reativar' }, 'Reativado.') })
         : el('button', { className: 'btn sec', type: 'button', textContent: 'Pausar robôs', onclick: () => acao({ acao: 'pausar' }, 'Robôs pausados.') }),
-      el('button', { className: 'btn sec', type: 'button', textContent: 'Gerar nova senha', onclick: () => acao({ acao: 'senha' }, r => 'Nova senha: ' + r.senha + ' (anote e mande ao cliente)') })),
+      el('button', { className: 'btn sec', type: 'button', textContent: 'Gerar nova senha', onclick: () => acao({ acao: 'senha' }, r => 'Nova senha: ' + r.senha + ' (anote e mande ao cliente)') }),
+      el('button', { className: 'btn sec', type: 'button', textContent: 'Editar dados', onclick: () => {
+        const doc = prompt('CPF ou CNPJ:', c.documento || ''); if (doc === null) return;
+        const tel = prompt('WhatsApp do dono:', c.telefone || ''); if (tel === null) return;
+        acao({ acao: 'dados', documento: doc, telefone: tel }, 'Dados atualizados.'); } })),
     c.status !== 'cancelado' ? el('div', { className: 'filtros' }, motivo,
       el('button', { className: 'btn perigo', type: 'button', textContent: 'Cancelar no fim do período', onclick: () => acao({ acao: 'cancelar', quando: 'fim', motivo: motivo.value }, 'Cancelamento agendado.') }),
       el('button', { className: 'btn perigo', type: 'button', textContent: 'Cancelar agora', onclick: () => confirm('Cancelar agora e pausar os robôs?') && acao({ acao: 'cancelar', quando: 'agora', motivo: motivo.value }, 'Cancelado.') })) : '',
@@ -377,8 +409,31 @@ async function carregarConfig() {
   const c = await api('/api/admin/config');
   $('#cNome').value = c.nome; $('#cPix').value = c.pix_chave; $('#cPixNome').value = c.pix_nome; $('#cSuporte').value = c.suporte;
   $('#cTeste').value = c.teste_dias; $('#cTol').value = c.tolerancia_dias; $('#cAntes').value = c.gerar_fatura_dias_antes;
-  carregarBackups();
+  carregarBackups(); carregarAsaas();
 }
+async function carregarAsaas() {
+  let a; try { a = await api('/api/admin/asaas'); } catch (_) { return; }
+  $('#asSelo').textContent = a.ligado ? (a.ambiente === 'producao' ? 'ligado · produção' : 'ligado · teste') : 'desligado';
+  $('#asSelo').className = 'selo ' + (a.ligado ? (a.ambiente === 'producao' ? 's-ativo' : 's-teste') : 's-cancelado');
+  $('#asAmb').value = a.ambiente; $('#asForma').value = a.forma; $('#asChave').value = '';
+  $('#asChaveAtual').textContent = a.chave ? `(salva: ${a.chave}; deixe vazio para manter)` : '';
+  $('#asUrl').value = a.webhook_url; $('#asToken').value = a.webhook_token;
+  $('#asWebhook').disabled = !a.ligado || !a.publico; $('#asSinc').disabled = !a.ligado; $('#asDesligar').hidden = !a.ligado;
+  if (a.erro) msg($('#asMsg'), 'aviso', 'Último erro ao falar com o Asaas: ' + a.erro);
+}
+$('#asSalvar').addEventListener('click', async () => {
+  msg($('#asMsg'), 'aviso', 'Testando a chave...');
+  try { const r = await api('/api/admin/asaas', { ambiente: $('#asAmb').value, forma: $('#asForma').value, chave: $('#asChave').value }); msg($('#asMsg'), r.ok ? 'ok' : 'erro', r.mensagem); carregarAsaas(); R = null; }
+  catch (e) { msg($('#asMsg'), 'erro', e.message); }
+});
+$('#asSinc').addEventListener('click', async () => { try { const r = await api('/api/admin/asaas', { acao: 'sincronizar' }); msg($('#asMsg'), 'ok', r.mensagem); } catch (e) { msg($('#asMsg'), 'erro', e.message); } });
+$('#asWebhook').addEventListener('click', async () => { try { const r = await api('/api/admin/asaas', { acao: 'webhook' }); msg($('#asMsg'), r.ok ? 'ok' : 'erro', r.mensagem); } catch (e) { msg($('#asMsg'), 'erro', e.message); } });
+$('#asDesligar').addEventListener('click', async () => { if (!confirm('Desligar o Asaas? As assinaturas que já existem lá continuam até você cancelar no Asaas.')) return; const r = await api('/api/admin/asaas', { desligar: true }); msg($('#asMsg'), 'ok', r.mensagem); carregarAsaas(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copiar]'); if (!b) return;
+  const i = $('#' + b.dataset.copiar); try { await navigator.clipboard.writeText(i.value); } catch (_) { i.select(); document.execCommand('copy'); }
+  b.textContent = 'Copiado!'; setTimeout(() => b.textContent = 'Copiar', 1500);
+});
 async function carregarBackups() {
   let b; try { b = await api('/api/admin/backups'); } catch (_) { return; }
   $('#bkHora').value = b.hora ?? 3; $('#bkDias').value = b.manter_dias ?? 7; $('#bkLigado').checked = b.ligado !== false; $('#bkTelegram').checked = !!b.telegram;

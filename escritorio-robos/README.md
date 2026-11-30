@@ -77,8 +77,20 @@ tem o próprio login, o próprio negócio (salão, loja ou consultório), robôs
 - **O assinante** entra em `/entrar` com e-mail e senha e vê só o negócio dele no Painel do Dono. A aba **Assinatura**
   mostra plano, situação, pago até, faturas, como pagar (o seu Pix), trocar senha e **cancelar em um clique** (vale até o
   fim do período pago, com o motivo). Ele não vê a chave da IA (é da plataforma) nem os outros clientes.
-- **Etapa 1 (esta):** você marca a fatura como paga quando recebe o Pix. **Etapa 2:** o Asaas cria as cobranças (Pix,
-  boleto, cartão recorrente), avisa o sistema quando pagam e emite a nota fiscal.
+- **Cobrança automática pelo Asaas** (admin › Configurações):
+  1. Crie a conta no Asaas. Para testar, use a conta de **teste (sandbox)**, com dinheiro de mentira. Gere a chave em
+     Integrações › Chaves de API e cole no admin (fica guardada só no servidor). Escolha o ambiente e a forma de cobrança
+     (o cliente escolhe, Pix, boleto ou cartão) e toque em "Salvar e testar".
+  2. Webhook (com o servidor na nuvem): toque em "Cadastrar no Asaas automaticamente", ou cadastre à mão no Asaas com o
+     endereço `https://SEU-ENDERECO/webhook/asaas` e o token mostrado no admin. Sem webhook, o sistema confere no Asaas a
+     cada 10 minutos (e no botão "Conferir cobranças agora").
+  3. Cliente novo com plano e **CPF/CNPJ** já ganha a assinatura mensal no Asaas (a primeira cobrança vence no fim do teste);
+     para quem já existia, abra o cliente e toque em "Cobrar pelo Asaas".
+  - Cada cobrança do Asaas vira uma fatura no admin (com o link "Ver cobrança"); o assinante vê o botão **Pagar** na aba
+    Assinatura. Pagou → ativo e robôs ligados; venceu → atrasado → suspenso; estornou → estornada. Trocar o plano muda o
+    valor no Asaas; cancelar (pelo cliente ou por você) encerra a assinatura lá e apaga as cobranças futuras; reativar cria
+    uma nova. "Marcar paga" numa fatura do Asaas avisa o Asaas que foi recebida por fora.
+  - Nota fiscal: ligue a emissão automática de notas no próprio painel do Asaas (Notas fiscais), com os dados da sua empresa.
 - Os dados ficam em `plataforma.db` e na pasta `clientes/` (na nuvem, em `/var/lib/escritorio-robos`).
 
 ## Cópia de segurança diária

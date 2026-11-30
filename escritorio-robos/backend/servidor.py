@@ -112,6 +112,7 @@ async def laco_plataforma():
     """A cada 10 minutos: faturas vencidas, fim de teste, cancelamentos agendados -> liga ou pausa os robôs."""
     while True:
         try:
+            await asyncio.to_thread(PLAT.sincronizar)          # Asaas: confere as cobranças (se estiver ligado)
             await asyncio.to_thread(aplicar_situacoes)
         except Exception as erro:
             print("Plataforma: erro ao atualizar situações:", erro)

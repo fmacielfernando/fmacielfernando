@@ -30,6 +30,7 @@ Rotas do cliente (o assinante logado):
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import calendar
 import hashlib
@@ -132,6 +133,8 @@ class Plataforma:
             CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT);
             """
         )
+        if "gateway_ativa" not in {r[1] for r in self.con.execute("PRAGMA table_info(clientes)")}:
+            self.con.execute("ALTER TABLE clientes ADD COLUMN gateway_ativa INTEGER NOT NULL DEFAULT 0")
         if not self.con.execute("SELECT COUNT(*) FROM planos").fetchone()[0]:
             for nome, preco, desc in PLANOS_EXEMPLO:
                 self.con.execute("INSERT INTO planos (nome, preco, descricao, criado_em) VALUES (?,?,?,?)", (nome, preco, desc, self._ts()))
@@ -171,6 +174,177 @@ class Plataforma:
                     pass
         self._ajuste("config", json.dumps(c, ensure_ascii=False))
         return c
+
+    # ---------- Asaas ----------
+    def asaas_config(self, publico: bool = True) -> dict:
+        try:
+            c = json.loads(self._ajuste("asaas") or "{}")
+        except ValueError:
+            c = {}
+        c.setdefault("ambiente", "sandbox")
+        c.setdefault("forma", "UNDEFINED")
+        if not c.get("webhook_token"):
+            c["webhook_token"] = secrets.token_urlsafe(32)
+            self._ajuste("asaas", json.dumps(c))
+        if publico:
+            ch = c.get("chave", "")
+            c = {**c, "chave": (ch[:10] + "…" + ch[-4:]) if len(ch) > 16 else ("configurada" if ch else ""), "ligado": bool(ch)}
+        return c
+
+    def salvar_asaas(self, d: dict) -> dict:
+        import asaas
+        c = self.asaas_config(publico=False)
+        if d.get("desligar"):
+            c["chave"] = ""
+            self._ajuste("asaas", json.dumps(c))
+            return {"ok": True, "mensagem": "Asaas desligado: os pagamentos voltam a ser registrados à mão."}
+        if d.get("ambiente") in asaas.URLS:
+            c["ambiente"] = d["ambiente"]
+        if d.get("forma") in asaas.FORMAS:
+            c["forma"] = d["forma"]
+        chave = re.sub(r"\s+", "", str(d.get("chave", "")))
+        if chave:
+            c["chave"] = chave
+        if not c.get("chave"):
+            raise HTTPException(400, "Cole a chave de API do Asaas.")
+        try:
+            msg = asaas.Asaas(c["chave"], c["ambiente"]).testar()
+        except asaas.ErroAsaas as e:
+            return {"ok": False, "mensagem": f"A chave não funcionou: {e}"}
+        self._ajuste("asaas", json.dumps(c))
+        return {"ok": True, "mensagem": "Asaas conectado: " + msg + "."}
+
+    def asaas(self):
+        import asaas
+        c = self.asaas_config(publico=False)
+        return asaas.Asaas(c["chave"], c["ambiente"]) if c.get("chave") else None
+
+    def ativar_cobranca(self, cid: int) -> dict:
+        """Cria (ou recria) a assinatura mensal no Asaas. A primeira cobrança vence no fim do teste / do período já pago."""
+        import asaas as asa
+        api = self.asaas()
+        if not api:
+            raise HTTPException(400, "Conecte o Asaas em Configurações primeiro.")
+        c = self.cliente(cid)
+        if not c["preco"]:
+            raise HTTPException(400, "Escolha um plano com preço para o cliente.")
+        if len("".join(ch for ch in (c["documento"] or "") if ch.isdigit())) not in (11, 14):
+            raise HTTPException(400, "Para cobrar pelo Asaas, preencha o CPF ou CNPJ do cliente (em Dados).")
+        if c["gateway_ativa"] and c["gateway_assinatura"]:
+            return {"ok": True, "mensagem": "Este cliente já é cobrado pelo Asaas."}
+        hoje = _hoje()
+        venc = max(date.fromisoformat(c["teste_ate"] if c["status"] == "teste" and c["teste_ate"] else (c["proxima_cobranca"] or hoje.isoformat())), hoje)
+        try:
+            cli = c["gateway_cliente"] or api.criar_cliente(c)
+            plano = self.plano(c["plano_id"]) if c["plano_id"] else None
+            sub = api.criar_assinatura(cli, c["preco"], venc.isoformat(), f"{self.config()['nome']} · plano {plano['nome'] if plano else ''} · {c['negocio']}",
+                                       f"cliente-{cid}", self.asaas_config(publico=False)["forma"])
+        except asa.ErroAsaas as e:
+            raise HTTPException(400, f"O Asaas recusou: {e}")
+        with self.trava:
+            self.con.execute("UPDATE clientes SET gateway_cliente = ?, gateway_assinatura = ?, gateway_ativa = 1 WHERE id = ?", (cli, sub["id"], cid))
+            # faturas manuais em aberto saem: daqui em diante quem cobra é o Asaas
+            self.con.execute("UPDATE faturas SET status = 'cancelado', obs = 'substituída pela cobrança do Asaas' "
+                             "WHERE cliente_id = ? AND status IN ('pendente', 'vencido') AND gateway_id IS NULL", (cid,))
+            self.con.commit()
+        self.evento(cid, "asaas", f"Assinatura criada no Asaas · R$ {c['preco']:.2f}/mês · 1ª cobrança {venc:%d/%m}")
+        self.sincronizar(cid)
+        return {"ok": True, "mensagem": f"Cobrança automática ligada. A primeira vence em {venc:%d/%m/%Y}."}
+
+    def _parar_cobranca(self, c: dict, a_partir_de: str):
+        """Cancelamento: a assinatura do Asaas para; cobranças em aberto a partir da data saem."""
+        api = self.asaas()
+        if not (api and c.get("gateway_ativa") and c.get("gateway_assinatura")):
+            return
+        import asaas as asa
+        try:
+            for p in api.pagamentos(c["gateway_assinatura"]):
+                if p.get("status") in ("PENDING", "OVERDUE") and p.get("dueDate", "") >= a_partir_de:
+                    api.cancelar_pagamento(p["id"])
+            api.cancelar_assinatura(c["gateway_assinatura"])
+            self.evento(c["id"], "asaas", "Assinatura cancelada no Asaas")
+        except asa.ErroAsaas as e:
+            self.evento(c["id"], "asaas_erro", f"Não consegui cancelar no Asaas: {e} (cancele lá pelo painel do Asaas)")
+        self.con.execute("UPDATE clientes SET gateway_ativa = 0 WHERE id = ?", (c["id"],))
+
+    def _marcar_pago(self, f: dict, valor: float, metodo: str, pago_em: str | None = None):
+        self.con.execute("UPDATE faturas SET status = 'pago', pago_em = ?, metodo = ?, valor = ? WHERE id = ?",
+                         (pago_em or self._ts(), metodo[:30], round(valor, 2), f["id"]))
+        c = self.cliente(f["cliente_id"])
+        atual = date.fromisoformat(c["proxima_cobranca"]) if c["proxima_cobranca"] else _hoje()
+        nova = max(atual, date.fromisoformat(f["periodo_ate"]))
+        self.con.execute("UPDATE clientes SET proxima_cobranca = ?, status = CASE WHEN status IN ('cancelado') THEN status ELSE 'ativo' END "
+                         "WHERE id = ?", (nova.isoformat(), f["cliente_id"]))
+        self.evento(f["cliente_id"], "pagamento", f"R$ {valor:.2f} via {metodo} · pago até {nova:%d/%m/%Y}")
+
+    def registrar_pagamento_asaas(self, cid: int, p: dict) -> str:
+        """Cria ou atualiza a fatura a partir de um pagamento do Asaas (do webhook ou da conferência periódica)."""
+        import asaas as asa
+        novo = asa.SITUACAO.get(p.get("status", ""), "pendente")
+        if p.get("deleted"):
+            novo = "cancelado"
+        metodo = {"PIX": "Pix", "BOLETO": "boleto", "CREDIT_CARD": "cartão", "UNDEFINED": "Asaas"}.get(p.get("billingType", ""), "Asaas")
+        with self.trava:
+            f = self.con.execute("SELECT * FROM faturas WHERE gateway_id = ?", (p["id"],)).fetchone()
+            if not f:
+                venc = p.get("dueDate") or _hoje().isoformat()
+                fid = self.con.execute("INSERT INTO faturas (cliente_id, valor, vencimento, periodo_ate, status, criado_em, gateway_id, link, obs) "
+                                       "VALUES (?,?,?,?,?,?,?,?,?)",
+                                       (cid, float(p.get("value") or 0), venc, mais_um_mes(date.fromisoformat(venc)).isoformat(),
+                                        "pendente", self._ts(), p["id"], p.get("invoiceUrl"), "Asaas")).lastrowid
+                f = self.con.execute("SELECT * FROM faturas WHERE id = ?", (fid,)).fetchone()
+                self.evento(cid, "fatura", f"Cobrança do Asaas: R$ {float(p.get('value') or 0):.2f}, vence {venc[8:10]}/{venc[5:7]}")
+            f = dict(f)
+            self.con.execute("UPDATE faturas SET link = COALESCE(?, link), valor = CASE WHEN status = 'pago' THEN valor ELSE ? END, "
+                             "vencimento = CASE WHEN status = 'pago' THEN vencimento ELSE ? END WHERE id = ?",
+                             (p.get("invoiceUrl"), float(p.get("value") or f["valor"]), p.get("dueDate") or f["vencimento"], f["id"]))
+            if novo == "pago" and f["status"] != "pago":
+                quando = (p.get("clientPaymentDate") or p.get("paymentDate") or _hoje().isoformat()) + " 12:00:00"
+                self._marcar_pago(f, float(p.get("value") or f["valor"]), metodo, quando)
+            elif novo != "pago" and novo != f["status"]:
+                if f["status"] == "pago" and novo in ("pendente", "vencido"):
+                    novo = f["status"]                              # não "despaga" por atraso de evento
+                if novo != f["status"]:
+                    self.con.execute("UPDATE faturas SET status = ? WHERE id = ?", (novo, f["id"]))
+                    self.evento(cid, novo if novo in ("estornado", "cancelado") else "fatura", f"Asaas: fatura de R$ {f['valor']:.2f} {novo}")
+            self.con.commit()
+        return novo
+
+    def sincronizar(self, cid: int | None = None) -> int:
+        """Confere no Asaas as cobranças das assinaturas (garante tudo certo mesmo se algum aviso do webhook se perder)."""
+        api = self.asaas()
+        if not api:
+            return 0
+        import asaas as asa
+        with self.trava:
+            rows = self.con.execute("SELECT id, gateway_assinatura FROM clientes WHERE excluido = 0 AND gateway_assinatura IS NOT NULL"
+                                    + (" AND id = ?" if cid else ""), (cid,) if cid else ()).fetchall()
+        n = 0
+        for r in rows:
+            try:
+                for p in api.pagamentos(r["gateway_assinatura"]):
+                    self.registrar_pagamento_asaas(r["id"], p)
+                    n += 1
+            except asa.ErroAsaas as e:
+                self._ajuste("asaas_erro", f"{_agora():%d/%m %H:%M}: {e}")
+        return n
+
+    def evento_asaas(self, corpo: dict) -> str:
+        """Webhook do Asaas."""
+        p = corpo.get("payment") or {}
+        if not p.get("id"):
+            return "ignorado"
+        with self.trava:
+            r = self.con.execute("SELECT id FROM clientes WHERE (gateway_assinatura = ? AND ? != '') OR gateway_cliente = ? OR ? = 'cliente-' || id",
+                                 (p.get("subscription") or "", p.get("subscription") or "", p.get("customer") or "",
+                                  p.get("externalReference") or "")).fetchone()
+        if not r:
+            return "cliente não encontrado"
+        if corpo.get("event") == "PAYMENT_DELETED":
+            p = {**p, "deleted": True}
+        resultado = self.registrar_pagamento_asaas(r["id"], p)
+        self.atualizar_situacoes()
+        return resultado
 
     def evento(self, cliente_id, tipo, texto=""):
         with self.trava:
@@ -337,6 +511,13 @@ class Plataforma:
                 preco = float(d["preco"]) if d.get("preco") not in (None, "") else p["preco"]
                 self.con.execute("UPDATE clientes SET plano_id = ?, preco = ? WHERE id = ?", (p["id"], round(preco, 2), cid))
                 self.evento(cid, "plano", f"{p['nome']} · R$ {preco:.2f}")
+                if c["gateway_ativa"] and c["gateway_assinatura"] and self.asaas():
+                    import asaas as asa
+                    try:
+                        self.asaas().mudar_valor(c["gateway_assinatura"], preco)
+                        self.evento(cid, "asaas", f"Valor da assinatura no Asaas: R$ {preco:.2f}")
+                    except asa.ErroAsaas as e:
+                        raise HTTPException(400, f"Plano trocado aqui, mas o Asaas não aceitou o novo valor: {e}")
             elif a == "teste":
                 dias = int(d.get("dias") or 7)
                 novo = max(date.fromisoformat(c["teste_ate"] or hoje.isoformat()), hoje) + timedelta(days=dias)
@@ -357,6 +538,7 @@ class Plataforma:
                     self.con.execute("UPDATE clientes SET status = 'cancelado', cancelado_em = ?, cancelar_em = ?, motivo_cancelamento = ? WHERE id = ?",
                                      (self._ts(), hoje.isoformat(), motivo, cid))
                     self.con.execute("UPDATE faturas SET status = 'cancelado' WHERE cliente_id = ? AND status IN ('pendente', 'vencido')", (cid,))
+                    self._parar_cobranca(c, "0000-00-00")
                 else:
                     self._agendar_cancelamento(c, motivo)
                 self.evento(cid, "cancelamento", f"{motivo} ({'imediato' if quando == 'agora' else 'no fim do período'})")
@@ -372,7 +554,11 @@ class Plataforma:
                         self.con.execute(f"UPDATE clientes SET {k} = ? WHERE id = ?", (str(d[k]).strip()[:lim], cid))
                 if d.get("email"):
                     self.con.execute("UPDATE clientes SET email = ? WHERE id = ?", (str(d["email"]).strip().lower()[:120], cid))
+            elif a == "asaas":
+                self.con.commit()
+                return self.ativar_cobranca(cid)
             elif a == "excluir":
+                self._parar_cobranca(c, "0000-00-00")
                 self.con.execute("UPDATE clientes SET excluido = 1, status = 'cancelado', cancelado_em = COALESCE(cancelado_em, ?) WHERE id = ?",
                                  (self._ts(), cid))
                 self.evento(cid, "excluido", "Cliente e dados do negócio apagados")
@@ -381,6 +567,11 @@ class Plataforma:
             self.con.commit()
         if a == "excluir":
             shutil.rmtree(self.pasta_do_cliente(c["slug"]), ignore_errors=True)
+        if a == "reativar" and self.asaas() and c["gateway_cliente"] and not c["gateway_ativa"]:
+            try:                                              # voltou: cria a assinatura de novo no Asaas
+                self.ativar_cobranca(cid)
+            except HTTPException as e:
+                self.evento(cid, "asaas_erro", f"Reativado, mas sem cobrança no Asaas: {e.detail}")
         self.atualizar_situacoes()
         return {"ok": True, "cliente": self.cliente(cid)}
 
@@ -393,6 +584,7 @@ class Plataforma:
             fim = date.fromisoformat(c["proxima_cobranca"]) if c["proxima_cobranca"] else hoje
             fim = max(fim, hoje)
         self.con.execute("UPDATE clientes SET cancelar_em = ?, motivo_cancelamento = ? WHERE id = ?", (fim.isoformat(), motivo, c["id"]))
+        self._parar_cobranca(c, fim.isoformat())
         self.con.execute("UPDATE faturas SET status = 'cancelado' WHERE cliente_id = ? AND status = 'pendente' AND vencimento >= ?",
                          (c["id"], fim.isoformat()))
 
@@ -466,16 +658,21 @@ class Plataforma:
                 if f["status"] == "pago":
                     return f
                 valor = float(str(d.get("valor") or f["valor"]).replace(",", "."))
-                self.con.execute("UPDATE faturas SET status = 'pago', pago_em = ?, metodo = ?, valor = ?, obs = COALESCE(NULLIF(?, ''), obs) WHERE id = ?",
-                                 (self._ts(), str(d.get("metodo", "Pix"))[:30], round(valor, 2), str(d.get("obs", ""))[:200], fid))
-                c = self.cliente(f["cliente_id"])
-                atual = date.fromisoformat(c["proxima_cobranca"]) if c["proxima_cobranca"] else _hoje()
-                nova = max(atual, date.fromisoformat(f["periodo_ate"]))
-                self.con.execute("UPDATE clientes SET proxima_cobranca = ?, status = CASE WHEN status IN ('cancelado') THEN status ELSE 'ativo' END "
-                                 "WHERE id = ?", (nova.isoformat(), f["cliente_id"]))
-                self.evento(f["cliente_id"], "pagamento", f"R$ {valor:.2f} via {d.get('metodo', 'Pix')} · pago até {nova:%d/%m/%Y}")
+                if f["gateway_id"] and self.asaas():                 # pago por fora (dinheiro, Pix direto): avisa o Asaas
+                    import asaas as asa
+                    try:
+                        self.asaas().recebido_em_dinheiro(f["gateway_id"], _hoje().isoformat(), valor)
+                    except asa.ErroAsaas as e:
+                        raise HTTPException(400, f"O Asaas não aceitou marcar como recebida: {e}")
+                self._marcar_pago(f, valor, str(d.get("metodo", "Pix")))
             elif a in ("cancelar", "estornar"):
                 novo = "cancelado" if a == "cancelar" else "estornado"
+                if a == "cancelar" and f["gateway_id"] and self.asaas():
+                    import asaas as asa
+                    try:
+                        self.asaas().cancelar_pagamento(f["gateway_id"])
+                    except asa.ErroAsaas as e:
+                        raise HTTPException(400, f"O Asaas não deixou cancelar: {e}")
                 self.con.execute("UPDATE faturas SET status = ?, obs = COALESCE(NULLIF(?, ''), obs) WHERE id = ?", (novo, str(d.get("obs", ""))[:200], fid))
                 self.evento(f["cliente_id"], novo, f"Fatura de R$ {f['valor']:.2f}")
             else:
@@ -512,7 +709,7 @@ class Plataforma:
                         else:
                             status = "ativo"
                     # fatura do próximo período, alguns dias antes do vencimento
-                    if status in ("ativo", "teste") and c["preco"] and c["proxima_cobranca"] and not c["cancelar_em"]:
+                    if status in ("ativo", "teste") and c["preco"] and c["proxima_cobranca"] and not c["cancelar_em"] and not c["gateway_ativa"]:
                         dias = (date.fromisoformat(c["proxima_cobranca"]) - hoje).days
                         aberta = self.con.execute("SELECT 1 FROM faturas WHERE cliente_id = ? AND status IN ('pendente', 'vencido')",
                                                   (c["id"],)).fetchone()
@@ -591,7 +788,8 @@ class Plataforma:
                                                  "cancelar_em", "motivo_cancelamento")},
                 "plano": d["plano"]["nome"] if d["plano"] else None,
                 "faturas": [{k: f[k] for k in ("id", "valor", "vencimento", "status", "pago_em", "metodo", "link")} for f in d["faturas"]],
-                "pagamento": {"pix_chave": cfg["pix_chave"], "pix_nome": cfg["pix_nome"], "suporte": cfg["suporte"]},
+                "pagamento": {"pix_chave": "" if d["cliente"]["gateway_ativa"] else cfg["pix_chave"], "pix_nome": cfg["pix_nome"],
+                              "suporte": cfg["suporte"], "asaas": bool(d["cliente"]["gateway_ativa"])},
                 "plataforma": cfg["nome"], "motivos": MOTIVOS_CANCELAMENTO, "tolerancia_dias": cfg["tolerancia_dias"]}
 
 
@@ -616,7 +814,8 @@ def registrar_rotas(app: FastAPI, plat: Plataforma, eh_admin, usuario_da_requisi
     async def resumo(request: Request):
         so_admin(request)
         ao_mudar()
-        return {**plat.resumo(), "config": plat.config(), "planos": plat.planos(), "ramos": RAMOS, "lista_motivos": MOTIVOS_CANCELAMENTO}
+        return {**plat.resumo(), "config": plat.config(), "planos": plat.planos(), "ramos": RAMOS, "lista_motivos": MOTIVOS_CANCELAMENTO,
+                "asaas_ligado": bool(plat.asaas())}
 
     @app.get("/api/admin/clientes")
     async def clientes(request: Request, status: str = "", busca: str = ""):
@@ -626,10 +825,17 @@ def registrar_rotas(app: FastAPI, plat: Plataforma, eh_admin, usuario_da_requisi
     @app.post("/api/admin/clientes")
     async def criar(request: Request):
         so_admin(request)
-        c, senha = plat.criar_cliente(await request.json())
+        d = await request.json()
+        c, senha = plat.criar_cliente(d)
         await ao_criar(c)
+        aviso = ""
+        if plat.asaas() and d.get("cobrar_asaas", True) and c["preco"]:
+            try:
+                aviso = (await asyncio.to_thread(plat.ativar_cobranca, c["id"]))["mensagem"]
+            except HTTPException as e:
+                aviso = f"Cobrança pelo Asaas não ligada: {e.detail}"
         ao_mudar()
-        return {"ok": True, "cliente": {k: v for k, v in c.items() if k != "senha"}, "senha": senha}
+        return {"ok": True, "cliente": {k: v for k, v in plat.cliente(c["id"]).items() if k != "senha"}, "senha": senha, "asaas": aviso}
 
     @app.get("/api/admin/clientes/{cid}")
     async def detalhe(request: Request, cid: int):
@@ -688,6 +894,51 @@ def registrar_rotas(app: FastAPI, plat: Plataforma, eh_admin, usuario_da_requisi
         c = plat.salvar_config(await request.json())
         ao_mudar()
         return {"ok": True, "config": c}
+
+    # ---------- Asaas ----------
+    @app.get("/api/admin/asaas")
+    async def ver_asaas(request: Request):
+        so_admin(request)
+        base = (os.environ.get("ESCRITORIO_URL") or str(request.base_url)).rstrip("/")
+        return {**plat.asaas_config(), "webhook_url": base + "/webhook/asaas", "erro": plat._ajuste("asaas_erro"),
+                "publico": base.startswith("https://")}
+
+    @app.post("/api/admin/asaas")
+    async def salvar_asaas(request: Request):
+        so_admin(request)
+        d = await request.json()
+        if d.get("acao") == "webhook":
+            import asaas as asa
+            api = plat.asaas()
+            if not api:
+                raise HTTPException(400, "Conecte o Asaas primeiro.")
+            base = (os.environ.get("ESCRITORIO_URL") or str(request.base_url)).rstrip("/")
+            if not base.startswith("https://"):
+                return {"ok": False, "mensagem": "O webhook precisa de um endereço público com https (servidor na nuvem)."}
+            try:
+                await asyncio.to_thread(api.registrar_webhook, base + "/webhook/asaas", plat.asaas_config(publico=False)["webhook_token"])
+            except asa.ErroAsaas as e:
+                return {"ok": False, "mensagem": f"O Asaas não aceitou: {e}. Cadastre à mão (instruções abaixo)."}
+            return {"ok": True, "mensagem": "Webhook cadastrado no Asaas."}
+        if d.get("acao") == "sincronizar":
+            n = await asyncio.to_thread(plat.sincronizar)
+            ao_mudar()
+            return {"ok": True, "mensagem": f"Conferido no Asaas: {n} cobranças."}
+        r = await asyncio.to_thread(plat.salvar_asaas, d)
+        return r
+
+    @app.post("/webhook/asaas")
+    async def webhook_asaas(request: Request):
+        token = plat.asaas_config(publico=False).get("webhook_token", "")
+        if not token or not hmac.compare_digest(request.headers.get("asaas-access-token", ""), token):
+            return JSONResponse({"erro": "token inválido"}, status_code=401)
+        try:
+            corpo = await request.json()
+        except Exception:
+            return JSONResponse({"erro": "corpo inválido"}, status_code=400)
+        r = await asyncio.to_thread(plat.evento_asaas, corpo)
+        ao_mudar()
+        return {"ok": True, "resultado": r}
 
     # ---------- o assinante ----------
     def cliente_logado(request: Request) -> dict:

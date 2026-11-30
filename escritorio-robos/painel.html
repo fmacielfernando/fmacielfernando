@@ -894,12 +894,16 @@ async function carregarConta() {
   const p = c.pagamento;
   $('#cardPagar').hidden = !p.pix_chave && !p.suporte;
   $('#pixBox').hidden = !p.pix_chave; $('#pixChave').value = p.pix_chave || '';
-  $('#pagarTxt').textContent = p.pix_chave ? `Pague por Pix para ${p.pix_nome || c.plataforma} e mande o comprovante para o suporte. A confirmação libera a assinatura.` : '';
+  $('#pagarTxt').textContent = p.asaas ? 'A cobrança chega todo mês por e-mail e aparece aqui embaixo, em Faturas: toque em "Pagar" para pagar com Pix, boleto ou cartão. A confirmação é automática.'
+    : p.pix_chave ? `Pague por Pix para ${p.pix_nome || c.plataforma} e mande o comprovante para o suporte. A confirmação libera a assinatura.` : '';
+  $('#cardPagar').hidden = !p.pix_chave && !p.suporte && !p.asaas;
   $('#suporteTxt').textContent = p.suporte ? 'Suporte: ' + p.suporte : '';
   const fx = $('#contaFaturas'); fx.textContent = '';
   if (!c.faturas.length) fx.append(el('p', { className: 'ajuda', textContent: c.status === 'teste' ? 'Nenhuma fatura ainda: você está no período de teste.' : 'Nenhuma fatura ainda.' }));
   c.faturas.forEach(f => fx.append(el('div', { className: 'orc' }, el('span', { textContent: `Vence ${dBR(f.vencimento)} · ${fmtBRL(f.valor)}${f.pago_em ? ' · paga em ' + dBR(f.pago_em) : ''}` }),
-    el('span', { className: 'selo' + (f.status === 'pago' ? ' on' : ' alerta'), style: 'flex:0', textContent: SIT[f.status] || f.status }))));
+    el('span', { className: 'selo' + (f.status === 'pago' ? ' on' : ' alerta'), style: 'flex:0', textContent: SIT[f.status] || f.status }),
+    f.link && ['pendente', 'vencido'].includes(f.status) ? el('a', { className: 'btn peq', href: f.link, target: '_blank', rel: 'noopener', textContent: 'Pagar' })
+      : f.link && f.status === 'pago' ? el('a', { className: 'btn sec peq', href: f.link, target: '_blank', rel: 'noopener', textContent: 'Recibo' }) : '')));
   const sel = $('#motivoCancel'); if (!sel.options.length) c.motivos.forEach(m => sel.append(el('option', { value: m, textContent: m })));
   $('#cardCancelar').hidden = !!c.cancelar_em || c.status === 'cancelado';
 }
