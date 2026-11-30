@@ -2,8 +2,8 @@
 
 Um terraço 3D no navegador onde robôs de trading trabalham e descansam:
 
-- **posição aberta** → o robô vai para a mesa dele e "digita"; o monitor mostra o resultado;
-- **fechou a operação** → comemora (lucro) ou abaixa a cabeça (prejuízo);
+- **posição aberta** → o robô vai para a mesa dele e senta para operar; o monitor mostra o resultado;
+- **fechou a operação** → comemora (lucro) ou balança a cabeça (prejuízo);
 - **aguardando** → vai para o sofá ver TV, para o fliperama (onde aperta botões) ou para a espreguiçadeira da piscina.
 
 Os robôs são modelos 3D animados (RobotExpressive, CC0) com 14 animações e expressões faciais:
@@ -13,7 +13,7 @@ Clique em um robô (ou na plaquinha dele) para abrir a **ficha**: saldo, realiza
 
 ## Rodar
 
-É um arquivo só. Abra `index.html` no navegador (precisa de internet para baixar o Three.js do CDN).
+Abra `index.html` no navegador (ele carrega o modelo de `modelos/robo-modelo.js`, então mantenha a pasta junto) (precisa de internet para baixar o Three.js do CDN).
 Sem parâmetros ele usa **dados simulados** (aleatórios, média zero).
 
 ## Ligar em dados de verdade
