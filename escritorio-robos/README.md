@@ -24,6 +24,11 @@ Sem parâmetros ele usa **dados simulados** (aleatórios, média zero).
 3. Na primeira vez ele prepara tudo sozinho (cerca de um minuto). Depois abre o navegador na página.
 
 Para desligar: `Ctrl + C` no Terminal. Para ligar de novo, repita o passo 2.
+
+O navegador abre a **página inicial** (`http://localhost:8000/`): com atalhos para Administração, Painel dos negócios,
+Escritório 3D (`/?ws=auto`) e Demonstração. Sem senha, o seu computador entra direto como administrador. Para ver a
+tela de login como os clientes verão (e como fica na nuvem), inicie com senha:
+`bash iniciar.command --senha UMA_SENHA` e abra `http://localhost:8000/entrar` (administrador: e-mail em branco).
 Se o Mac pedir para instalar as "ferramentas de linha de comando", aceite: é o que traz o `python3`.
 Funciona com o Python que vem no Mac (3.9) ou mais novo.
 

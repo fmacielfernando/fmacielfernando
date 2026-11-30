@@ -209,7 +209,9 @@ button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a13
 @app.middleware("http")
 async def exigir_senha(request: Request, call_next):
     caminho = request.url.path
-    livre = (caminho in ("/entrar", "/privacidade") or caminho.startswith(("/webhook/", "/orcamento/"))       # Meta e clientes
+    livre = (caminho in ("/entrar", "/privacidade", "/inicio.html", "/inicio-3d.jpg", "/icone-192.png", "/api/quem-sou")
+             or (caminho == "/" and "ws" not in request.query_params)                                # página inicial
+             or caminho.startswith(("/webhook/", "/orcamento/"))       # Meta e clientes
              or (DEMOS and (caminho in ("/demo", "/demo/", "/icone-192.png") or caminho.startswith("/modelos/")
                             or (caminho.startswith("/api/demo-") and caminho.endswith(("/simulador", "/simulador-chat"))))))
     request.state.admin = autorizado(request.cookies)
@@ -251,7 +253,7 @@ async def entrar(request: Request):
     if SENHA is None or not hmac.compare_digest(senha, SENHA):
         await asyncio.sleep(1)                       # atrasa quem tenta adivinhar
         return HTMLResponse(PAGINA_ENTRAR.replace("{erro}", "Senha errada."), status_code=401)
-    r = RedirectResponse("/?ws=auto", status_code=303)
+    r = RedirectResponse("/", status_code=303)
     r.set_cookie("chave", chave_da_senha(), max_age=365 * 86400, httponly=True, samesite="lax")
     return r
 
@@ -292,6 +294,25 @@ async def backups_baixar(request: Request, nome: str):
     if not arq:
         raise HTTPException(404, "Cópia não encontrada.")
     return FileResponse(arq, media_type="application/zip", filename=nome)
+
+
+@app.get("/")
+async def pagina_inicial(request: Request):
+    """Página inicial: visitante vê a apresentação (Entrar / Demonstração); o administrador vê os atalhos;
+    o cliente vai para o painel dele. /?ws=auto continua abrindo o escritório 3D."""
+    if "ws" in request.query_params:
+        if not getattr(request.state, "admin", False) and not getattr(request.state, "cliente", None):
+            return RedirectResponse("/entrar", status_code=303)
+        return FileResponse(PASTA.parent / "index.html", media_type="text/html")
+    return FileResponse(PASTA.parent / "inicio.html", media_type="text/html")
+
+
+@app.get("/api/quem-sou")
+async def quem_sou(request: Request):
+    c = getattr(request.state, "cliente", None)
+    if getattr(request.state, "admin", False):
+        return {"papel": "admin", "com_senha": SENHA is not None}
+    return {"papel": "cliente", "negocio": c["negocio"]} if c else {"papel": "visitante"}
 
 
 @app.get("/sair")
@@ -958,7 +979,8 @@ if __name__ == "__main__":
     porta = porta_livre(args.porta, args.host)
     if porta != args.porta:
         print(f"A porta {args.porta} já está em uso por outro programa; usando a {porta}.")
-    print(f"\n  Abra no navegador:  http://localhost:{porta}/?ws=auto")
+    print(f"\n  Página inicial:     http://localhost:{porta}/")
+    print(f"  Escritório 3D:      http://localhost:{porta}/?ws=auto")
     if ATENDIMENTOS:
         print(f"  Painel do Dono:     http://localhost:{porta}/painel")
     if DEMOS:
@@ -967,7 +989,7 @@ if __name__ == "__main__":
         print(f"  Administração:      http://localhost:{porta}/admin  (clientes, planos e pagamentos)")
     print()
     if args.abrir:
-        threading.Timer(1.5, webbrowser.open, [f"http://localhost:{porta}/?ws=auto"]).start()
+        threading.Timer(1.5, webbrowser.open, [f"http://localhost:{porta}/"]).start()
     if args.host != "127.0.0.1":
         try:                                   # descobre o IP deste computador na rede (não envia nada)
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
