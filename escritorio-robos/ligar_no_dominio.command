@@ -126,6 +126,7 @@ CONTATO="$(cat "$DADOS/.contato" 2>/dev/null)"
 # chaves que você já configurou no Mac vêm junto na primeira vez
 [ -f atendimento/ia.json ] && [ ! -f "$DADOS/ia.json" ] && cp atendimento/ia.json "$DADOS/ia.json"
 [ -f backend/telegram.json ] && [ ! -f "$DADOS/telegram.json" ] && cp backend/telegram.json "$DADOS/telegram.json"
+[ -f atendimento/meta_app.json ] && [ ! -f "$DADOS/meta_app.json" ] && cp atendimento/meta_app.json "$DADOS/meta_app.json"
 
 # ---------- 6. Ligar ----------
 if curl -s -o /dev/null "http://localhost:$PORTA/"; then

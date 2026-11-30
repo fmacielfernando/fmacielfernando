@@ -453,7 +453,7 @@ def registrar_painel(app: FastAPI, servicos: list):
         c = ler_wa(s)
         if not c.get("token") or not c.get("phone_number_id"):
             return {"ok": False, "mensagem": "Salve o token e o ID do número primeiro."}
-        url = (f"https://graph.facebook.com/{c.get('versao', 'v21.0')}/{c['phone_number_id']}"
+        url = (f"{(os.environ.get('ESCRITORIO_GRAPH_URL') or 'https://graph.facebook.com').rstrip('/')}/{c.get('versao', 'v21.0')}/{c['phone_number_id']}"
                "?fields=display_phone_number,verified_name,quality_rating")
 
         def perguntar():

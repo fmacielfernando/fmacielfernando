@@ -62,12 +62,13 @@ id escritorio >/dev/null 2>&1 || useradd --system --home "$DADOS" --shell /usr/s
 mkdir -p "$APP" "$DADOS"
 rsync -a --delete --exclude .venv --exclude '__pycache__' --exclude '*.db' --exclude '*.db-*' \
   --exclude 'atendimento/ia.json' --exclude 'atendimento/whatsapp.json' --exclude 'loja/whatsapp.json' \
-  --exclude 'backend/telegram.json' --exclude '*.anterior' "$ORIGEM"/ "$APP"/
+  --exclude 'backend/telegram.json' --exclude 'atendimento/meta_app.json' --exclude '*.anterior' "$ORIGEM"/ "$APP"/
 
 # chaves que você já tinha configurado no computador vão junto na primeira vez (se estiverem na pasta do zip)
 copiar_se_novo() { if [ -f "$1" ] && [ ! -f "$2" ]; then mkdir -p "$(dirname "$2")"; cp "$1" "$2"; echo "    trouxe $(basename "$1")"; fi; }
 copiar_se_novo "$ORIGEM/atendimento/ia.json" "$DADOS/ia.json"
 copiar_se_novo "$ORIGEM/backend/telegram.json" "$DADOS/telegram.json"
+copiar_se_novo "$ORIGEM/atendimento/meta_app.json" "$DADOS/meta_app.json"
 copiar_se_novo "$ORIGEM/atendimento/whatsapp.json" "$DADOS/salao/whatsapp.json"
 copiar_se_novo "$ORIGEM/loja/whatsapp.json" "$DADOS/loja/whatsapp.json"
 

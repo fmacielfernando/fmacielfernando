@@ -216,6 +216,9 @@ nav button.sel span.ic{background:var(--cor-fundo)}
 nav button[hidden]{display:none}
 .selo{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--linha);color:var(--mute)}
 .selo.on{background:var(--cor-fundo);color:var(--cor)}
+.selo.aviso{background:#fff4d6;color:#8a5a00}.selo.erro{background:#ffe1e1;color:#a11}
+.lista-simples{list-style:none;margin:0 0 8px;padding:0}.lista-simples li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linha);font-size:14px}
+#waManual>summary{list-style:none;display:inline-flex}#waManual>summary::-webkit-details-marker{display:none}
 #semServidor{max-width:520px;margin:40px auto;padding:0 16px}
 .radios{display:grid;gap:8px}
 .radios label{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--linha);border-radius:12px;padding:12px;margin:0;font-weight:400;cursor:pointer}
@@ -435,11 +438,38 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
   <section id="aba-whatsapp" hidden>
     <div class="card">
       <h2>WhatsApp <span class="selo" id="waSelo">desligado</span></h2>
-      <p class="ajuda">Usa a API oficial do WhatsApp da Meta (a Meta cobra por conversa; as primeiras de cada mês costumam ser grátis).
-      Use um número que <b>não</b> esteja no aplicativo do WhatsApp do celular.</p>
+      <p class="ajuda">Usa a API oficial do WhatsApp da Meta. A Meta cobra pelas mensagens automáticas (lembretes, avisos), no cartão cadastrado
+      na conta da sua empresa; responder quem chamou você costuma sair de graça ou bem barato. Use um número só para o atendimento.</p>
       <div id="waAvisoLocal" class="msg aviso" hidden>Este servidor está no seu computador. A Meta só entrega mensagens para um endereço
       público com <b>https://</b> (servidor na nuvem ou um túnel). Dá para salvar e testar o token agora; o webhook fica para quando tiver o endereço.</div>
     </div>
+    <div class="card" id="cxConectar" hidden>
+      <h2>Conectar o seu número</h2>
+      <div id="cxNumero"></div>
+      <div id="cxAntes">
+        <p class="ajuda">Leva uns 5 minutos e você não precisa mexer em nada técnico. Tenha em mãos:</p>
+        <ul class="ajuda" style="margin:6px 0 12px;padding-left:20px">
+          <li>o seu login do <b>Facebook</b>;</li>
+          <li>o <b>número</b> que vai atender os clientes, num celular por perto (chega um código por SMS ou ligação);</li>
+          <li>o nome e o site (ou Instagram) da empresa.</li>
+        </ul>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" id="cxCoex" style="width:20px;min-height:20px;margin-top:2px">
+          <span>Esse número já está no aplicativo <b>WhatsApp Business</b> do celular e quero continuar usando o app também
+          <small style="display:block;color:var(--mute)">Se a Meta não oferecer essa opção para o seu número, use um número novo, que não esteja em nenhum WhatsApp.</small></span></label>
+      </div>
+      <div class="linha-btn"><button class="btn" id="cxBotao" type="button">Conectar WhatsApp</button></div>
+      <div id="cxMsg"></div>
+      <div id="cxModelos" hidden>
+        <h3 style="font-size:15px;margin:16px 0 6px">Mensagens automáticas (precisam de aprovação da Meta)</h3>
+        <p class="ajuda">Lembretes, avisos de vaga e convites para voltar só podem ser enviados depois de 24 h da última conversa com modelos aprovados.
+        Já mandamos os modelos: é só esperar.</p>
+        <ul id="cxModLista" class="lista-simples"></ul>
+        <div class="linha-btn"><button class="btn sec peq" id="cxConferir" type="button">Conferir aprovação</button></div>
+      </div>
+    </div>
+    <p class="ajuda" id="cxIndisp" hidden style="margin:0 4px 12px">O botão "Conectar WhatsApp" aparece aqui depois que o app da Meta da plataforma for configurado em
+      <b>Admin › Configurações › WhatsApp da plataforma</b>. Enquanto isso, configure à mão abaixo.</p>
+    <details id="waManual"><summary class="btn sec" style="margin:0 0 12px">Configurar à mão (avançado)</summary>
     <div class="card">
       <h2>Passo a passo</h2>
       <ol class="guia">
@@ -488,6 +518,7 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <details><summary>Desligar o WhatsApp</summary><p class="ajuda">Os robôs param de responder no WhatsApp (o simulador continua). Os dados ficam guardados.</p>
       <button class="btn sec peq" id="waDesligar" type="button">Desligar</button></details>
     </div>
+    </details>
   </section>
 
   <!-- ========== IA ========== -->
@@ -1100,6 +1131,72 @@ $$('[data-planilha]').forEach(card => {
   });
 });
 
+// ---------------- WhatsApp: botão "Conectar WhatsApp" (Cadastro incorporado da Meta) ----------------
+let cx = null, fbPronto = null, cxCadastro = null, cxCodigo = null;
+const NOME_MODELO = { er_lembrete_v1: 'Lembrete do horário', er_vaga_v1: 'Aviso de vaga da lista de espera', er_retorno_v1: 'Convite para voltar', er_orcamento_v1: 'Acompanhamento do orçamento' };
+const STATUS_MODELO = { APPROVED: ['aprovado', 'ok'], PENDING: ['em análise', 'aviso'], REJECTED: ['recusado', 'erro'], PAUSED: ['pausado', 'aviso'], DISABLED: ['desativado', 'erro'], IN_APPEAL: ['em recurso', 'aviso'] };
+async function carregarConectar() {
+  try { cx = await api(`/api/painel/${atual}/whatsapp/conectar`); } catch (_) { cx = null; }
+  const tem = !!(cx && cx.disponivel);
+  $('#cxConectar').hidden = !tem; $('#cxIndisp').hidden = tem || !(cx && cx.admin);
+  $('#waManual').open = !tem && !!(cx && cx.admin);
+  $('#waManual').hidden = tem && !(cx && cx.admin) && !(wa && wa.ligado && !cx.pelo_botao);   // o cliente que usa o botão não precisa ver a parte técnica
+  if (!cx) return;
+  const num = $('#cxNumero'); num.textContent = '';
+  if (cx.ligado && cx.pelo_botao) {
+    num.append(el('div', { className: 'msg ok', textContent: `✅ Conectado: ${cx.numero || 'número'}${cx.nome_verificado ? ' · ' + cx.nome_verificado : ''}. Os robôs respondem por ele.` }));
+    $('#cxBotao').textContent = 'Conectar outro número'; $('#cxBotao').className = 'btn sec'; $('#cxAntes').hidden = true;
+  } else { $('#cxBotao').textContent = 'Conectar WhatsApp'; $('#cxBotao').className = 'btn'; $('#cxAntes').hidden = false; }
+  const mods = Object.entries(cx.modelos || {});
+  $('#cxModelos').hidden = !mods.length;
+  const ul = $('#cxModLista'); ul.textContent = '';
+  mods.forEach(([n, st]) => { const [t, c] = STATUS_MODELO[st] || ['enviado', 'aviso']; ul.append(el('li', {}, el('span', { textContent: NOME_MODELO[n] || n }), ' ', el('span', { className: 'selo ' + (c === 'ok' ? 'on' : c), textContent: t }))); });
+}
+function carregarSDK() {
+  if (fbPronto) return fbPronto;
+  fbPronto = new Promise((ok, falha) => {
+    window.fbAsyncInit = () => { FB.init({ appId: cx.app_id, autoLogAppEvents: true, xfbml: false, version: cx.versao }); ok(); };
+    const sc = document.createElement('script'); sc.src = 'https://connect.facebook.net/pt_BR/sdk.js'; sc.async = true; sc.crossOrigin = 'anonymous';
+    sc.onerror = () => { fbPronto = null; falha(new Error('Não consegui abrir a janela da Meta. Confira a internet ou se um bloqueador de anúncios está impedindo o Facebook.')); };
+    document.head.append(sc);
+  });
+  return fbPronto;
+}
+// a janela da Meta avisa por mensagem quando termina (com o número escolhido) e devolve um código pelo FB.login
+addEventListener('message', ev => {
+  if (!/(^|\.)facebook\.com$/.test(new URL(ev.origin || 'http://x').hostname)) return;
+  let d; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (_) { return; }
+  if (!d || d.type !== 'WA_EMBEDDED_SIGNUP') return;
+  if (/^FINISH/.test(d.event)) { cxCadastro = { ...(d.data || {}), coexistencia: d.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' }; terminarConexao(); }
+  else if (d.event === 'CANCEL') mensagem($('#cxMsg'), 'aviso', 'A janela da Meta foi fechada antes do fim' + (d.data && d.data.current_step ? ` (parou em: ${d.data.current_step})` : '') + '. Pode tentar de novo.');
+  else if (d.event === 'ERROR') mensagem($('#cxMsg'), 'erro', 'A Meta mostrou um erro: ' + ((d.data && d.data.error_message) || 'sem detalhes') + '.');
+});
+async function terminarConexao() {
+  if (!cxCadastro || !cxCodigo) return;                       // espera as duas partes chegarem
+  const corpo = { code: cxCodigo, waba_id: cxCadastro.waba_id, phone_number_id: cxCadastro.phone_number_id, coexistencia: cxCadastro.coexistencia };
+  cxCadastro = cxCodigo = null;
+  mensagem($('#cxMsg'), 'aviso', 'Quase lá: ligando o número aos robôs e mandando as mensagens automáticas para a Meta aprovar...');
+  try { const r = await api(`/api/painel/${atual}/whatsapp/conectar`, corpo); mensagem($('#cxMsg'), r.ok ? 'ok' : 'erro', r.mensagem || r.erro); await carregarWA(); desenharPassos(); }
+  catch (e) { mensagem($('#cxMsg'), 'erro', e.message); }
+  $('#cxBotao').disabled = false;
+}
+$('#cxBotao').addEventListener('click', async () => {
+  if (cx && cx.ligado && cx.pelo_botao && !confirm('Este negócio já tem um número conectado. Conectar outro número no lugar dele?')) return;
+  const bt = $('#cxBotao'); bt.disabled = true; cxCadastro = cxCodigo = null;
+  mensagem($('#cxMsg'), 'aviso', 'Abrindo a janela da Meta... (se não abrir, permita janelas pop-up para este site)');
+  try { await carregarSDK(); } catch (e) { mensagem($('#cxMsg'), 'erro', e.message); bt.disabled = false; return; }
+  const extras = { setup: {}, sessionInfoVersion: '3', featureType: $('#cxCoex').checked ? 'whatsapp_business_app_onboarding' : '' };
+  FB.login(resp => {                                          // (o Facebook não aceita função async aqui)
+    if (resp && resp.authResponse && resp.authResponse.code) { cxCodigo = resp.authResponse.code; terminarConexao(); }
+    else { mensagem($('#cxMsg'), 'aviso', 'A conexão não foi concluída. Quando quiser, toque em "Conectar WhatsApp" de novo.'); bt.disabled = false; }
+  }, { config_id: cx.config_id, response_type: 'code', override_default_response_type: true, extras });
+});
+$('#cxConferir').addEventListener('click', async () => {
+  mensagem($('#cxMsg'), 'aviso', 'Perguntando para a Meta...');
+  try { const r = await api(`/api/painel/${atual}/whatsapp/modelos`, {}); mensagem($('#cxMsg'), 'ok', r.mensagem); await carregarConectar(); }
+  catch (e) { mensagem($('#cxMsg'), 'erro', e.message); }
+});
+
 // ---------------- WhatsApp ----------------
 async function carregarWA() {
   wa = await api(`/api/painel/${atual}/whatsapp`);
@@ -1109,6 +1206,7 @@ async function carregarWA() {
   $('#waSecret').placeholder = wa.app_secret ? `salva: ${wa.app_secret}. Deixe vazio para manter` : '';
   $('#waWebhook').value = wa.webhook; $('#waVerify').value = wa.verify_token;
   $('#waAvisoLocal').hidden = wa.publico; mensagem($('#waMsg'));
+  await carregarConectar();
 }
 $('#waSalvar').addEventListener('click', async () => {
   try { const r = await api(`/api/painel/${atual}/whatsapp`, { phone_number_id: $('#waId').value, token: $('#waToken').value, app_secret: $('#waSecret').value, url_publica: $('#waUrl').value, modelo_cobranca: $('#waModelo').value, modelo_retorno: $('#waRetorno').value, modelo_lembrete: $('#waLembrete').value, modelo_vaga: $('#waVaga').value });

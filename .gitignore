@@ -18,3 +18,5 @@ escritorio-robos/backend/plataforma/
 escritorio-robos/clientes/
 escritorio-robos/backend/backups/
 escritorio-robos/.ferramentas/
+escritorio-robos/**/whatsapp.json
+escritorio-robos/**/meta_app.json

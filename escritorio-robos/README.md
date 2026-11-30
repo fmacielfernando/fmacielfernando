@@ -168,6 +168,47 @@ Cada visitante só vê a própria conversa. Para não gastar demais a IA: até 2
 por hora, e 400 por dia no total (`ESCRITORIO_DEMO_LIMITE`). O botão "Quero isso no meu negócio" aparece quando
 `ESCRITORIO_DEMO_CONTATO` tem um link (ex.: o seu WhatsApp). Para desligar: `--sem-demo`.
 
+## Botão "Conectar WhatsApp" (cada cliente liga o próprio número sozinho)
+
+Com o botão, o cliente não mexe em token nem em configuração: no Painel › WhatsApp ele toca em **Conectar WhatsApp**,
+entra com o Facebook, escolhe a empresa, confirma o número por SMS e pronto (uns 5 minutos). O sistema recebe o acesso,
+liga os avisos, registra o número e já manda para a Meta aprovar os modelos de mensagem (lembrete, aviso de vaga,
+convite para voltar e, na loja, acompanhamento do orçamento). No painel ele vê quais modelos já foram aprovados.
+
+Para isso a **plataforma** (você) faz uma vez só o cadastro na Meta como **Provedor de Tecnologia**:
+
+1. **Conta empresarial verificada.** Em business.facebook.com crie (ou use) o portfólio empresarial do Escritório dos
+   Robôs e faça a **verificação da empresa** (Configurações › Central de segurança › Verificação), com CNPJ, documento,
+   site (`https://escritoriodosrobos.app.br`) e um e-mail ou telefone do domínio. Leva de 1 a alguns dias.
+2. **App.** Em developers.facebook.com › Meus apps › Criar app › tipo **Empresa** (Business), ligado ao portfólio do passo 1.
+   Adicione os produtos **WhatsApp** e **Login do Facebook para Empresas**.
+3. **Dados do app** (Configurações do app › Básico): URL da política de privacidade `https://escritoriodosrobos.app.br/privacidade`,
+   termos de uso, ícone, categoria e e-mail de contato. Em **Domínios do app**: `escritoriodosrobos.app.br`.
+4. **Configuração do cadastro.** Em Login do Facebook para Empresas › **Configurações** › Criar configuração: escolha o modelo
+   **Cadastro incorporado do WhatsApp** (WhatsApp Embedded Signup) com as permissões `whatsapp_business_management` e
+   `whatsapp_business_messaging`. Copie o **ID da configuração**. Em Login do Facebook para Empresas › Configurações
+   (do produto), em "Domínios permitidos para o SDK do JavaScript", coloque `https://escritoriodosrobos.app.br`.
+5. **No sistema:** Admin › Configurações › **WhatsApp da plataforma**: cole o **ID do app**, a **chave secreta do app**
+   e o **ID da configuração** e toque em Salvar e conferir.
+6. **Webhook** (no app da Meta, WhatsApp › Configuração): cole o **endereço** (`https://escritoriodosrobos.app.br/webhook/meta`)
+   e o **token de verificação** que aparecem no admin, toque em Verificar e salvar, e assine **messages** e
+   **message_template_status_update**. O sistema precisa estar no ar no domínio nessa hora.
+7. **Teste** com o seu próprio número: no painel de um negócio de teste, Conectar WhatsApp. Funciona antes da aprovação
+   para contas que você administra.
+8. **Análise do app e Provedor de Tecnologia.** Em Análise do app › Permissões, peça acesso avançado a
+   `whatsapp_business_management` e `whatsapp_business_messaging` (grave um vídeo curto mostrando o botão funcionando
+   e uma mensagem sendo respondida) e conclua o cadastro como **Provedor de Tecnologia** (Tech Provider) no painel do
+   app. Depois de aprovado, qualquer cliente consegue conectar. Os nomes das telas da Meta mudam com frequência; se
+   algum não bater, procure pelo nome do recurso (Embedded Signup, Tech Provider).
+
+O que continua com o cliente: o número (só para o atendimento; quem quer continuar usando o app WhatsApp Business no
+mesmo número marca a opção da tela, se a Meta oferecer para aquele número) e o cartão para pagar as mensagens
+automáticas, que ele cadastra no Gerenciador do WhatsApp quando a Meta pedir. O token do cliente fica só no servidor
+(`whatsapp.json` do negócio); a chave do app fica em `meta_app.json` (fora do git, entra na cópia de segurança).
+A configuração à mão (token e ID do número) continua no painel, em "Configurar à mão (avançado)".
+
+Teste sem a Meta: `ESCRITORIO_GRAPH_URL=http://localhost:PORTA` aponta o sistema para uma Meta de mentira.
+
 ## Painel do Dono (o "aplicativo" do cliente)
 
 Com o servidor ligado, abra **http://localhost:8000/painel** (o Terminal mostra o endereço). É uma página simples, feita

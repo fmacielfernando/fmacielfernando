@@ -131,7 +131,8 @@ class Servico:
         self._postar_whatsapp({"messaging_product": "whatsapp", "to": telefone, "type": "text", "text": {"body": texto}})
 
     def _postar_whatsapp(self, dados: dict) -> bool:
-        url = f"https://graph.facebook.com/{self.wa.get('versao', 'v21.0')}/{self.wa['phone_number_id']}/messages"
+        base = (os.environ.get("ESCRITORIO_GRAPH_URL") or "https://graph.facebook.com").rstrip("/")
+        url = f"{base}/{self.wa.get('versao', 'v21.0')}/{self.wa['phone_number_id']}/messages"
         req = urllib.request.Request(url, data=json.dumps(dados).encode(),
                                      headers={"Authorization": f"Bearer {self.wa['token']}", "Content-Type": "application/json"})
         try:
@@ -634,6 +635,9 @@ class Servico:
     # ---------- WhatsApp: assinatura da Meta ----------
     def assinatura_ok(self, corpo: bytes, assinatura: str) -> bool:
         segredo = (self.wa or {}).get("app_secret")
+        if not segredo and (self.wa or {}).get("origem") == "conectar":      # conectado pelo botão: a chave é a do app da plataforma
+            import whatsapp_meta
+            segredo = whatsapp_meta.ler_app().get("app_secret")
         if not segredo:
             return True                    # sem app_secret configurado não dá para conferir
         esperado = "sha256=" + hmac.new(segredo.encode(), corpo, hashlib.sha256).hexdigest()
@@ -674,6 +678,25 @@ def pagina_orcamento(s: "Servico", o: dict) -> str:
 _TODOS: list = []           # todos os negócios registrados (a página do orçamento procura em todas as lojas)
 REG: dict = {}              # slug -> Servico (também os criados pelo admin com o servidor já rodando)
 _ROTAS = {"feitas": False}
+
+
+def processar_mensagens(s: "Servico", v: dict):
+    """Um bloco 'value' de aviso da Meta: entrega cada mensagem recebida ao negócio (chamado dentro de uma rota async)."""
+    nomes = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in v.get("contacts", [])}
+    for m in v.get("messages", []):
+        tel = m.get("from", "")
+        if m.get("type") == "text":
+            asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), m["text"]["body"]))
+        elif m.get("type") == "interactive" and m.get("interactive", {}).get("type") == "button_reply":
+            titulo = m["interactive"]["button_reply"].get("title", "")
+            asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), titulo))
+        elif m.get("type") == "button" and m.get("button", {}).get("text"):      # botão de um modelo (lembrete etc.)
+            asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), m["button"]["text"]))
+        elif m.get("type") in ("image", "document", "video", "sticker"):
+            mid = (m.get(m["type"]) or {}).get("id", "")
+            asyncio.create_task(asyncio.to_thread(s.midia_whatsapp, tel, nomes.get(tel, ""), m["type"], mid))
+        elif m.get("type") == "audio" and m.get("audio", {}).get("id"):
+            asyncio.create_task(asyncio.to_thread(s.audio_whatsapp, tel, nomes.get(tel, ""), m["audio"]["id"]))
 
 
 def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str = "atendimento", demo: bool = False) -> Servico:
@@ -843,22 +866,7 @@ def registrar_rotas(app: FastAPI):
         dados = json.loads(corpo or b"{}")
         for entrada in dados.get("entry", []):
             for mudanca in entrada.get("changes", []):
-                v = mudanca.get("value", {})
-                nomes = {c.get("wa_id"): c.get("profile", {}).get("name", "") for c in v.get("contacts", [])}
-                for m in v.get("messages", []):
-                    tel = m.get("from", "")
-                    if m.get("type") == "text":
-                        asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), m["text"]["body"]))
-                    elif m.get("type") == "interactive" and m.get("interactive", {}).get("type") == "button_reply":
-                        titulo = m["interactive"]["button_reply"].get("title", "")
-                        asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), titulo))
-                    elif m.get("type") == "button" and m.get("button", {}).get("text"):      # botão de um modelo (lembrete etc.)
-                        asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), m["button"]["text"]))
-                    elif m.get("type") in ("image", "document", "video", "sticker"):
-                        mid = (m.get(m["type"]) or {}).get("id", "")
-                        asyncio.create_task(asyncio.to_thread(s.midia_whatsapp, tel, nomes.get(tel, ""), m["type"], mid))
-                    elif m.get("type") == "audio" and m.get("audio", {}).get("id"):
-                        asyncio.create_task(asyncio.to_thread(s.audio_whatsapp, tel, nomes.get(tel, ""), m["audio"]["id"]))
+                processar_mensagens(s, mudanca.get("value", {}))
         return {"ok": True}
 
     @app.get("/webhook/whatsapp")

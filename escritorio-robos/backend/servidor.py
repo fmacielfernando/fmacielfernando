@@ -948,6 +948,7 @@ if __name__ == "__main__":
                     for pasta in ("atendimento", "loja", "consultorio"):
                         for arq in ("negocio.json", "conhecimento.md", "catalogo.csv", "frete.csv", "ia.json", "whatsapp.json"):
                             lista.append((raiz / pasta / arq, f"{pasta}/{arq}"))
+                    lista.append((raiz / "atendimento" / "meta_app.json", "atendimento/meta_app.json"))
                     return lista
                 pasta_bk = PASTA / "backups"
             BACKUP = backup_mod.Backup(pasta_bk, fontes, pasta_bk / "config.json")
@@ -968,6 +969,8 @@ if __name__ == "__main__":
             try:
                 import painel                       # Painel do Dono: /painel (cérebro, planilha, WhatsApp, IA)
                 painel.registrar_painel(app, ATENDIMENTOS)
+                import whatsapp_meta                # botão "Conectar WhatsApp" (Cadastro incorporado da Meta)
+                whatsapp_meta.registrar_rotas(app)
             except Exception as erro:
                 print("Painel do Dono desligado:", erro)
 

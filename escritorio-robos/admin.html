@@ -187,6 +187,27 @@ dialog::backdrop{background:rgba(10,14,25,.55)}
       e marque os eventos de cobrança (criada, confirmada, recebida, vencida, removida, estornada).</p>
     </div>
     <div class="card" style="max-width:640px">
+      <h2>WhatsApp da plataforma (botão "Conectar WhatsApp") <span class="selo" id="mtSelo"></span></h2>
+      <p class="ajuda">Com o seu app da Meta aprovado como <b>Provedor de Tecnologia</b>, cada cliente conecta o próprio número pelo painel
+      em 5 minutos, sem token nem configuração. Preencha uma vez só (o passo a passo completo está no README: "Botão Conectar WhatsApp").</p>
+      <div class="grade" style="grid-template-columns:1fr 1fr;background:none">
+        <label>ID do app<input id="mtApp" inputmode="numeric" autocomplete="off" placeholder="Painel do app › topo da página"></label>
+        <label>ID da configuração<input id="mtConfig" inputmode="numeric" autocomplete="off" placeholder="Login do Facebook para Empresas › Configurações"></label>
+      </div>
+      <label>Chave secreta do app <small id="mtSegAtual" style="font-weight:400;color:var(--mute)"></small>
+        <input id="mtSegredo" type="password" autocomplete="off" placeholder="Configurações do app › Básico › Chave secreta do app"></label>
+      <label>Versão da API<input id="mtVersao" placeholder="v21.0" style="max-width:120px;display:block"></label>
+      <div class="linha-btn"><button class="btn" id="mtSalvar" type="button">Salvar e conferir</button><button class="btn perigo" id="mtDesligar" type="button">Desligar o botão</button></div>
+      <div id="mtMsg"></div>
+      <h3 style="font-size:14px;margin:16px 0 4px">Para colar no app da Meta</h3>
+      <p class="ajuda">WhatsApp › Configuração › Webhook: cole o endereço e o token, toque em "Verificar e salvar" e assine os campos
+      <b>messages</b> e <b>message_template_status_update</b>. Em Login do Facebook para Empresas › Configurações, o domínio do site é o abaixo.</p>
+      <label>Endereço do webhook<div style="display:flex;gap:8px"><input id="mtUrl" readonly style="flex:1"><button class="btn sec" type="button" data-copiar="mtUrl">Copiar</button></div></label>
+      <label>Token de verificação<div style="display:flex;gap:8px"><input id="mtToken" readonly style="flex:1"><button class="btn sec" type="button" data-copiar="mtToken">Copiar</button></div></label>
+      <label>Domínio do site<div style="display:flex;gap:8px"><input id="mtDominio" readonly style="flex:1"><button class="btn sec" type="button" data-copiar="mtDominio">Copiar</button></div></label>
+      <p class="ajuda" id="mtLocal" hidden>⚠️ Este servidor não está num endereço https público. A Meta só funciona com o sistema no domínio (https://...).</p>
+    </div>
+    <div class="card" style="max-width:640px">
       <h2>Cópias de segurança</h2>
       <p class="ajuda">Todo dia, de madrugada, o sistema copia tudo: clientes, faturas, negócios, conversas e chaves. As cópias ficam
       no servidor; para ter uma fora dele, baixe de vez em quando ou mande para o seu Telegram.</p>
@@ -409,8 +430,22 @@ async function carregarConfig() {
   const c = await api('/api/admin/config');
   $('#cNome').value = c.nome; $('#cPix').value = c.pix_chave; $('#cPixNome').value = c.pix_nome; $('#cSuporte').value = c.suporte;
   $('#cTeste').value = c.teste_dias; $('#cTol').value = c.tolerancia_dias; $('#cAntes').value = c.gerar_fatura_dias_antes;
-  carregarBackups(); carregarAsaas();
+  carregarBackups(); carregarAsaas(); carregarMeta();
 }
+async function carregarMeta() {
+  let m; try { m = await api('/api/admin/meta'); } catch (_) { return; }
+  $('#mtSelo').textContent = m.pronto ? 'ligado' : 'desligado'; $('#mtSelo').className = 'selo ' + (m.pronto ? 's-ativo' : 's-cancelado');
+  $('#mtApp').value = m.app_id; $('#mtConfig').value = m.config_id; $('#mtVersao').value = m.versao; $('#mtSegredo').value = '';
+  $('#mtSegAtual').textContent = m.app_secret ? `(salva: ${m.app_secret}; deixe vazio para manter)` : '';
+  $('#mtUrl').value = m.webhook_url; $('#mtToken').value = m.verify_token; $('#mtDominio').value = m.dominio;
+  $('#mtLocal').hidden = m.publico; $('#mtDesligar').hidden = !m.pronto;
+}
+$('#mtSalvar').addEventListener('click', async () => {
+  msg($('#mtMsg'), 'aviso', 'Conferindo com a Meta...');
+  try { const r = await api('/api/admin/meta', { app_id: $('#mtApp').value, config_id: $('#mtConfig').value, app_secret: $('#mtSegredo').value, versao: $('#mtVersao').value }); msg($('#mtMsg'), r.ok ? 'ok' : 'erro', r.mensagem); carregarMeta(); }
+  catch (e) { msg($('#mtMsg'), 'erro', e.message); }
+});
+$('#mtDesligar').addEventListener('click', async () => { if (!confirm('Desligar o botão "Conectar WhatsApp"? Os números já conectados continuam funcionando.')) return; const r = await api('/api/admin/meta', { desligar: true }); msg($('#mtMsg'), 'ok', r.mensagem); carregarMeta(); });
 async function carregarAsaas() {
   let a; try { a = await api('/api/admin/asaas'); } catch (_) { return; }
   $('#asSelo').textContent = a.ligado ? (a.ambiente === 'producao' ? 'ligado · produção' : 'ligado · teste') : 'desligado';
