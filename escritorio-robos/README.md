@@ -26,6 +26,34 @@ Para desligar: `Ctrl + C` no Terminal. Para ligar de novo, repita o passo 2.
 Se o Mac pedir para instalar as "ferramentas de linha de comando", aceite: é o que traz o `python3`.
 Funciona com o Python que vem no Mac (3.9) ou mais novo.
 
+## Rodar 24 horas e abrir no celular
+
+**No Mac:** o `iniciar.command` usa o `caffeinate` do macOS, então o Mac não dorme enquanto os robôs estão ligados.
+Com a tampa do notebook fechada ele dorme mesmo assim (a não ser que esteja na tomada e com monitor externo).
+
+**No celular, na mesma rede Wi-Fi:** inicie com uma senha e abra o endereço que aparece no Terminal:
+```
+bash iniciar.command --host 0.0.0.0 --senha UMA_SENHA
+#   No celular (mesma rede Wi-Fi):  http://192.168.x.x:8000/   (pede a senha)
+```
+Sem `--senha`, o servidor se recusa a aceitar outros aparelhos. A senha vale para a página, a API e a conexão ao vivo.
+
+**Num servidor na nuvem ou num Raspberry Pi (Linux), ligado o tempo todo:**
+1. Copie a pasta `escritorio-robos` para a máquina (ou `git clone` do repositório).
+2. Dentro dela: `bash instalar_linux.sh UMA_SENHA` (ou `bash instalar_linux.sh UMA_SENHA testnet`).
+   Ele instala o Python e as dependências e cria o serviço `escritorio-robos`, que liga sozinho com a máquina
+   e se reinicia se cair. A senha fica em `/etc/escritorio-robos.env`, que só o administrador lê.
+3. Abra `http://IP_DA_MAQUINA:8000/` e entre com a senha. Para os avisos: `.venv/bin/python backend/avisos.py --configurar`
+   e depois `sudo systemctl restart escritorio-robos`.
+
+Opções de máquina: um Raspberry Pi em casa (gasta quase nada de energia) ou um servidor pequeno na nuvem
+(Oracle Cloud tem um plano gratuito; Hetzner e DigitalOcean custam de US$ 4 a 6 por mês). Escolha uma região
+fora dos EUA: a Binance bloqueia alguns serviços (como a testnet) em certos países.
+
+Segurança: a página não usa HTTPS, então pela internet aberta a senha trafega sem criptografia. O mais seguro
+para abrir a página no celular fora de casa é o **Tailscale** (gratuito): instale no servidor e no celular e use
+o endereço do Tailscale; assim a porta 8000 não precisa ficar aberta para a internet.
+
 ## Avisos no Telegram
 
 O servidor avisa no celular quando um robô compra ou vende (com o resultado), quando um stop é acionado,
@@ -230,6 +258,8 @@ A ficha de cada robô mostra as últimas operações e o **resultado por dia**.
 ```
 escritorio-robos/
 ├── index.html           # cena 3D + HUD (Three.js)
+├── iniciar.command      # Mac/Linux: prepara e liga o servidor (o Mac não dorme)
+├── instalar_linux.sh    # servidor na nuvem / Raspberry Pi: instala como serviço 24 h
 ├── modelos/             # modelo 3D dos robôs (.glb e versão embutida em .js)
 └── backend/
     ├── servidor.py      # servidor de estado (FastAPI + WebSocket) e API do histórico

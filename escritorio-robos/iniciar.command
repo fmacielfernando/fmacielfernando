@@ -19,5 +19,14 @@ if [ ! -x .venv/bin/python ]; then
 fi
 
 echo "Para desligar o servidor: Ctrl + C nesta janela."
+# Para abrir também no celular (mesma rede Wi-Fi), com senha:
+#   bash iniciar.command --host 0.0.0.0 --senha UMA_SENHA
+#
 # padrão: robôs operando as estratégias com preço real e dinheiro fictício (troque com --modo sim / testnet)
+# No Mac, "caffeinate" impede o computador de dormir enquanto o servidor roda (com a tampa do notebook
+# fechada ele dorme mesmo assim, a não ser que esteja ligado a um monitor externo e à tomada).
+if command -v caffeinate >/dev/null 2>&1; then
+  echo "O Mac não vai dormir enquanto os robôs estiverem ligados."
+  exec caffeinate -is .venv/bin/python backend/servidor.py --abrir --modo papel "$@"
+fi
 exec .venv/bin/python backend/servidor.py --abrir --modo papel "$@"

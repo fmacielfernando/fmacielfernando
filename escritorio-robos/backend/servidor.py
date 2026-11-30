@@ -27,6 +27,7 @@ No modo mt5 cada robô é identificado pelo "magic number" que o EA usa nas
 ordens. Ajuste a lista ROBOS abaixo (os ids precisam ser os mesmos do index.html).
 """
 import argparse
+import os
 import asyncio
 import json
 import random
@@ -43,7 +44,10 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse
+from fastapi import Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+import hashlib
+import hmac
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
@@ -83,8 +87,58 @@ async def transmitir(msg: dict) -> None:
             clientes.discard(ws)
 
 
+# ---------------- senha (para abrir de outros aparelhos: celular, servidor na nuvem) ----------------
+SENHA: Optional[str] = None
+
+
+def chave_da_senha() -> str:
+    return hashlib.sha256(f"escritorio-robos:{SENHA}".encode()).hexdigest()
+
+
+def autorizado(cookies) -> bool:
+    return SENHA is None or hmac.compare_digest(cookies.get("chave", ""), chave_da_senha())
+
+
+PAGINA_ENTRAR = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Escritório dos Robôs</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0f3a;color:#eef1ff;font:16px system-ui,sans-serif}
+form{background:#0d1340;border:1.5px solid #c9a54a;border-radius:16px;padding:24px;width:min(320px,90vw)}h1{margin:0 0 14px;font-size:22px}
+input,button{width:100%;box-sizing:border-box;height:44px;border-radius:10px;font-size:16px}input{border:1px solid #556;background:#060a2a;color:#fff;padding:0 12px}
+button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a1300;font-weight:600}p{color:#ff8a95;min-height:1.2em;margin:8px 0 0}</style></head>
+<body><form method="post" action="/entrar"><h1>Escritório dos Robôs</h1><input type="password" name="senha" placeholder="Senha" autofocus autocomplete="current-password">
+<button>Entrar</button><p>{erro}</p></form></body></html>"""
+
+
+@app.middleware("http")
+async def exigir_senha(request: Request, call_next):
+    if SENHA is None or request.url.path == "/entrar" or autorizado(request.cookies):
+        return await call_next(request)
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"erro": "senha necessária"}, status_code=401)
+    return RedirectResponse("/entrar", status_code=303)
+
+
+@app.get("/entrar")
+async def entrar_pagina():
+    return HTMLResponse(PAGINA_ENTRAR.replace("{erro}", ""))
+
+
+@app.post("/entrar")
+async def entrar(request: Request):
+    from urllib.parse import parse_qs
+    senha = parse_qs((await request.body()).decode()).get("senha", [""])[0]
+    if SENHA is None or not hmac.compare_digest(senha, SENHA):
+        await asyncio.sleep(1)                       # atrasa quem tenta adivinhar
+        return HTMLResponse(PAGINA_ENTRAR.replace("{erro}", "Senha errada."), status_code=401)
+    r = RedirectResponse("/?ws=auto", status_code=303)
+    r.set_cookie("chave", chave_da_senha(), max_age=365 * 86400, httponly=True, samesite="lax")
+    return r
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
+    if not autorizado(ws.cookies):
+        await ws.close(code=1008)
+        return
     await ws.accept()
     # quem acabou de conectar recebe o histórico guardado no banco
     await ws.send_text(json.dumps(historico()))
@@ -590,12 +644,12 @@ async def laco():
         await asyncio.sleep(1)
 
 
-def porta_livre(inicial: int) -> int:
+def porta_livre(inicial: int, host: str = "127.0.0.1") -> int:
     """Devolve a primeira porta livre a partir de `inicial` (tenta 20 seguidas)."""
     for porta in range(inicial, inicial + 20):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
-                s.bind(("127.0.0.1", porta))
+                s.bind((host, porta))
                 return porta
             except OSError:
                 continue
@@ -606,6 +660,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modo", choices=["sim", "papel", "testnet", "mt5"], default="sim")
     ap.add_argument("--porta", type=int, default=8000)
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="127.0.0.1 = só este computador; 0.0.0.0 = aceita outros aparelhos (exige --senha)")
+    ap.add_argument("--senha", default=os.environ.get("ESCRITORIO_SENHA"),
+                    help="senha para abrir a página (ou variável ESCRITORIO_SENHA)")
     ap.add_argument("--abrir", action="store_true", help="abre o navegador sozinho")
     ap.add_argument("--banco", default=str(PASTA / "historico.db"), help="arquivo SQLite do histórico")
     args = ap.parse_args()
@@ -621,10 +679,21 @@ if __name__ == "__main__":
 
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")
-    porta = porta_livre(args.porta)
+    SENHA = args.senha or None
+    if args.host != "127.0.0.1" and not SENHA:
+        raise SystemExit("Para aceitar outros aparelhos (--host 0.0.0.0) defina uma senha: --senha SUA_SENHA")
+    porta = porta_livre(args.porta, args.host)
     if porta != args.porta:
         print(f"A porta {args.porta} já está em uso por outro programa; usando a {porta}.")
     print(f"\n  Abra no navegador:  http://localhost:{porta}/?ws=auto\n")
     if args.abrir:
         threading.Timer(1.5, webbrowser.open, [f"http://localhost:{porta}/?ws=auto"]).start()
-    uvicorn.run(app, host="127.0.0.1", port=porta)
+    if args.host != "127.0.0.1":
+        try:                                   # descobre o IP deste computador na rede (não envia nada)
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("10.255.255.255", 1))
+                ip = s.getsockname()[0]
+        except Exception:
+            ip = "IP_DESTE_COMPUTADOR"
+        print(f"  No celular (mesma rede Wi-Fi):  http://{ip}:{porta}/   (pede a senha)\n")
+    uvicorn.run(app, host=args.host, port=porta)
