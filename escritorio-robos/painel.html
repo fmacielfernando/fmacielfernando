@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Painel do Dono</title>
-<meta name="description" content="Configure os robôs atendentes: cérebro, planilha, WhatsApp e IA.">
+<title>Painel do Dono · Escritório dos Robôs</title>
+<meta name="description" content="Escritório dos Robôs: acompanhe e configure seus robôs atendentes no WhatsApp.">
 <meta name="theme-color" content="#0f6b3f">
 <link rel="manifest" href="painel.webmanifest">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Robôs">
+<meta name="apple-mobile-web-app-title" content="Escritório dos Robôs">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -229,7 +229,7 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
 </head>
 <body>
 <header>
-  <div class="marca"><img src="icone-192.png" alt=""><div><p class="olho">Painel do Dono</p><h1 id="titulo">Seus robôs atendentes</h1></div><span class="vivo off" id="vivo">conectando</span><a id="linkAdmin" href="/admin" hidden class="vivo" style="text-decoration:none;color:#fff">Admin</a><a href="/sair" id="linkSair" hidden class="vivo" style="text-decoration:none;color:#fff">Sair</a></div>
+  <div class="marca"><img src="icone-192.png" alt=""><div><p class="olho">Escritório dos Robôs</p><h1 id="titulo">Seus robôs atendentes</h1></div><span class="vivo off" id="vivo">conectando</span><a id="linkAdmin" href="/admin" hidden class="vivo" style="text-decoration:none;color:#fff">Admin</a><a href="/sair" id="linkSair" hidden class="vivo" style="text-decoration:none;color:#fff">Sair</a></div>
   <div id="negocios" role="tablist" aria-label="Negócio"></div>
 </header>
 
@@ -793,7 +793,7 @@ function avisarSePreciso(pend, paradas, s) {
   const ant = contagem[atual] || { pend: 0, paradas: 0, ok: false };
   contagem[atual] = { pend, paradas, ok: true };
   const total = pend + paradas;
-  document.title = total ? `(${total}) Painel do Dono` : 'Painel do Dono';
+  document.title = total ? `(${total}) Escritório dos Robôs` : 'Painel do Dono · Escritório dos Robôs';
   if (!ant.ok || (pend <= ant.pend && paradas <= ant.paradas)) return;
   const quem = pend > ant.pend ? (s.pendencias || [])[pend - 1] : (s.paradas || [])[paradas - 1];
   const txt = pend > ant.pend ? `${quem?.nome || 'Um cliente'} quer falar com você` : `${quem?.nome || 'Um cliente'} está sem resposta`;

@@ -654,7 +654,7 @@ table{{width:100%;border-collapse:collapse;margin:16px 0}}th,td{{padding:8px 6px
 <tr><td colspan="3" class="n">Frete</td><td class="n">{frete}</td></tr>
 <tr class="tot"><td colspan="3" class="n">Total</td><td class="n">{total}</td></tr></tbody></table></div>
 <p class="nota">Peso aproximado: {peso} kg. Preços e estoque sujeitos a alteração após a validade; o estoque não fica reservado até o pagamento.
-Orçamento gerado pelo atendimento automático da loja. <a href="/privacidade">Privacidade</a></p><button onclick="print()">Imprimir ou salvar em PDF</button></body></html>"""
+Orçamento gerado pelo atendimento automático da loja · Escritório dos Robôs. <a href="/privacidade">Privacidade</a></p><button onclick="print()">Imprimir ou salvar em PDF</button></body></html>"""
 
 
 def pagina_orcamento(s: "Servico", o: dict) -> str:

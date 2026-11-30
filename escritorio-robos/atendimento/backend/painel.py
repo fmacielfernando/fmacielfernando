@@ -196,7 +196,7 @@ h1{font-size:24px}h2{font-size:18px;margin-top:28px}li{margin:6px 0}.nota{color:
 <li><b>Mensagens automáticas:</b> lembretes e avisos sobre seus horários e orçamentos. Se não quiser receber, é só responder pedindo.</li>
 </ul>
 {blocos}
-<p class="nota">Página gerada pelo sistema de atendimento do negócio.</p></body></html>"""
+<p class="nota">Atendimento automático por Escritório dos Robôs.</p></body></html>"""
 
 
 def registrar_painel(app: FastAPI, servicos: list):

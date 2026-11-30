@@ -146,7 +146,7 @@ fi
 
 cat <<EOF
 
-  Pronto! (o certificado https pode levar até 1 minuto na primeira vez)
+  Escritório dos Robôs no ar! (o certificado https pode levar até 1 minuto na primeira vez)
 
   Painel do Dono:   https://$DOMINIO/painel        (senha que você escolheu)
   Escritório 3D:    https://$DOMINIO/?ws=auto

@@ -202,7 +202,7 @@ form{background:#0d1340;border:1.5px solid #c9a54a;border-radius:16px;padding:24
 input,button{width:100%;box-sizing:border-box;height:44px;border-radius:10px;font-size:16px}input{border:1px solid #556;background:#060a2a;color:#fff;padding:0 12px}
 button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a1300;font-weight:600}p{color:#ff8a95;min-height:1.2em;margin:8px 0 0}</style></head>
 <body><form method="post" action="/entrar"><h1>Escritório dos Robôs</h1><input type="email" name="email" placeholder="E-mail" autocomplete="username" style="margin-bottom:10px">
-<input type="password" name="senha" placeholder="Senha" autocomplete="current-password"><small style="display:block;color:#9aa3d0;margin-top:8px">Administrador: deixe o e-mail em branco.</small>
+<input type="password" name="senha" placeholder="Senha" autocomplete="current-password"><small style="display:block;color:#9aa3d0;margin-top:8px">Clientes: entre com o e-mail e a senha que receberam. Administrador: deixe o e-mail em branco.</small>
 <button>Entrar</button><p>{erro}</p></form></body></html>"""
 
 
