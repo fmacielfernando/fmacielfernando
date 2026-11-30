@@ -58,35 +58,43 @@ fi
 
 # ---------- 3. Entrar na Cloudflare (abre o navegador na primeira vez) ----------
 # a autorização vale para um domínio só: se antes foi feita com outro, pede de novo para o principal
-if [ -f "$HOME/.cloudflared/cert.pem" ] && [ -f "$DADOS/.login_dominio" ] && [ "$(cat "$DADOS/.login_dominio")" != "$DOMINIO" ]; then
-  mv "$HOME/.cloudflared/cert.pem" "$HOME/.cloudflared/cert-$(cat "$DADOS/.login_dominio").pem"
+# (uma autorização antiga, sem registro de qual domínio foi escolhido, também é refeita uma vez)
+if [ -f "$HOME/.cloudflared/cert.pem" ] && [ "$(cat "$DADOS/.autorizado_para" 2>/dev/null)" != "$DOMINIO" ]; then
+  mv "$HOME/.cloudflared/cert.pem" "$HOME/.cloudflared/cert-antigo-$(date +%Y%m%d%H%M%S).pem"
 fi
 if [ ! -f "$HOME/.cloudflared/cert.pem" ]; then
   echo
   echo "Vai abrir o navegador: entre na sua conta da Cloudflare e clique em $NOME_BONITO para autorizar."
   "$CF" tunnel login || { echo "Não deu para entrar na Cloudflare. Tente de novo."; exit 1; }
+  echo "$DOMINIO" > "$DADOS/.autorizado_para"
 fi
-echo "$DOMINIO" > "$DADOS/.login_dominio"
 
 # ---------- 4. Túnel e endereço ----------
 id_do_tunel() { "$CF" tunnel list --output json 2>/dev/null | python3 -c "
 import json, sys
 try:
-    print(next((t['id'] for t in json.load(sys.stdin) if t.get('name') == '$TUNEL' and not t.get('deleted_at')), ''))
+    print(next((t['id'] for t in json.load(sys.stdin) if t.get('name') == '$TUNEL' and str(t.get('deleted_at') or '0001').startswith('0001')), ''))
 except Exception:
     print('')"; }
 ID="$(id_do_tunel)"
 if [ -z "$ID" ]; then
   echo "Criando o túnel..."
-  "$CF" tunnel create "$TUNEL" >/dev/null || { echo "Não consegui criar o túnel."; exit 1; }
+  "$CF" tunnel create "$TUNEL" || { echo "Não consegui criar o túnel."; exit 1; }
   ID="$(id_do_tunel)"
 fi
 [ -z "$ID" ] && { echo "Não achei o túnel '$TUNEL' na sua conta."; exit 1; }
 if [ ! -f "$DADOS/.dns_ok_$DOMINIO" ]; then
   echo "Ligando $DOMINIO e www.$DOMINIO ao túnel..."
-  "$CF" tunnel route dns --overwrite-dns "$TUNEL" "$DOMINIO" && "$CF" tunnel route dns --overwrite-dns "$TUNEL" "www.$DOMINIO" \
-    && touch "$DADOS/.dns_ok_$DOMINIO" \
-    || { echo "Não consegui criar o endereço na Cloudflare. O domínio já está ativo na sua conta da Cloudflare?"; exit 1; }
+  for h in "$DOMINIO" "www.$DOMINIO"; do
+    SAIDA="$("$CF" tunnel route dns --overwrite-dns "$TUNEL" "$h" 2>&1)"; OK=$?; echo "$SAIDA" | grep -v WRN
+    if echo "$SAIDA" | grep -q "$h\.[a-z]"; then        # a autorização foi para outro domínio (ficou "nome.outrodominio")
+      rm -f "$HOME/.cloudflared/cert.pem" "$DADOS/.autorizado_para"
+      echo "A autorização da Cloudflare foi para outro domínio. Rode de novo e, no navegador, clique em $NOME_BONITO."
+      echo "(Na Cloudflare, em DNS do outro domínio, pode apagar o registro errado que começa com $h)"; exit 1
+    fi
+    [ $OK = 0 ] || { echo "Não consegui criar o endereço na Cloudflare. O domínio $NOME_BONITO já aparece como Active na sua conta da Cloudflare?"; exit 1; }
+  done
+  touch "$DADOS/.dns_ok_$DOMINIO"
 fi
 cat > "$DADOS/tunel.yml" <<EOF
 tunnel: $ID
