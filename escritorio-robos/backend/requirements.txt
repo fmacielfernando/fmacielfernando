@@ -1,0 +1,4 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+# só no Windows, para o modo mt5:
+# MetaTrader5>=5.0.45
