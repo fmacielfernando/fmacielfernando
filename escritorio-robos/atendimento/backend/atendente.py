@@ -1,9 +1,12 @@
 """
 O atendente: recebe a mensagem de um cliente e devolve a resposta.
 
-Dois modos:
-  ia     Claude responde com as informações do negócio e usa ferramentas (ver horários, agendar,
-         cancelar, chamar o dono). Precisa de ANTHROPIC_API_KEY (ou login com `ant auth login`).
+Modos:
+  ia     uma IA responde com as informações do negócio e usa ferramentas (ver horários, agendar,
+         cancelar, chamar o dono):
+           - Claude (padrão): precisa de ANTHROPIC_API_KEY;
+           - Qwen ou outra API no formato da OpenAI: ATENDIMENTO_PROVEDOR=qwen e QWEN_API_KEY
+             (veja provedor_compat.py).
   demo   menu guiado (1 a 4), sem IA e sem custo. Também é o plano B se a IA falhar.
 
 Cada função do atendimento aparece como um robô no escritório:
@@ -108,8 +111,17 @@ class Atendente:
     def __init__(self, neg: dict, agenda: Agenda, aviso=lambda robo, tipo, tel, nome, texto: None, usar_ia: bool | None = None):
         self.neg, self.ag, self.aviso = neg, agenda, aviso
         self.estado_demo: dict = {}            # telefone -> passo do menu
-        self.cliente = None
+        self.cliente = None                    # Claude (SDK da Anthropic)
+        self.compat = None                     # Qwen ou outra API no formato da OpenAI
         self.erro_ia = None
+        provedor = os.environ.get("ATENDIMENTO_PROVEDOR", "").strip().lower()
+        if provedor in ("qwen", "compat") and usar_ia is not False:
+            from provedor_compat import ErroChave, ErroProvedor, ProvedorCompat
+            try:
+                self.compat = ProvedorCompat(provedor)
+            except (ErroChave, ErroProvedor) as erro:
+                self.erro_ia = f"{provedor}: {erro}; usando o modo demonstração."
+            usar_ia = False
         if usar_ia is None:
             usar_ia = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
         if usar_ia:
@@ -123,7 +135,13 @@ class Atendente:
 
     @property
     def modo(self) -> str:
-        return "ia" if self.cliente else "demo"
+        return "ia" if (self.cliente or self.compat) else "demo"
+
+    @property
+    def provedor(self) -> str:
+        if self.compat:
+            return self.compat.descricao
+        return f"Claude ({MODELO})" if self.cliente else "sem IA"
 
     # ---------------- entrada única ----------------
     def responder(self, telefone: str, nome: str, texto: str) -> str | None:
@@ -139,6 +157,17 @@ class Atendente:
         rapido = self._resposta_ao_lembrete(telefone, nome, texto)
         if rapido:
             return rapido
+        if self.compat:
+            from provedor_compat import ErroChave, ErroProvedor
+            try:
+                return self._responder_compat(telefone, nome, texto)
+            except ErroChave as erro:
+                self.compat = None
+                self.erro_ia = f"Chave recusada ({erro}): usando o modo demonstração."
+            except ErroProvedor as erro:
+                self.aviso("humano", "chamou_humano", telefone, nome, f"IA fora do ar ({erro})"[:200])
+                self.ag.pausar(telefone, True)
+                return "Tive um probleminha aqui 😅 Já avisei a equipe e alguém te responde em instantes."
         if self.cliente:
             try:
                 return self._responder_ia(telefone, nome, texto, conv)
@@ -248,6 +277,45 @@ class Atendente:
         if not resposta:
             resposta = "Desculpe, não consegui terminar agora. Pode repetir?"
         self.ag.salvar_conversa(telefone, nome, msgs)
+        self.aviso(robo, "resposta", telefone, nome, resposta)
+        return resposta
+
+    # ---------------- modo IA com API no formato da OpenAI (Qwen etc.) ----------------
+    def _responder_compat(self, telefone, nome, texto) -> str:
+        chave = telefone + "#compat"            # histórico próprio (o formato é diferente do Claude)
+        conv = self.ag.conversa(chave)
+        msgs = conv["mensagens"]
+        if conv["atualizado_em"]:
+            parado = self.ag.agora() - datetime.strptime(conv["atualizado_em"], "%Y-%m-%d %H:%M")
+            if parado > timedelta(hours=NOVA_CONVERSA_APOS_HORAS):
+                msgs = []
+        msgs = msgs + [{"role": "user", "content": texto}]
+        agora = self.ag.agora()
+        topo = [{"role": "system", "content": self.sistema},
+                {"role": "system", "content": f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. "
+                                              f"Cliente: {nome or 'sem nome informado'}."}]
+        ferramentas = self.compat.ferramentas(FERRAMENTAS)
+        robo, resposta = "recepcao", ""
+        for _ in range(MAX_PASSOS_FERRAMENTAS):
+            m = self.compat.conversar(topo + msgs, ferramentas)
+            chamadas = m.get("tool_calls") or []
+            msgs.append({"role": "assistant", "content": m.get("content") or "", **({"tool_calls": chamadas} if chamadas else {})})
+            if not chamadas:
+                resposta = (m.get("content") or "").strip()
+                break
+            for c in chamadas:
+                nome_f = c.get("function", {}).get("name", "")
+                try:
+                    entrada = json.loads(c.get("function", {}).get("arguments") or "{}")
+                    saida, _erro = self._executar(telefone, nome, nome_f, entrada if isinstance(entrada, dict) else {})
+                except json.JSONDecodeError:
+                    saida = "Argumentos inválidos (JSON)."
+                if robo != "humano":
+                    robo = ROBO_DA_FERRAMENTA.get(nome_f, robo)
+                msgs.append({"role": "tool", "tool_call_id": c.get("id", ""), "content": saida})
+        if not resposta:
+            resposta = "Desculpe, não consegui terminar agora. Pode repetir?"
+        self.ag.salvar_conversa(chave, nome, msgs)
         self.aviso(robo, "resposta", telefone, nome, resposta)
         return resposta
 

@@ -78,6 +78,15 @@ A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita
   Usa o Claude Opus 5.5 com esforço baixo (conversa rápida), cache do texto fixo e plano B automático se o modelo
   recusar uma mensagem. Para trocar de modelo: `export ATENDIMENTO_MODELO=claude-haiku-5-5` (bem mais barato).
   A IA só mexe nos horários do próprio cliente (o telefone vem do WhatsApp, não do texto).
+- **Com Qwen (Alibaba)** ou outra IA no formato da OpenAI, em vez do Claude:
+  ```
+  export ATENDIMENTO_PROVEDOR=qwen
+  export QWEN_API_KEY=sk-...                 # chave do Model Studio da Alibaba Cloud
+  export ATENDIMENTO_MODELO=qwen-plus        # opcional: qwen-turbo (mais barato) ou qwen-max (mais forte)
+  # conta da região China? export ATENDIMENTO_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+  ```
+  As mesmas ferramentas (horários, agendar, cancelar, chamar o dono) e as mesmas regras valem para qualquer IA.
+  Outro provedor compatível: `ATENDIMENTO_PROVEDOR=compat` + `ATENDIMENTO_BASE_URL` + `ATENDIMENTO_MODELO` + `ATENDIMENTO_API_KEY`.
 - **Sem chave**: modo demonstração com menu guiado (1 a 4), sem custo.
 - **WhatsApp de verdade** (API oficial da Meta, paga por conversa): crie `atendimento/whatsapp.json` com
   `token`, `phone_number_id`, `verify_token`, `app_secret` e `versao`, e cadastre `https://SEU-ENDERECO/webhook/whatsapp`

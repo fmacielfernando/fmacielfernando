@@ -58,7 +58,7 @@ class Servico:
             self.telegram = avisos.Avisos()
         except Exception:
             self.telegram = None
-        print(f"Atendimento: modo {'IA (' + self.at.neg['nome'] + ')' if self.at.modo == 'ia' else 'demonstração (sem IA)'}"
+        print(f"Atendimento: modo {'IA · ' + self.at.provedor if self.at.modo == 'ia' else 'demonstração (sem IA)'}"
               f"{' · WhatsApp ligado' if self.wa else ' · só simulador (sem whatsapp.json)'}")
         if self.at.erro_ia:
             print("Atendimento:", self.at.erro_ia)
@@ -133,7 +133,7 @@ class Servico:
         return {
             "tipo": "atendimento",
             "negocio": {"nome": self.neg["nome"], "tipo": self.neg["tipo"]},
-            "modo": self.at.modo, "whatsapp": bool(self.wa),
+            "modo": self.at.modo, "provedor": self.at.provedor, "whatsapp": bool(self.wa),
             "robos": {rid: {**{k: v for k, v in r.items() if k != "ate"}, "funcao": ROBOS[rid], "hoje": hoje.get(rid, 0)}
                       for rid, r in self.robos.items()},
             "numeros": self.ag.numeros_do_dia(),

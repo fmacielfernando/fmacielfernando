@@ -1294,7 +1294,7 @@ function atualizarHUD2() {
   $('#h2Agenda').textContent = `${n.horarios_hoje || 0} horários · ${brl(n.receita_do_dia)}`;
   $('#h2Conf').textContent = `${n.confirmados || 0} confirmados · ${(atend.pendencias || []).length} esperando você`;
   const b = $('#h2Modo');
-  b.textContent = atend.modo === 'ia' ? 'IA ligada' : atend.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
+  b.textContent = atend.modo === 'ia' ? 'IA ligada · ' + String(atend.provedor || 'Claude').split(' (')[0] : atend.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
   b.classList.toggle('live', atend.modo === 'ia');
   ROBOS2.forEach((d, i) => { legLinhas2[i].st.textContent = statusAtend(d.id); legLinhas2[i].hj.textContent = `${(atend.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
   atualizarPendencias($('#pendLista'));
