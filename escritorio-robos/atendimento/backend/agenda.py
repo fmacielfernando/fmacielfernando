@@ -258,3 +258,23 @@ class Agenda:
         with self.trava:
             return {r[0]: r[1] for r in self.con.execute(
                 "SELECT robo, COUNT(*) FROM eventos WHERE tipo = 'resposta' AND ts LIKE ? GROUP BY robo", (f"{hoje}%",))}
+
+    # ---------- o que a página mostra (formato comum a todos os ramos) ----------
+    def painel(self, pendencias: int) -> dict:
+        n = self.numeros_do_dia()
+        brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        dia = self.do_dia()
+        return {
+            "hud": [
+                {"rotulo": "Clientes hoje", "valor": str(n["clientes_hoje"]), "sub": f"{n['mensagens_hoje']} mensagens recebidas"},
+                {"rotulo": "Receita agendada hoje", "valor": brl(n["receita_agendada"]), "sub": f"{n['agendados_hoje']} horários marcados hoje", "cor": "up"},
+                {"rotulo": "Agenda de hoje", "valor": f"{n['horarios_hoje']} horários · {brl(n['receita_do_dia'])}",
+                 "sub": f"{n['confirmados']} confirmados · {pendencias} esperando você", "pequeno": True},
+            ],
+            "tv": {"titulo": "AGENDA DE HOJE", "vazio": "Nenhum horário marcado ainda hoje.",
+                   "linhas": [{"a": a["inicio"][11:], "b": f"{a['nome'].split()[0]} · {a['servico_nome']}",
+                               "c": a["profissional"], "ok": a["status"] == "confirmado"} for a in dia],
+                   "rodape": f"{n['horarios_hoje']} horários hoje · {brl(n['receita_do_dia'])} · {n['confirmados']} confirmados"},
+            "painel": {"titulo": "ATENDIMENTO · marcado hoje pelos robôs", "grande": brl(n["receita_agendada"]),
+                       "sub": f"{n['agendados_hoje']} horários marcados · {n['clientes_hoje']} clientes atendidos · {pendencias} esperando o dono"},
+        }

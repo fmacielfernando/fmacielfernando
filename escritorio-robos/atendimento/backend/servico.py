@@ -45,13 +45,22 @@ def mascarar(tel: str) -> str:
 
 
 class Servico:
-    def __init__(self, pasta_dados: str, autorizado=lambda cookies: True):
-        self.neg = json.load(open(AQUI.parent / "negocio.json", encoding="utf-8"))
-        self.ag = Agenda(os.path.join(pasta_dados, "atendimento.db"), self.neg)
-        self.at = Atendente(self.neg, self.ag, aviso=self._aviso)
+    """Um negócio (um andar). O ramo vem do negocio.json: "salao" (agenda) ou "loja" (catálogo, frete, orçamentos)."""
+
+    def __init__(self, pasta_dados: str, autorizado=lambda cookies: True, base=None, slug: str = "atendimento"):
+        self.base = Path(base or AQUI.parent)
+        self.slug = slug
+        self.neg = json.load(open(self.base / "negocio.json", encoding="utf-8"))
+        if self.neg.get("ramo") == "loja":
+            from loja import AtendenteLoja, LojaDados
+            self.ag = LojaDados(os.path.join(pasta_dados, f"{slug}.db"), self.neg, str(self.base))
+            self.at = AtendenteLoja(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
+        else:
+            self.ag = Agenda(os.path.join(pasta_dados, "atendimento.db"), self.neg)
+            self.at = Atendente(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
         self.autorizado = autorizado
         self.clientes: set[WebSocket] = set()
-        self.robos = {r: {"status": "livre", "cliente": None, "ultima": "", "ate": 0.0} for r in ROBOS}
+        self.robos = {r: {"status": "livre", "cliente": None, "ultima": "", "ate": 0.0} for r in self.at.ROBOS_FUNCOES}
         self.chat_sim: dict[str, list] = {}            # conversas do simulador (para a página mostrar)
         self.wa = self._config_whatsapp()
         try:
@@ -59,7 +68,7 @@ class Servico:
             self.telegram = avisos.Avisos()
         except Exception:
             self.telegram = None
-        print(f"Atendimento: modo {'IA · ' + self.at.provedor if self.at.modo == 'ia' else 'demonstração (sem IA)'}"
+        print(f"{self.neg['nome']}: modo {'IA · ' + self.at.provedor if self.at.modo == 'ia' else 'demonstração (sem IA)'}"
               f"{' · WhatsApp ligado' if self.wa else ' · só simulador (sem whatsapp.json)'}")
         if self.at.erro_ia:
             print("Atendimento:", self.at.erro_ia)
@@ -68,20 +77,21 @@ class Servico:
     def _aviso(self, robo, tipo, tel, nome, texto):
         self.ag.evento(robo, tipo, tel, nome, texto)
         quem = nome or mascarar(tel or "")
-        if tipo in ("recebida", "resposta", "agendou", "cancelou", "confirmou", "lembrete"):
-            r = self.robos[robo]
+        if tipo in ("recebida", "resposta", "agendou", "cancelou", "confirmou", "lembrete", "orcamento", "ferramenta"):
+            r = self.robos.get(robo) or self.robos["recepcao"]
             r.update(status="atendendo", cliente=quem, ultima=texto[:120], ate=time.time() + TEMPO_NA_MESA)
         if tipo == "chamou_humano":
             self.robos["humano"].update(status="mao", cliente=quem, ultima=texto[:120], ate=0)
-        if self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano", "erro_ia"):
-            icone = {"agendou": "📅", "cancelou": "🗑️", "chamou_humano": "🙋", "erro_ia": "⚠️"}[tipo]
-            acao = {"agendou": "marcou", "cancelou": "cancelou", "chamou_humano": "precisa de você", "erro_ia": "recebeu o menu porque a IA deu erro"}[tipo]
+        if self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano", "erro_ia", "orcamento"):
+            icone = {"agendou": "📅", "cancelou": "🗑️", "chamou_humano": "🙋", "erro_ia": "⚠️", "orcamento": "🧾"}[tipo]
+            acao = {"agendou": "marcou", "cancelou": "cancelou", "chamou_humano": "precisa de você",
+                    "erro_ia": "recebeu o menu porque a IA deu erro", "orcamento": "recebeu um orçamento"}[tipo]
             self.telegram.enviar(f"{icone} {self.neg['nome']}: {quem} {acao}. {texto}")
 
     # ---------- canais ----------
     def _config_whatsapp(self):
         try:
-            c = json.load(open(AQUI.parent / "whatsapp.json", encoding="utf-8"))
+            c = json.load(open(self.base / "whatsapp.json", encoding="utf-8"))
             return c if c.get("token") and c.get("phone_number_id") else None
         except Exception:
             return None
@@ -136,7 +146,8 @@ class Servico:
             "negocio": {"nome": self.neg["nome"], "tipo": self.neg["tipo"]},
             "modo": self.at.modo, "provedor": self.at.provedor, "whatsapp": bool(self.wa),
             "erro_ia": self.at.erro_ia or (self.at.ultimo_erro and f"{self.at.ultimo_erro['hora']} · {self.at.ultimo_erro['texto']}"),
-            "robos": {rid: {**{k: v for k, v in r.items() if k != "ate"}, "funcao": ROBOS[rid], "hoje": hoje.get(rid, 0)}
+            "slug": self.slug, **self.ag.painel(len(pausadas)),
+            "robos": {rid: {**{k: v for k, v in r.items() if k != "ate"}, "funcao": self.at.ROBOS_FUNCOES[rid], "hoje": hoje.get(rid, 0)}
                       for rid, r in self.robos.items()},
             "numeros": self.ag.numeros_do_dia(),
             "agenda_hoje": [{"hora": a["inicio"][11:], "cliente": a["nome"], "servico": a["servico_nome"],
@@ -207,10 +218,41 @@ class Servico:
         return hmac.compare_digest(esperado, assinatura or "")
 
 
-def registrar(app: FastAPI, pasta_dados: str, autorizado) -> Servico:
-    s = Servico(pasta_dados, autorizado)
+PAGINA_ORCAMENTO = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orçamento nº {numero}</title><style>body{{font:15px/1.5 system-ui,sans-serif;color:#1d1d1f;max-width:820px;margin:0 auto;padding:24px 16px}}
+h1{{font-size:24px;margin:0}}.topo{{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:3px solid #ff8c1a;padding-bottom:12px}}
+table{{width:100%;border-collapse:collapse;margin:16px 0}}th,td{{padding:8px 6px;border-bottom:1px solid #ddd;text-align:left}}td.n,th.n{{text-align:right;white-space:nowrap}}
+.tot td{{font-weight:700;font-size:17px}}.nota{{color:#555;font-size:13px}}button{{margin-top:12px;padding:10px 18px;border:0;border-radius:8px;background:#ff8c1a;color:#fff;font-size:15px;cursor:pointer}}
+.scroll{{overflow-x:auto}}@media print{{button{{display:none}}}}</style></head><body>
+<div class="topo"><div><h1>{loja}</h1><div class="nota">{endereco} · {telefone}</div></div>
+<div><b>Orçamento nº {numero}</b><br><span class="nota">Emitido em {emitido} · válido até {validade}</span></div></div>
+<p>Cliente: <b>{cliente}</b> · Entrega: <b>{entrega}</b></p>
+<div class="scroll"><table><thead><tr><th>Produto</th><th class="n">Qtd.</th><th class="n">Preço un.</th><th class="n">Total</th></tr></thead><tbody>{linhas}
+<tr><td colspan="3" class="n">Subtotal</td><td class="n">{subtotal}</td></tr>{desconto}
+<tr><td colspan="3" class="n">Frete</td><td class="n">{frete}</td></tr>
+<tr class="tot"><td colspan="3" class="n">Total</td><td class="n">{total}</td></tr></tbody></table></div>
+<p class="nota">Peso aproximado: {peso} kg. Preços e estoque sujeitos a alteração após a validade; o estoque não fica reservado até o pagamento.
+Orçamento gerado pelo atendimento automático da loja.</p><button onclick="print()">Imprimir ou salvar em PDF</button></body></html>"""
 
-    @app.websocket("/ws/atendimento")
+
+def pagina_orcamento(s: "Servico", o: dict) -> str:
+    from html import escape as e
+    linhas = "".join(f"<tr><td>{e(i['produto'])}</td><td class='n'>{i['quantidade']:g} {e(i['unidade'])}</td>"
+                     f"<td class='n'>{moeda(i['preco_unitario'])}</td><td class='n'>{moeda(i['total'])}</td></tr>" for i in o["itens"])
+    desconto = f"<tr><td colspan='3' class='n'>Desconto</td><td class='n'>− {moeda(o['desconto'])}</td></tr>" if o["desconto"] else ""
+    entrega = f"{o['bairro']} (prazo {o['prazo_dias']} dia(s) útil(eis))" if o["prazo_dias"] else (o["bairro"] or "Retirada na loja")
+    return PAGINA_ORCAMENTO.format(
+        numero=o["numero"], loja=e(s.neg["nome"]), endereco=e(s.neg.get("endereco", "")), telefone=e(s.neg.get("telefone", "")),
+        emitido=e(o["criado_em"][8:10] + "/" + o["criado_em"][5:7] + "/" + o["criado_em"][:4]),
+        validade=e(o["validade"][8:10] + "/" + o["validade"][5:7] + "/" + o["validade"][:4]), cliente=e(o["nome"]), entrega=e(entrega),
+        linhas=linhas, subtotal=moeda(o["subtotal"]), desconto=desconto, frete=moeda(o["frete"]) if o["frete"] else "grátis",
+        total=moeda(o["total"]), peso=f"{o['peso_kg']:g}")
+
+
+def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str = "atendimento") -> Servico:
+    s = Servico(pasta_dados, autorizado, base, slug)
+
+    @app.websocket(f"/ws/{slug}")
     async def ws_atendimento(ws: WebSocket):
         if not s.autorizado(ws.cookies):
             await ws.close(code=1008)
@@ -224,7 +266,7 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado) -> Servico:
         except WebSocketDisconnect:
             s.clientes.discard(ws)
 
-    @app.post("/api/atendimento/simulador")
+    @app.post(f"/api/{slug}/simulador")
     async def simulador(request: Request):
         d = await request.json()
         tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:20]
@@ -235,7 +277,7 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado) -> Servico:
         await s.transmitir()
         return {"resposta": resp}
 
-    @app.post("/api/atendimento/dono/responder")
+    @app.post(f"/api/{slug}/dono/responder")
     async def dono_responder(request: Request):
         d = await request.json()
         tel, texto = str(d.get("telefone", "")), str(d.get("texto", "")).strip()[:1000]
@@ -246,7 +288,7 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado) -> Servico:
         await s.transmitir()
         return {"ok": True}
 
-    @app.post("/api/atendimento/dono/resolver")
+    @app.post(f"/api/{slug}/dono/resolver")
     async def dono_resolver(request: Request):
         d = await request.json()
         s.at.devolver_ao_robo(str(d.get("telefone", "")))
@@ -254,14 +296,25 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado) -> Servico:
         await s.transmitir()
         return {"ok": True}
 
-    @app.get("/webhook/whatsapp")
+    rota_wa = "/webhook/whatsapp" if slug == "atendimento" else f"/webhook/whatsapp-{slug}"
+
+    if hasattr(s.ag, "orcamento_por_token"):
+        @app.get("/orcamento/{token}")
+        async def ver_orcamento(token: str):
+            from fastapi.responses import HTMLResponse
+            o = s.ag.orcamento_por_token(token)
+            if not o:
+                return PlainTextResponse("Orçamento não encontrado.", status_code=404)
+            return HTMLResponse(pagina_orcamento(s, o))
+
+    @app.get(rota_wa)
     async def wa_verificar(request: Request):
         q = request.query_params
         if s.wa and q.get("hub.mode") == "subscribe" and q.get("hub.verify_token") == s.wa.get("verify_token"):
             return PlainTextResponse(q.get("hub.challenge", ""))
         return PlainTextResponse("recusado", status_code=403)
 
-    @app.post("/webhook/whatsapp")
+    @app.post(rota_wa)
     async def wa_receber(request: Request):
         corpo = await request.body()
         if not s.wa or not s.assinatura_ok(corpo, request.headers.get("x-hub-signature-256", "")):

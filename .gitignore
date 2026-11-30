@@ -10,3 +10,5 @@ telegram.json
 atendimento.db*
 escritorio-robos/atendimento/whatsapp.json
 escritorio-robos/atendimento/ia.json
+loja.db*
+escritorio-robos/loja/whatsapp.json

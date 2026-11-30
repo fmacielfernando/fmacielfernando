@@ -65,7 +65,7 @@ ROBOS = [
 SALDO_INICIAL_SIM = 10000.0
 PASTA = Path(__file__).resolve().parent
 
-ATENDIMENTO = None          # andar do atendimento de WhatsApp (atendimento/backend/servico.py)
+ATENDIMENTOS = []          # andares de atendimento (salão, loja...): atendimento/backend/servico.py
 
 
 @asynccontextmanager
@@ -73,8 +73,8 @@ async def ciclo_de_vida(_app):
     tarefas = []
     if fonte is not None:
         tarefas.append(asyncio.create_task(laco()))
-    if ATENDIMENTO is not None:
-        tarefas.append(asyncio.create_task(ATENDIMENTO.laco()))
+    for a in ATENDIMENTOS:
+        tarefas.append(asyncio.create_task(a.laco()))
     yield
     for t in tarefas:
         t.cancel()
@@ -118,7 +118,8 @@ button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a13
 
 @app.middleware("http")
 async def exigir_senha(request: Request, call_next):
-    if SENHA is None or request.url.path in ("/entrar", "/webhook/whatsapp") or autorizado(request.cookies):
+    livre = request.url.path == "/entrar" or request.url.path.startswith(("/webhook/", "/orcamento/"))   # Meta e clientes
+    if SENHA is None or livre or autorizado(request.cookies):
         return await call_next(request)
     if request.url.path.startswith("/api/"):
         return JSONResponse({"erro": "senha necessária"}, status_code=401)
@@ -691,9 +692,15 @@ if __name__ == "__main__":
         try:
             sys.path.insert(0, str(PASTA.parent / "atendimento" / "backend"))
             import servico as servico_atendimento
-            ATENDIMENTO = servico_atendimento.registrar(app, os.path.dirname(os.path.abspath(args.banco)), autorizado)
+            dados = os.path.dirname(os.path.abspath(args.banco))
+            ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado))               # 2º andar: salão
         except Exception as erro:
             print("Atendimento desligado:", erro)
+        if (PASTA.parent / "loja" / "negocio.json").exists():
+            try:
+                ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado, PASTA.parent / "loja", "loja"))  # 3º andar
+            except Exception as erro:
+                print("Loja desligada:", erro)
 
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")

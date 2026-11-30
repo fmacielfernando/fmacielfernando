@@ -96,17 +96,17 @@ ROBO_DA_FERRAMENTA = {"listar_servicos": "orcamentos", "horarios_livres": "agend
                       "confirmar_presenca": "lembretes", "chamar_humano": "humano"}
 
 
-def ler_conhecimento() -> str:
-    """atendimento/conhecimento.md: o que o dono escreveu sobre o negócio (perguntas frequentes, detalhes, promoções)."""
+def ler_conhecimento(pasta=None) -> str:
+    """conhecimento.md da pasta do negócio: o que o dono escreveu (perguntas frequentes, detalhes, promoções)."""
     from pathlib import Path
-    arq = Path(__file__).resolve().parent.parent / "conhecimento.md"
+    arq = Path(pasta or Path(__file__).resolve().parent.parent) / "conhecimento.md"
     try:
         return arq.read_text(encoding="utf-8").strip()
     except OSError:
         return ""
 
 
-def instrucoes(neg: dict) -> str:
+def instrucoes(neg: dict, pasta=None) -> str:
     """Texto fixo (não muda a cada mensagem, para aproveitar o cache da API)."""
     dados = json.dumps({k: neg[k] for k in ("nome", "tipo", "endereco", "telefone", "horario", "profissionais", "servicos", "politicas")},
                        ensure_ascii=False, sort_keys=True)
@@ -141,11 +141,23 @@ Informações do negócio (JSON):
 {dados}
 
 Base de conhecimento escrita pelo dono (use para responder dúvidas):
-{ler_conhecimento() or "(vazia)"}"""
+{ler_conhecimento(pasta) or "(vazia)"}"""
 
 
 class Atendente:
-    def __init__(self, neg: dict, agenda: Agenda, aviso=lambda robo, tipo, tel, nome, texto: None, usar_ia: bool | None = None):
+    """Motor do atendimento (conversa, IA, chamar o dono). As partes do ramo (ferramentas, instruções, menu sem IA)
+    podem ser trocadas numa subclasse: veja loja.py."""
+    FERRAMENTAS = FERRAMENTAS
+    ROBO_DA_FERRAMENTA = ROBO_DA_FERRAMENTA
+    ROBOS_FUNCOES = {"recepcao": "Recepção", "agenda": "Agenda", "orcamentos": "Orçamentos",
+                     "lembretes": "Lembretes", "humano": "Ajuda humana"}
+
+    def instrucoes(self, neg: dict) -> str:
+        return instrucoes(neg, self.pasta)
+
+    def __init__(self, neg: dict, agenda: Agenda, aviso=lambda robo, tipo, tel, nome, texto: None, usar_ia: bool | None = None,
+                 pasta=None):
+        self.pasta = pasta
         self.neg, self.ag, self.aviso = neg, agenda, aviso
         self.estado_demo: dict = {}            # telefone -> passo do menu
         self.avisou_espera: set = set()        # conversas com o dono em que o cliente já recebeu o "aguarde"
@@ -177,7 +189,7 @@ class Atendente:
                 self.cliente = anthropic.Anthropic(api_key=chave_claude) if chave_claude and not os.environ.get("ANTHROPIC_API_KEY") else anthropic.Anthropic()
             except Exception as erro:
                 self.erro_ia = f"IA indisponível ({erro}); usando o modo demonstração."
-        self.sistema = instrucoes(neg)
+        self.sistema = self.instrucoes(neg)
 
     @property
     def modo(self) -> str:
@@ -339,7 +351,7 @@ class Atendente:
                 model=MODELO,
                 max_tokens=8000,
                 system=[{"type": "text", "text": self.sistema, "cache_control": {"type": "ephemeral"}}],
-                tools=FERRAMENTAS,
+                tools=self.FERRAMENTAS,
                 messages=msgs,
                 output_config={"effort": "low"},          # conversa curta: esforço baixo responde rápido
                 betas=["server-side-fallback-2026-07-01"],
@@ -356,7 +368,8 @@ class Atendente:
             if r.stop_reason == "tool_use" and usos:
                 resultados = []
                 for u in usos:
-                    robo = ROBO_DA_FERRAMENTA.get(u.name, robo) if robo != "humano" else robo
+                    robo = self.ROBO_DA_FERRAMENTA.get(u.name, robo) if robo != "humano" else robo
+                    self.aviso(self.ROBO_DA_FERRAMENTA.get(u.name, "recepcao"), "ferramenta", telefone, nome, u.name)
                     saida, erro = self._executar(telefone, nome, u.name, u.input)
                     resultados.append({"type": "tool_result", "tool_use_id": u.id, "content": saida, "is_error": erro})
                 msgs.append({"role": "user", "content": resultados})
@@ -385,7 +398,7 @@ class Atendente:
         # uma única mensagem de sistema (alguns provedores recusam duas)
         topo = [{"role": "system", "content": self.sistema + "\n\n" + (
             f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. Cliente: {nome or 'sem nome informado'}. {nota}").strip()}]
-        ferramentas = self.compat.ferramentas(FERRAMENTAS)
+        ferramentas = self.compat.ferramentas(self.FERRAMENTAS)
         robo, resposta = "recepcao", ""
         for _ in range(MAX_PASSOS_FERRAMENTAS):
             m = self.compat.conversar(topo + msgs, ferramentas)
@@ -396,13 +409,14 @@ class Atendente:
                 break
             for c in chamadas:
                 nome_f = c.get("function", {}).get("name", "")
+                self.aviso(self.ROBO_DA_FERRAMENTA.get(nome_f, "recepcao"), "ferramenta", telefone, nome, nome_f)
                 try:
                     entrada = json.loads(c.get("function", {}).get("arguments") or "{}")
                     saida, _erro = self._executar(telefone, nome, nome_f, entrada if isinstance(entrada, dict) else {})
                 except json.JSONDecodeError:
                     saida = "Argumentos inválidos (JSON)."
                 if robo != "humano":
-                    robo = ROBO_DA_FERRAMENTA.get(nome_f, robo)
+                    robo = self.ROBO_DA_FERRAMENTA.get(nome_f, robo)
                 msgs.append({"role": "tool", "tool_call_id": c.get("id", ""), "content": saida})
         if not resposta:
             resposta = "Desculpe, não consegui terminar agora. Pode repetir?"
