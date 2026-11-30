@@ -73,10 +73,10 @@ Cada robô testa uma hipótese ao vivo. A escalação fica em `backend/robos.py`
 
 | Robô | Estratégia | Mercado |
 |---|---|---|
-| Órion | Tendência no diário: comprado com o preço acima da média de 200 dias | BTC |
-| Vega | Tendência no diário + Nasdaq acima da média de 200 dias | ETH |
+| Órion | Tendência no diário: comprado com o preço acima da média de 200 dias (referência) | BTC |
+| Vega | Tendência com controle de risco: saída rápida (médias de 50 e 200) + tamanho pela volatilidade | BTC |
 | Atlas | Suporte e resistência com preço médio (ideia do Fernando), stop 3% no fechamento diário + tendência | BTC |
-| Lyra | Tendência rápida: média de 50 dias + Nasdaq | SOL |
+| Lyra | Carteira de 5 moedas (BTC, ETH, BNB, XRP, ADA) com saída rápida + volatilidade | 5 moedas |
 | Sírius | Consenso: 4 votos (médias de 50, 100, 200 e Nasdaq); comprado com 3 ou mais | ETH |
 
 Com o servidor em modo papel ou testnet, a TV do escritório mostra o **preço real do BTC** (gráfico de 1h dos últimos 4 dias,
@@ -98,6 +98,26 @@ O código que roda ao vivo é o mesmo do backtest (para suporte e resistência, 
 
 As estratégias de 4h da primeira versão (cruzamento de médias, Bollinger, rompimento, RSI, MACD) continuam em
 `estrategias.py` para estudo: `backend/backtest.py --antigas`.
+
+### Controle de risco: como diminuir as quedas
+
+`backend/risco.py` testa, em 6 moedas desde 2017 e numa carteira de 5 moedas, três ideias para reduzir as quedas da tendência:
+**saída rápida** (só comprado acima das médias de 50 e 200 dias), **tamanho pela volatilidade**
+(fração = 50% ÷ volatilidade anual dos últimos 30 dias) e **carteira** (partes iguais entre moedas).
+A regra de quanto comprar/vender em cada moeda (`ajustes()`) é a mesma no teste e no robô ao vivo (Vega e Lyra).
+
+| | Ao ano | Pior queda | 2ª metade (ao ano / queda) |
+|---|---|---|---|
+| Moeda sozinha · comprar e segurar (mediana) | +15% | −87% | +9% / −71% |
+| Moeda sozinha · tendência média 200 | +30% | −75% | +2% / −56% |
+| Moeda sozinha · saída rápida | +49% | −58% | +10% / −48% |
+| Moeda sozinha · saída rápida + volatilidade | +37% | −37% | +17% / −36% |
+| Carteira · comprar e segurar | +48% | −75% | +20% / −65% |
+| Carteira · saída rápida | +60% | −37% | +21% / −35% |
+| Carteira · saída rápida + volatilidade | +38% | **−25%** | +22% / −23% |
+
+As melhorias aparecem nas duas metades do período (inclusive na recente, onde a tendência simples tinha parado de funcionar).
+A carteira com volatilidade tem a menor queda, mas rende menos que segurar nos anos de euforia (ex.: 2021).
 
 ### Tendência e o filtro da bolsa americana
 

@@ -47,7 +47,7 @@ def pct(x: float, casas: int = 0) -> str:
 
 
 def texto(d: dict) -> str:
-    t = (f"Teste com dados reais desde {d['desde']} ({d['anos']:.0f} anos): {d['ops']} operações, "
+    t = (f"Teste com dados reais desde {d['desde']} ({d['anos']:.0f} anos): {d['ops']} {'vendas (contando os ajustes parciais)' if d.get('vendas') else 'operações'}, "
          f"{d['acertos']} acertos e {d['erros']} erros ({d['taxa_acerto']:.0%} de acerto). ")
     if d["ops"]:
         t += (f"Quando acertou, ganhou em média {pct(d['ganho_medio'], 1)}; quando errou, perdeu em média {pct(d['perda_media'], 1)}. "
@@ -73,7 +73,18 @@ def texto(d: dict) -> str:
 
 
 def calcular(est) -> dict:
-    if getattr(est, "multi_vela", False):
+    vendas = False
+    if getattr(est, "alocacao", False):
+        import risco
+        from estrategias import filtro_bolsa_atual
+        series = {s: mercado.historico(s, "1d", DIAS) for s in est.simbolos}
+        filtro = filtro_bolsa_atual(est.bolsa) if est.bolsa else None
+        r = risco.simular_alocacao(series, est.metodo, filtro)
+        seg = risco.simular_alocacao(series, "segurar")
+        retornos, marcacao, precos = r.operacoes, r.marcacao, seg.marcacao
+        resultado, segurar = marcacao[-1][1] - 1, precos[-1][1] - 1
+        vendas = True
+    elif getattr(est, "multi_vela", False):
         v4, v1d, v1w = (mercado.historico(est.simbolo, itv, DIAS) for itv in ("4h", "1d", "1w"))
         rel = sr.simular(v4, v1d, v1w, stop=est.stop, stop_tf=est.stop_tf, filtro=est.filtro)
         inicio = len(v4) - len(rel.curva)
@@ -102,6 +113,7 @@ def calcular(est) -> dict:
         "pior_queda": pior_queda([v for _, v in marcacao]),
         "por_ano": por_ano(marcacao, precos),
     }
+    d["vendas"] = vendas
     d["texto"] = texto(d)
     return d
 

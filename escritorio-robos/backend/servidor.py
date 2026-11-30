@@ -250,6 +250,80 @@ class FonteBinance:
             self.velas[chave] = (time.time(), velas)
         return velas
 
+    def _simbolos(self) -> list:
+        out = []
+        for c in self.cfg.values():
+            out += getattr(c["estrategia"], "simbolos", [c["estrategia"].simbolo])
+        return sorted(set(out))
+
+    def _velas_de(self, simbolo, intervalo, n):
+        chave = (simbolo, intervalo)
+        quando, velas = self.velas.get(chave, (0, None))
+        prox = velas[-1].t + 2 * self.mercado.MS[intervalo] if velas else 0
+        if velas is None or (time.time() * 1000 >= prox and time.time() - quando > 20):
+            velas = self.mercado.velas_recentes(simbolo, intervalo, n, self.ex.base_dados)
+            self.velas[chave] = (time.time(), velas)
+        return velas
+
+    def _passo_alocacao(self, rid, cfg, limite, fechados):
+        """Robô de alocação (uma moeda ou carteira): no fechamento do dia, aplica risco.ajustes(), a MESMA regra do teste."""
+        import risco
+        est = cfg["estrategia"]
+        series = {s: self._velas_de(s, "1d", 260) for s in est.simbolos}
+        t = series[est.simbolos[0]][-1].t
+        p = self.pos.get(rid) or {"tipo": "alocacao", "gavetas": {}, "hora": agora()}
+        gav = p["gavetas"]
+        px = {s: self.preco.get(s) for s in est.simbolos}
+        if None in px.values():
+            return
+        w = est.alvos(series)
+        if t != self.ultima_vela.get(rid):
+            primeira = rid not in self.ultima_vela
+            self.ultima_vela[rid] = t
+            if not primeira:                                  # não age com sinal antigo ao ligar
+                valores = {s: gav.get(s, {}).get("qtd", 0.0) * px[s] for s in est.simbolos}
+                caixa = self._caixa(rid, cfg)
+                aj = risco.ajustes(valores, caixa, w)
+                for s, delta in sorted(aj.items(), key=lambda kv: kv[1]):       # vende antes de comprar
+                    g = gav.setdefault(s, {"qtd": 0.0, "custo": 0.0})
+                    if delta < 0 and g["qtd"] > 0:
+                        frac = min(1.0, -delta / valores[s])
+                        x = self.ex.vender(s, g["qtd"] * frac, px[s])
+                        base = g["custo"] * frac
+                        pnl = round(x.usdt - base, 2)
+                        motivo = "saída" if frac >= 0.999 else "ajuste"
+                        self.avisos.venda(rid, s, x.preco, pnl, motivo)
+                        self.banco.registrar_operacao(f"{self.ex.nome.lower()}-{uuid.uuid4().hex}", rid, time.time(), f"Venda {s.replace('USDT', '')} · {motivo}", pnl)
+                        e = self.e[rid]
+                        e["pnlDia"] = round(e["pnlDia"] + pnl, 2)
+                        e["opsDia"] += 1
+                        e["hist"] = ([{"hora": agora(), "lado": f"Venda {s.replace('USDT', '')} · {motivo}", "pnl": pnl}] + e["hist"])[:10]
+                        g["qtd"] -= g["qtd"] * frac
+                        g["custo"] -= base
+                        fechados.append((rid, pnl))
+                        caixa += x.usdt
+                    elif delta > 0 and not (limite and not any(v["qtd"] for v in gav.values())):
+                        valor = min(delta, caixa)
+                        if valor >= 10:
+                            x = self.ex.comprar(s, valor, px[s])
+                            self.avisos.compra(rid, s, x.usdt, x.preco, segunda=g["qtd"] > 0)
+                            g["qtd"] += x.qtd
+                            g["custo"] += x.usdt
+                            caixa -= x.usdt
+                for s in [s for s, g in gav.items() if g["qtd"] <= 1e-12]:
+                    del gav[s]
+                p["custo"] = sum(g["custo"] for g in gav.values())
+                if gav:
+                    self.pos[rid] = p
+                    self.banco.salvar_posicao(rid, p)
+                elif rid in self.pos:
+                    del self.pos[rid]
+                    self.banco.salvar_posicao(rid, None)
+        total = self._caixa(rid, cfg) + sum(g["qtd"] * px[s] for s, g in gav.items())
+        parte = total / len(est.simbolos)
+        aplicado = {s: (gav[s]["qtd"] * px[s] / parte if s in gav and parte else 0.0) for s in est.simbolos}
+        self.situacao[rid] = est.situacao(w, aplicado)
+
     def _caixa(self, rid, cfg) -> float:
         """Dinheiro livre do robô: capital + resultado acumulado − o que está aplicado."""
         aplicado = self.pos[rid]["custo"] if rid in self.pos else 0.0
@@ -336,7 +410,7 @@ class FonteBinance:
                 e.update(pnlDia=0.0, opsDia=0, hist=[])
         if time.time() - self.ult_preco > 3:
             try:
-                self.preco = self.mercado.precos([c["estrategia"].simbolo for c in self.cfg.values()] + ["BTCUSDT"], self.ex.base_dados)
+                self.preco = self.mercado.precos(self._simbolos() + ["BTCUSDT"], self.ex.base_dados)
                 self.ult_preco = time.time()
                 self.erro_conexao = None
             except Exception as erro:
@@ -361,6 +435,10 @@ class FonteBinance:
                 aviso = "limite de perda do dia atingido: sem novas compras hoje" if limite and rid not in self.pos else None
                 if getattr(est, "multi_vela", False):
                     self._passo_sr(rid, cfg, limite, fechados)
+                    self.aviso[rid] = aviso
+                    continue
+                if getattr(est, "alocacao", False):
+                    self._passo_alocacao(rid, cfg, limite, fechados)
                     self.aviso[rid] = aviso
                     continue
                 velas = self._velas(est)
@@ -393,7 +471,7 @@ class FonteBinance:
                 self.aviso[rid] = f"erro: {erro}"[:160]
 
         self.avisos.conexao(self.erro_conexao)
-        simbolos = sorted({c["estrategia"].simbolo for c in self.cfg.values()} | {"BTCUSDT"})
+        simbolos = sorted(set(self._simbolos()) | {"BTCUSDT"})
         if "BTCUSDT" not in self.preco and self.grafico_btc:
             self.preco["BTCUSDT"] = self.grafico_btc[-1]
         self.mercado_info = {"fonte": "Binance" + (" testnet" if self.ex.nome == "Testnet" else ""),
@@ -404,7 +482,10 @@ class FonteBinance:
             est, p, e = cfg["estrategia"], self.pos.get(rid), self.e[rid]
             preco = self.preco.get(est.simbolo)
             aberto = None
-            if p:
+            if p and p.get("tipo") == "alocacao":
+                atual = sum(g["qtd"] * self.preco.get(s, 0) * (1 - self.ex.taxa) for s, g in p["gavetas"].items())
+                aberto = {"lado": "Compra", "pnl": round(atual - p["custo"], 2), "hora": p["hora"]}
+            elif p:
                 atual = p["qtd"] * (preco or p["entrada"]) * (1 - self.ex.taxa)
                 aberto = {"lado": "Compra", "pnl": round(atual - p["custo"], 2), "hora": p["hora"]}
             saldo = self.saldo_conta if self.saldo_conta is not None else self.CAPITAL_PAPEL + self.banco.total_geral(rid)
