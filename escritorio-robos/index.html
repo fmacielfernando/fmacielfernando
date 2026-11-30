@@ -54,9 +54,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th{color:var(--mute);font-weight:500;text-align:left;padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.15)}
 td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
 td:last-child,th:last-child{text-align:right}
+td[colspan]{text-align:left;color:var(--mute)}
 #fechar{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
 #fSeguir{margin-top:14px;width:100%;height:44px;border-radius:10px;border:1.5px solid var(--edge);background:rgba(232,195,90,.12);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #fSeguir:hover,#fechar:hover{background:rgba(232,195,90,.22)}
+#fApagar{display:block;margin-top:4px;padding:10px 0;border:0;background:none;color:var(--mute);font:500 12px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+#fApagar.armado{color:var(--down)}
 .nota{font-size:12px;color:var(--mute);margin-top:10px}
 #css{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
 #tvBtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
@@ -123,8 +126,11 @@ td:last-child,th:last-child{text-align:right}
   </div>
   <h3>Últimas operações</h3>
   <table><thead><tr><th>Hora</th><th>Lado</th><th>Resultado</th></tr></thead><tbody id="fHist"></tbody></table>
+  <h3>Resultado por dia</h3>
+  <table><thead><tr><th>Dia</th><th>Operações</th><th>Resultado</th></tr></thead><tbody id="fDias"></tbody></table>
   <button id="fSeguir">Seguir com a câmera</button>
-  <p class="nota" id="fNota">No modo simulação os resultados são aleatórios, com média zero.</p>
+  <p class="nota" id="fNota">Simulação: resultados aleatórios, com média zero. O histórico fica salvo neste navegador e volta quando você recarrega a página.</p>
+  <button type="button" id="fApagar">Apagar histórico salvo neste navegador</button>
 </aside>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -155,7 +161,7 @@ const ROBOS = [
   { id: 'sirius', nome: 'Sírius', conta: 'Demo · ETHUSD', cor: 0xb59cff, saldo: 50000 },
 ];
 const estado = {};
-ROBOS.forEach(r => estado[r.id] = { saldo: r.saldo, pnlDia: 0, aberto: null, hist: [] });
+ROBOS.forEach(r => estado[r.id] = { saldo: r.saldo, pnlDia: 0, opsDia: 0, aberto: null, hist: [], dias: [] });
 const curva = [];
 const aoFechar = [];
 const totalDia = () => ROBOS.reduce((s, r) => s + estado[r.id].pnlDia, 0);
@@ -165,40 +171,83 @@ const empurrarCurva = () => { curva.push(totalDia()); if (curva.length > 400) cu
 function abrir(e) { e.aberto = { lado: Math.random() < .5 ? 'Compra' : 'Venda', pnl: 0, vol: rnd(.5, 1.5), ate: Date.now() + rnd(15000, 45000), hora: hora(new Date()) }; }
 function fechar(id) {
   const e = estado[id], p = +e.aberto.pnl.toFixed(2);
-  e.pnlDia += p; e.saldo += p;
+  e.pnlDia += p; e.saldo += p; e.opsDia++;
   e.hist.unshift({ hora: hora(new Date()), lado: e.aberto.lado, pnl: p });
   e.hist.length = Math.min(e.hist.length, 10);
   e.aberto = null;
   aoFechar.forEach(f => f(id, p));
+  if (!wsURL) salvarLocal();
+}
+
+// ----- histórico no banco do navegador (modo simulação, sem servidor) -----
+const CHAVE = 'escritorio-robos-historico-v1';
+const hojeISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+let diaAtual = hojeISO(), naoSalvar = false;
+function virarDia() { // o dia que acabou vai para "dias" e o realizado zera
+  ROBOS.forEach(r => {
+    const e = estado[r.id];
+    if (e.opsDia) e.dias.unshift({ data: diaAtual, pnl: +e.pnlDia.toFixed(2), ops: e.opsDia });
+    e.dias.length = Math.min(e.dias.length, 30);
+    e.pnlDia = 0; e.opsDia = 0; e.hist = [];
+  });
+  curva.length = 0; diaAtual = hojeISO();
+}
+function salvarLocal() {
+  if (naoSalvar) return;
+  const robos = {};
+  ROBOS.forEach(r => { const { saldo, pnlDia, opsDia, hist, dias } = estado[r.id]; robos[r.id] = { saldo, pnlDia, opsDia, hist, dias }; });
+  try { localStorage.setItem(CHAVE, JSON.stringify({ dia: diaAtual, curva, robos })); } catch (_) {}
+}
+function carregarLocal() {
+  let d; try { d = JSON.parse(localStorage.getItem(CHAVE)); } catch (_) { return false; }
+  if (!d || typeof d.robos !== 'object' || !d.robos) return false;
+  const lista = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
+  ROBOS.forEach(r => {
+    const x = d.robos[r.id]; if (!x) return;
+    Object.assign(estado[r.id], { saldo: Number.isFinite(+x.saldo) ? +x.saldo : r.saldo, pnlDia: +x.pnlDia || 0, opsDia: x.opsDia | 0, hist: lista(x.hist).slice(0, 10), dias: lista(x.dias).slice(0, 30) });
+  });
+  if (Array.isArray(d.curva)) curva.push(...d.curva.slice(-400).map(v => +v || 0));
+  diaAtual = typeof d.dia === 'string' ? d.dia : hojeISO();
+  if (diaAtual !== hojeISO()) virarDia();
+  return true;
 }
 function iniciarSimulador() {
-  ROBOS.forEach(r => {
+  const restaurado = carregarLocal();
+  if (!restaurado) ROBOS.forEach(r => {
     const e = estado[r.id];
     let t = Date.now();
     const n = 1 + Math.floor(Math.random() * 3);
     for (let k = 0; k < n; k++) {
       t -= rnd(15, 70) * 60000;
       const p = +(gauss() * 6).toFixed(2);
-      e.pnlDia += p; e.saldo += p;
+      e.pnlDia += p; e.saldo += p; e.opsDia++;
       e.hist.push({ hora: hora(new Date(t)), lado: Math.random() < .5 ? 'Compra' : 'Venda', pnl: p });
     }
   });
   abrir(estado.orion); abrir(estado.atlas);
-  for (let i = 0; i < 30; i++) curva.push(totalDia() * i / 29);
+  if (!restaurado) for (let i = 0; i < 30; i++) curva.push(totalDia() * i / 29);
+  let tiques = 0;
   setInterval(() => {
     const t = Date.now();
+    if (hojeISO() !== diaAtual) virarDia();
     ROBOS.forEach(r => {
       const e = estado[r.id];
       if (!e.aberto) { if (Math.random() < .022) abrir(e); }
       else { e.aberto.pnl += gauss() * e.aberto.vol; if (t > e.aberto.ate) fechar(r.id); }
     });
     empurrarCurva();
+    if (++tiques % 5 === 0) salvarLocal();
   }, 1000);
+  addEventListener('pagehide', salvarLocal);
 }
 function iniciarWS(url) {
   const ws = new WebSocket(url);
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+    if (m.tipo === 'historico') { // enviado pelo servidor ao conectar, lido do banco SQLite
+      curva.length = 0; curva.push(...(m.curva || []).map(v => +v || 0));
+      Object.entries(m.robos || {}).forEach(([id, x]) => { if (estado[id]) Object.assign(estado[id], x); });
+    }
     if (m.tipo === 'estado') { (m.robos || []).forEach(x => { if (estado[x.id]) Object.assign(estado[x.id], x); }); empurrarCurva(); }
     if (m.tipo === 'fechou' && estado[m.id]) aoFechar.forEach(f => f(m.id, m.pnl));
   };
@@ -208,7 +257,8 @@ let wsURL = new URLSearchParams(location.search).get('ws');
 if (wsURL === 'auto') wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
 if (wsURL) {
   const b = $('#modo'); b.textContent = 'Ao vivo · ' + wsURL.replace(/^wss?:\/\//, ''); b.classList.add('live');
-  $('#fNota').textContent = 'Dados recebidos do servidor de estado.';
+  $('#fNota').textContent = 'Dados do servidor de estado. O histórico fica no banco SQLite do servidor.';
+  $('#fApagar').hidden = true;
   iniciarWS(wsURL);
 } else iniciarSimulador();
 
@@ -664,9 +714,26 @@ function preencherFicha() {
   const tb = $('#fHist'); tb.textContent = '';
   if (!e.hist.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 3; td.textContent = 'Nenhuma operação hoje.'; }
   e.hist.forEach(h => { const tr = tb.insertRow(); tr.insertCell().textContent = h.hora; tr.insertCell().textContent = h.lado; const c = tr.insertCell(); c.textContent = num(h.pnl); c.className = h.pnl >= 0 ? 'up' : 'down'; });
+  const td = $('#fDias'); td.textContent = '';
+  const linhaDia = (rot, ops, pnl) => { const tr = td.insertRow(); tr.insertCell().textContent = rot; tr.insertCell().textContent = ops; const c = tr.insertCell(); c.textContent = num(pnl); c.className = pnl >= 0 ? 'up' : 'down'; };
+  linhaDia('Hoje', e.opsDia || 0, e.pnlDia);
+  (e.dias || []).slice(0, 7).forEach(d => linhaDia(String(d.data).split('-').reverse().slice(0, 2).join('/'), d.ops | 0, +d.pnl || 0));
+  if (!(e.dias || []).length) { const tr = td.insertRow(); const c = tr.insertCell(); c.colSpan = 3; c.className = 'nota'; c.textContent = 'Os dias anteriores aparecem aqui conforme o histórico for sendo guardado.'; }
   $('#fSeguir').textContent = seguindo === fichaAberta ? 'Parar de seguir' : 'Seguir com a câmera';
 }
 $('#fechar').addEventListener('click', () => { $('#ficha').hidden = true; fichaAberta = null; seguindo = null; });
+let apagarArmado = null;
+$('#fApagar').addEventListener('click', () => {
+  const b = $('#fApagar');
+  if (!apagarArmado) { // confirmação em dois toques
+    b.textContent = 'Toque de novo para apagar tudo'; b.classList.add('armado');
+    apagarArmado = setTimeout(() => { apagarArmado = null; b.textContent = 'Apagar histórico salvo neste navegador'; b.classList.remove('armado'); }, 4000);
+    return;
+  }
+  naoSalvar = true;
+  try { localStorage.removeItem(CHAVE); } catch (_) {}
+  location.reload();
+});
 $('#fSeguir').addEventListener('click', () => { seguindo = seguindo === fichaAberta ? null : fichaAberta; preencherFicha(); });
 controls.addEventListener('start', () => { if (seguindo !== null) { seguindo = null; if (fichaAberta !== null) preencherFicha(); } });
 

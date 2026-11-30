@@ -36,6 +36,22 @@ Como funciona: o iframe do YouTube fica numa camada `CSS3DRenderer` **atrás** d
 A tela da TV é desenhada com um material que deixa os pixels transparentes, abrindo um "buraco" por onde o vídeo aparece.
 Por isso os robôs que passam na frente da TV continuam cobrindo a imagem.
 
+## Histórico
+
+O histórico de operações e a curva do dia ficam guardados e voltam quando você recarrega a página.
+A ficha de cada robô mostra as últimas operações e o **resultado por dia**.
+
+- **Com o servidor** (`?ws=…`): banco **SQLite** em `backend/historico.db` (troque com `--banco caminho.db`).
+  - `operacoes`: uma linha por operação fechada. A chave única impede duplicar (no MT5 é o ticket do deal).
+  - `curva`: total realizado do dia, gravado a cada 10 s e a cada operação fechada.
+  - Ao reiniciar, o modo simulação continua de onde parou: saldo, realizado do dia e últimas operações.
+  - No modo MT5, as operações do dia são regravadas sem duplicar, então o que fechou com o servidor desligado também entra.
+  - Consultas prontas: `GET /api/operacoes?robo=orion&dias=7` e `GET /api/dias?n=30` (resultado por dia e por robô).
+  - Para abrir o banco em outra ferramenta: `sqlite3 backend/historico.db "select * from operacoes order by fechada_em desc limit 20"`.
+- **Sem servidor** (modo simulação, inclusive no link do Claude): o histórico fica no banco do próprio navegador (`localStorage`).
+  Ele é de cada navegador e aparelho, e some se você limpar os dados do site.
+  A ficha tem um botão **Apagar histórico salvo neste navegador** (pede dois toques).
+
 ## Ligar em dados de verdade
 
 ```
@@ -43,7 +59,8 @@ escritorio-robos/
 ├── index.html           # cena 3D + HUD (Three.js)
 ├── modelos/             # modelo 3D dos robôs (.glb e versão embutida em .js)
 └── backend/
-    ├── servidor.py      # servidor de estado (FastAPI + WebSocket)
+    ├── servidor.py      # servidor de estado (FastAPI + WebSocket) e API do histórico
+    ├── banco.py         # histórico em SQLite
     └── requirements.txt
 ```
 
@@ -66,12 +83,15 @@ O servidor **só lê** a conta (posições abertas e negócios do dia). Quem ope
 {"tipo": "estado", "robos": [{"id": "orion", "saldo": 10000, "pnlDia": 12.5,
   "aberto": {"lado": "Compra", "pnl": 3.1, "hora": "14:02"} , "hist": [{"hora": "13:40", "lado": "Venda", "pnl": 4.2}]}]}
 {"tipo": "fechou", "id": "orion", "pnl": 3.1}
+{"tipo": "historico", "curva": [0, 2.5, 7.8], "robos": {"orion": {"pnlDia": 7.8, "opsDia": 2, "hist": [], "dias": [{"data": "2026-11-29", "pnl": 9.3, "ops": 2}]}}}
 ```
+
+`historico` é enviado uma vez, logo que a página conecta.
 
 Qualquer outra fonte (prop firm de futuros, corretora de cripto) pode alimentar a cena: basta enviar essas mensagens.
 
 ## Próximos passos
 
-- Guardar o histórico num banco para o gráfico sobreviver a recarregar a página.
+- Uma página de relatório com gráfico por dia e por robô, usando `/api/dias`.
 
 > Aviso: isto é uma visualização. Resultado de robô depende da estratégia e do risco; teste em conta demo.

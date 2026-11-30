@@ -13,6 +13,12 @@ Depois abra:  http://localhost:8000/?ws=auto
 (o próprio servidor entrega a página; servir por http também é o que
 permite o YouTube tocar na TV do escritório)
 
+O histórico (operações fechadas e a curva do dia) fica num banco SQLite,
+por padrão backend/historico.db (mude com --banco). Ele sobrevive a recarregar
+a página e a reiniciar o servidor. Consultas prontas:
+  GET /api/operacoes?robo=orion&dias=7     operações fechadas
+  GET /api/dias?n=30                       resultado por dia e por robô
+
 No modo mt5 cada robô é identificado pelo "magic number" que o EA usa nas
 ordens. Ajuste a lista ROBOS abaixo (os ids precisam ser os mesmos do index.html).
 """
@@ -21,12 +27,15 @@ import asyncio
 import json
 import random
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 import uvicorn
+
+from banco import Banco, inicio_do_dia
 
 ROBOS = [
     {"id": "orion", "magic": 1001, "simbolo": "BTCUSD"},
@@ -36,8 +45,13 @@ ROBOS = [
     {"id": "sirius", "magic": 1005, "simbolo": "ETHUSD"},
 ]
 
+SALDO_INICIAL_SIM = 10000.0
+PASTA = Path(__file__).resolve().parent
+
 app = FastAPI()
 clientes: set[WebSocket] = set()
+banco: Banco | None = None
+fonte = None
 
 
 async def transmitir(msg: dict) -> None:
@@ -52,6 +66,8 @@ async def transmitir(msg: dict) -> None:
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     await ws.accept()
+    # quem acabou de conectar recebe o histórico guardado no banco
+    await ws.send_text(json.dumps(historico()))
     clientes.add(ws)
     try:
         while True:
@@ -64,14 +80,49 @@ def agora() -> str:
     return datetime.now().strftime("%H:%M")
 
 
+def historico() -> dict:
+    robos = {}
+    for r in ROBOS:
+        pnl, ops = banco.resumo_hoje(r["id"])
+        robos[r["id"]] = {
+            "hist": [{k: o[k] for k in ("hora", "lado", "pnl")} for o in banco.operacoes(r["id"], inicio_do_dia(), 10)],
+            "pnlDia": pnl,
+            "opsDia": ops,
+            "dias": [{k: d[k] for k in ("data", "pnl", "ops")} for d in banco.dias(r["id"], 7)],
+        }
+    return {"tipo": "historico", "curva": banco.curva_hoje(), "robos": robos}
+
+
+@app.get("/api/operacoes")
+async def api_operacoes(robo: str | None = None, dias: int = 7, limite: int = 500):
+    desde = inicio_do_dia() - (dias - 1) * 86400
+    return banco.operacoes(robo, desde, limite)
+
+
+@app.get("/api/dias")
+async def api_dias(robo: str | None = None, n: int = 30):
+    return banco.dias(robo, n, incluir_hoje=True)
+
+
 # ---------------- fonte: simulação ----------------
 class FonteSimulada:
-    def __init__(self):
-        self.e = {r["id"]: {"saldo": 10000.0, "pnlDia": 0.0, "aberto": None, "hist": []} for r in ROBOS}
+    def __init__(self, banco: Banco):
+        self.banco = banco
+        self.e = {}
+        for r in ROBOS:  # retoma de onde parou, lendo o banco
+            pnl, ops = banco.resumo_hoje(r["id"])
+            hist = [{k: o[k] for k in ("hora", "lado", "pnl")} for o in banco.operacoes(r["id"], inicio_do_dia(), 10)]
+            saldo = round(SALDO_INICIAL_SIM + banco.total_geral(r["id"]), 2)
+            self.e[r["id"]] = {"saldo": saldo, "pnlDia": pnl, "opsDia": ops, "aberto": None, "hist": hist}
         self.fim = {}
+        self.dia = inicio_do_dia()
 
     def passo(self):
         fechados = []
+        if inicio_do_dia() != self.dia:  # virou o dia: zera o realizado
+            self.dia = inicio_do_dia()
+            for e in self.e.values():
+                e.update(pnlDia=0.0, opsDia=0, hist=[])
         for r in ROBOS:
             e = self.e[r["id"]]
             if e["aberto"] is None:
@@ -83,8 +134,10 @@ class FonteSimulada:
                 if time.time() > self.fim[r["id"]]:
                     p = e["aberto"]["pnl"]
                     e["pnlDia"] = round(e["pnlDia"] + p, 2)
+                    e["opsDia"] += 1
                     e["saldo"] = round(e["saldo"] + p, 2)
                     e["hist"] = ([{"hora": agora(), "lado": e["aberto"]["lado"], "pnl": p}] + e["hist"])[:10]
+                    self.banco.registrar_operacao(f"sim-{uuid.uuid4().hex}", r["id"], time.time(), e["aberto"]["lado"], p)
                     e["aberto"] = None
                     fechados.append((r["id"], p))
         return self.e, fechados
@@ -92,7 +145,8 @@ class FonteSimulada:
 
 # ---------------- fonte: MetaTrader 5 ----------------
 class FonteMT5:
-    def __init__(self):
+    def __init__(self, banco: Banco):
+        self.banco = banco
         import MetaTrader5 as mt5  # pip install MetaTrader5 (Windows)
 
         self.mt5 = mt5
@@ -108,14 +162,18 @@ class FonteMT5:
         posicoes = mt5.positions_get() or []
         por_magic = {r["magic"]: r["id"] for r in ROBOS}
 
-        e = {r["id"]: {"saldo": conta.balance, "pnlDia": 0.0, "aberto": None, "hist": []} for r in ROBOS}
+        e = {r["id"]: {"saldo": conta.balance, "pnlDia": 0.0, "opsDia": 0, "aberto": None, "hist": []} for r in ROBOS}
         for d in deals:
             rid = por_magic.get(d.magic)
             if rid is None or d.entry != mt5.DEAL_ENTRY_OUT:
                 continue
             p = round(d.profit + d.commission + d.swap, 2)
             e[rid]["pnlDia"] = round(e[rid]["pnlDia"] + p, 2)
+            e[rid]["opsDia"] += 1
             lado = "Compra" if d.type == mt5.DEAL_TYPE_SELL else "Venda"  # saída de compra é um deal de venda
+            # grava no banco (a chave é o ticket do deal, então repetir não duplica).
+            # Atenção: o horário do MT5 vem no fuso do servidor da corretora.
+            self.banco.registrar_operacao(f"mt5-{d.ticket}", rid, d.time, lado, p)
             e[rid]["hist"].insert(0, {"hora": datetime.fromtimestamp(d.time).strftime("%H:%M"), "lado": lado, "pnl": p})
         for rid in e:
             e[rid]["hist"] = e[rid]["hist"][:10]
@@ -141,13 +199,17 @@ class FonteMT5:
         return e, fechados
 
 
-async def laco(fonte):
+async def laco():
+    ultimo_ponto = 0.0
     while True:
         estado, fechados = fonte.passo()
         robos = [{"id": rid, **dados} for rid, dados in estado.items()]
         await transmitir({"tipo": "estado", "robos": robos})
         for rid, p in fechados:
             await transmitir({"tipo": "fechou", "id": rid, "pnl": p})
+        if fechados or time.time() - ultimo_ponto >= 10:  # um ponto da curva a cada 10 s
+            banco.registrar_curva(sum(d["pnlDia"] for d in estado.values()))
+            ultimo_ponto = time.time()
         await asyncio.sleep(1)
 
 
@@ -155,12 +217,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modo", choices=["sim", "mt5"], default="sim")
     ap.add_argument("--porta", type=int, default=8000)
+    ap.add_argument("--banco", default=str(PASTA / "historico.db"), help="arquivo SQLite do histórico")
     args = ap.parse_args()
-    fonte = FonteMT5() if args.modo == "mt5" else FonteSimulada()
+    banco = Banco(args.banco)
+    fonte = FonteMT5(banco) if args.modo == "mt5" else FonteSimulada(banco)
 
     @app.on_event("startup")
     async def iniciar():
-        asyncio.create_task(laco(fonte))
+        asyncio.create_task(laco())
 
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")
