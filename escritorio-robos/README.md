@@ -81,6 +81,23 @@ tem o próprio login, o próprio negócio (salão, loja ou consultório), robôs
   boleto, cartão recorrente), avisa o sistema quando pagam e emite a nota fiscal.
 - Os dados ficam em `plataforma.db` e na pasta `clientes/` (na nuvem, em `/var/lib/escritorio-robos`).
 
+## Cópia de segurança diária
+
+Todo dia às 3h (muda no admin › Configurações) o sistema faz uma cópia completa: clientes e faturas, o negócio de cada
+cliente (configurações, planilhas, conversas), os seus negócios, a chave da IA, o Telegram e o histórico. Os bancos são
+copiados de um jeito que a cópia sai certa mesmo com tudo funcionando. Guarda as dos últimos 7 dias em
+`/var/lib/escritorio-robos/backups` (no computador: `backend/backups`). Se o servidor ficou desligado na hora marcada, a
+cópia sai assim que ele ligar. No admin dá para ver a última cópia, fazer uma agora e baixar qualquer uma.
+**Para ter uma cópia fora do servidor:** baixe de vez em quando ou marque "Mandar cada cópia para o meu Telegram" (até 48 MB;
+o arquivo tem dados pessoais e chaves, então só se o Telegram configurado for seu).
+
+Restaurar no servidor:
+```
+sudo systemctl stop escritorio-robos
+sudo unzip -o copia-AAAA-MM-DD-HHMM.zip -d /var/lib/escritorio-robos
+sudo chown -R escritorio: /var/lib/escritorio-robos && sudo systemctl start escritorio-robos
+```
+
 ## Colocar na nuvem com https (recomendado para o WhatsApp de verdade)
 
 O `nuvem/instalar_nuvem.sh` instala tudo num servidor Ubuntu com **https automático e grátis** (Caddy), senha, serviço
@@ -98,7 +115,7 @@ nunca apaga nada.
    apt-get install -y unzip && unzip -o escritorio-robos.zip
    sudo bash escritorio-robos/nuvem/instalar_nuvem.sh UMA_SENHA_FORTE
    ```
-   Opções: `AUDIO=1` (áudio grátis), `CONTATO=https://wa.me/55DDDNUMERO` (botão "Quero isso no meu negócio" da
+   Opções: `FUSO=America/Manaus` (o padrão é o horário de Brasília; o servidor vem em UTC), `AUDIO=1` (áudio grátis), `CONTATO=https://wa.me/55DDDNUMERO` (botão "Quero isso no meu negócio" da
    demonstração), um domínio próprio como segundo argumento (aponte o domínio para o IP antes).
 4. No fim aparecem os endereços: painel (`/painel`), escritório 3D, **demonstração (`/demo`)** e os webhooks da Meta.
 5. **Atualizar:** mande o zip novo, descompacte e rode o mesmo comando sem a senha.

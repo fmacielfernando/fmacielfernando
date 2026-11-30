@@ -163,6 +163,22 @@ dialog::backdrop{background:rgba(10,14,25,.55)}
       <div class="linha-btn"><button class="btn" id="salvarConfig" type="button">Salvar</button></div>
       <div id="msgConfig"></div>
     </div>
+    <div class="card" style="max-width:640px">
+      <h2>Cópias de segurança</h2>
+      <p class="ajuda">Todo dia, de madrugada, o sistema copia tudo: clientes, faturas, negócios, conversas e chaves. As cópias ficam
+      no servidor; para ter uma fora dele, baixe de vez em quando ou mande para o seu Telegram.</p>
+      <div id="bkEstado"></div>
+      <div class="grade" style="grid-template-columns:repeat(2,1fr);background:none">
+        <label>Fazer a cópia às (hora)<input id="bkHora" type="number" min="0" max="23"></label>
+        <label>Guardar as dos últimos (dias)<input id="bkDias" type="number" min="1" max="60"></label>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bkLigado" style="width:20px;min-height:20px"> Cópia automática ligada</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bkTelegram" style="width:20px;min-height:20px"> Mandar cada cópia para o meu Telegram
+        <small style="font-weight:400;color:var(--mute)">(tem dados pessoais e chaves: só se o Telegram configurado for seu)</small></label>
+      <div class="linha-btn"><button class="btn sec" id="bkSalvar" type="button">Salvar</button><button class="btn" id="bkAgora" type="button">Fazer cópia agora</button></div>
+      <div id="bkMsg"></div>
+      <div class="tabela" style="margin-top:10px"><table><thead><tr><th>Cópia</th><th class="n">Tamanho</th><th></th></tr></thead><tbody id="bkLista"></tbody></table></div>
+    </div>
   </section>
 </main>
 
@@ -361,7 +377,30 @@ async function carregarConfig() {
   const c = await api('/api/admin/config');
   $('#cNome').value = c.nome; $('#cPix').value = c.pix_chave; $('#cPixNome').value = c.pix_nome; $('#cSuporte').value = c.suporte;
   $('#cTeste').value = c.teste_dias; $('#cTol').value = c.tolerancia_dias; $('#cAntes').value = c.gerar_fatura_dias_antes;
+  carregarBackups();
 }
+async function carregarBackups() {
+  let b; try { b = await api('/api/admin/backups'); } catch (_) { return; }
+  $('#bkHora').value = b.hora ?? 3; $('#bkDias').value = b.manter_dias ?? 7; $('#bkLigado').checked = b.ligado !== false; $('#bkTelegram').checked = !!b.telegram;
+  const est = $('#bkEstado'); est.textContent = '';
+  if (b.ultimo_erro) est.append(el('div', { className: 'msg erro', textContent: 'A última cópia falhou: ' + b.ultimo_erro }));
+  else est.append(el('div', { className: 'msg ' + (b.ultimo ? 'ok' : 'aviso'), textContent: b.ultimo ? `Última cópia: ${dataBR(b.ultimo)} às ${b.ultimo.slice(11, 16)}` + (b.ultimo_telegram ? ` · Telegram: ${b.ultimo_telegram}` : '') : 'Nenhuma cópia ainda (a primeira sai em alguns minutos).' }));
+  const tb = $('#bkLista'); tb.textContent = '';
+  const kb = n => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  b.copias.forEach(c => tb.append(el('tr', {}, el('td', { textContent: c.quando }), el('td', { className: 'n', textContent: kb(c.tamanho) }),
+    el('td', { className: 'n' }, el('a', { className: 'btn sec', href: '/api/admin/backups/' + encodeURIComponent(c.nome), download: c.nome, textContent: 'Baixar' })))));
+  if (!b.copias.length) tb.append(el('tr', {}, el('td', { colSpan: 3, className: 'vazio', textContent: 'Nenhuma cópia ainda.' })));
+}
+$('#bkSalvar').addEventListener('click', async () => {
+  try { await api('/api/admin/backups', { hora: $('#bkHora').value, manter_dias: $('#bkDias').value, ligado: $('#bkLigado').checked, telegram: $('#bkTelegram').checked }); msg($('#bkMsg'), 'ok', 'Salvo!'); carregarBackups(); }
+  catch (e) { msg($('#bkMsg'), 'erro', e.message); }
+});
+$('#bkAgora').addEventListener('click', async () => {
+  const bt = $('#bkAgora'); bt.disabled = true; msg($('#bkMsg'), 'aviso', 'Fazendo a cópia...');
+  try { const r = await api('/api/admin/backups', { acao: 'agora' }); msg($('#bkMsg'), r.ok ? 'ok' : 'erro', r.ok ? `Pronto: ${r.arquivos} arquivos em ${r.segundos} s.` + (r.telegram ? ' Telegram: ' + r.telegram : '') : r.erro); carregarBackups(); }
+  catch (e) { msg($('#bkMsg'), 'erro', e.message); }
+  bt.disabled = false;
+});
 $('#salvarConfig').addEventListener('click', async () => {
   try { await api('/api/admin/config', { nome: $('#cNome').value, pix_chave: $('#cPix').value, pix_nome: $('#cPixNome').value, suporte: $('#cSuporte').value, teste_dias: $('#cTeste').value, tolerancia_dias: $('#cTol').value, gerar_fatura_dias_antes: $('#cAntes').value });
     msg($('#msgConfig'), 'ok', 'Salvo!'); R = null; }

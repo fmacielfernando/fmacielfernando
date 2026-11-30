@@ -45,7 +45,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi import Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 import hashlib
@@ -71,6 +71,7 @@ DEMOS = []                 # negócios de exemplo da demonstração pública (/d
 PLAT = None                # clientes que assinam (atendimento/backend/plataforma.py); só com --senha faz sentido isolar
 ASSINANTES: dict = {}      # slug -> Servico dos clientes
 TAREFAS_CLIENTE: dict = {}
+BACKUP = None              # cópia de segurança diária (backend/backup.py)
 DADOS = os.environ.get("ESCRITORIO_DADOS")       # servidor na nuvem: configurações e bancos ficam fora da pasta do programa
 ARQUIVOS_DO_NEGOCIO = ("negocio.json", "conhecimento.md", "catalogo.csv", "frete.csv")
 
@@ -100,6 +101,8 @@ async def ciclo_de_vida(_app):
         TAREFAS_CLIENTE[slug] = asyncio.create_task(s.laco())
     if PLAT is not None:
         tarefas.append(asyncio.create_task(laco_plataforma()))
+    if BACKUP is not None:
+        tarefas.append(asyncio.create_task(laco_backup()))
     yield
     for t in tarefas + list(TAREFAS_CLIENTE.values()):
         t.cancel()
@@ -112,6 +115,31 @@ async def laco_plataforma():
             await asyncio.to_thread(aplicar_situacoes)
         except Exception as erro:
             print("Plataforma: erro ao atualizar situações:", erro)
+        await asyncio.sleep(600)
+
+
+def fazer_backup(motivo: str = "automática") -> dict:
+    r = BACKUP.fazer(motivo)
+    print(f"Cópia de segurança: {r['nome']} ({r['arquivos']} arquivos, {r['tamanho'] // 1024} KB)")
+    if BACKUP.config()["telegram"]:
+        try:
+            import avisos
+            r["telegram"] = BACKUP.mandar_telegram(r["nome"], avisos.ler_config())
+        except Exception as erro:
+            r["telegram"] = f"falhou: {type(erro).__name__}"
+        BACKUP._marcar(ultimo_telegram=r["telegram"])
+    return r
+
+
+async def laco_backup():
+    """Confere a cada 10 minutos se já é hora da cópia do dia (padrão: 3h da manhã)."""
+    await asyncio.sleep(30)
+    while True:
+        try:
+            if BACKUP.precisa():
+                await asyncio.to_thread(fazer_backup)
+        except Exception as erro:
+            print("Cópia de segurança falhou:", erro)
         await asyncio.sleep(600)
 
 
@@ -225,6 +253,44 @@ async def entrar(request: Request):
     r = RedirectResponse("/?ws=auto", status_code=303)
     r.set_cookie("chave", chave_da_senha(), max_age=365 * 86400, httponly=True, samesite="lax")
     return r
+
+
+def _so_admin(request: Request):
+    if not getattr(request.state, "admin", False):
+        raise HTTPException(403, "Só o administrador.")
+
+
+@app.get("/api/admin/backups")
+async def backups_lista(request: Request):
+    _so_admin(request)
+    if BACKUP is None:
+        return {"ligado": False, "copias": []}
+    c = BACKUP.config()
+    return {**c, "copias": [{k: v for k, v in x.items() if k != "data"} for x in BACKUP.lista()],
+            "pasta": str(BACKUP.pasta)}
+
+
+@app.post("/api/admin/backups")
+async def backups_acao(request: Request):
+    _so_admin(request)
+    if request.headers.get("x-painel") != "1" or BACKUP is None:
+        raise HTTPException(403, "Pedido recusado.")
+    d = await request.json()
+    if d.get("acao") == "agora":
+        try:
+            return {"ok": True, **(await asyncio.to_thread(fazer_backup, "feita pelo administrador"))}
+        except Exception as erro:
+            return {"ok": False, "erro": f"{type(erro).__name__}: {erro}"}
+    return {"ok": True, "config": BACKUP.salvar_config(d)}
+
+
+@app.get("/api/admin/backups/{nome}")
+async def backups_baixar(request: Request, nome: str):
+    _so_admin(request)
+    arq = BACKUP.caminho(nome) if BACKUP is not None else None
+    if not arq:
+        raise HTTPException(404, "Cópia não encontrada.")
+    return FileResponse(arq, media_type="application/zip", filename=nome)
 
 
 @app.get("/sair")
@@ -845,6 +911,26 @@ if __name__ == "__main__":
                 print(f"Plataforma: {len(ASSINANTES)} cliente(s) carregado(s)")
         except Exception as erro:
             print("Plataforma desligada:", erro)
+        try:                                        # cópia de segurança diária
+            import backup as backup_mod
+            if DADOS:
+                fontes = [(Path(DADOS), "")]
+                pasta_bk = Path(DADOS) / "backups"
+            else:
+                raiz = PASTA.parent
+
+                def fontes():
+                    lista = [(f, f"dados/{f.name}") for f in Path(dados).glob("*.db")]
+                    lista += [(Path(dados) / "plataforma", "plataforma"), (PASTA / "telegram.json", "telegram.json"),
+                              (Path(dados) / "historico_estrategias.json", "dados/historico_estrategias.json")]
+                    for pasta in ("atendimento", "loja", "consultorio"):
+                        for arq in ("negocio.json", "conhecimento.md", "catalogo.csv", "frete.csv", "ia.json", "whatsapp.json"):
+                            lista.append((raiz / pasta / arq, f"{pasta}/{arq}"))
+                    return lista
+                pasta_bk = PASTA / "backups"
+            BACKUP = backup_mod.Backup(pasta_bk, fontes, pasta_bk / "config.json")
+        except Exception as erro:
+            print("Cópia de segurança desligada:", erro)
         if not args.sem_demo and (PASTA.parent / "demo").exists():
             try:                                    # demonstração pública: negócios de exemplo, separados dos de verdade
                 for nome in ("salao", "loja", "consultorio"):

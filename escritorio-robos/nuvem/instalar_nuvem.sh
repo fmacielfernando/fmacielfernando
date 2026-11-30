@@ -13,6 +13,7 @@
 #   AUDIO=1      instala o reconhecimento de áudio grátis (faster-whisper; precisa de 2 GB de memória)
 #   CONTATO=...  link do botão "Quero isso no meu negócio" da demonstração (ex.: https://wa.me/5511999999999)
 #   MODO=sim     robôs de cripto com dados fictícios (padrão: papel, preços reais da Binance sem dinheiro)
+#   FUSO=...     fuso horário dos negócios (padrão: America/Sao_Paulo; ex.: America/Manaus, America/Recife)
 #
 # O que fica onde:
 #   /opt/escritorio-robos          o programa (trocado a cada atualização)
@@ -48,6 +49,8 @@ if [ -z "$DOMINIO" ]; then
 fi
 CONTATO="${CONTATO:-${ESCRITORIO_DEMO_CONTATO:-}}"
 MODO="${MODO:-${ESCRITORIO_MODO:-papel}}"
+FUSO="${FUSO:-${TZ:-America/Sao_Paulo}}"            # servidores na nuvem vêm em UTC: agenda e lembretes precisam do horário local
+[ -e "/usr/share/zoneinfo/$FUSO" ] || { echo "Fuso horário desconhecido: $FUSO"; exit 1; }
 
 echo "==> Instalando programas do sistema (Python, Caddy para o https)..."
 export DEBIAN_FRONTEND=noninteractive
@@ -87,6 +90,7 @@ ESCRITORIO_DADOS=$DADOS
 ESCRITORIO_URL=https://$DOMINIO
 ESCRITORIO_DEMO_CONTATO='${CONTATO//\'/}'
 ESCRITORIO_MODO=$MODO
+TZ=$FUSO
 HOME=$DADOS
 EOF
 chmod 600 "$ENVF"
@@ -149,6 +153,9 @@ cat <<EOF
   Demonstração:     https://$DOMINIO/demo          (aberta, para mostrar a clientes)
   Webhook da Meta:  https://$DOMINIO/webhook/whatsapp       (salão)
                     https://$DOMINIO/webhook/whatsapp-loja  (loja)
+
+  Horário usado:    $FUSO (agenda, lembretes e cópia de segurança diária às 3h)
+  Cópias de segurança: $DADOS/backups (todo dia; baixe pelo admin › Configurações)
 
   Ver se está rodando:   sudo systemctl status escritorio-robos
   Ver as mensagens:      sudo journalctl -u escritorio-robos -f
