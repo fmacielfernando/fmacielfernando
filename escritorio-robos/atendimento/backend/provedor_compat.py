@@ -108,9 +108,10 @@ class ProvedorCompat:
                 dados = json.loads(r.read())
         except urllib.error.HTTPError as e:
             texto = e.read().decode(errors="ignore")[:300]
+            onde = self.base_url.split("//")[-1].split("/")[0]          # mostra para onde a chave foi enviada
             if e.code in (401, 403):
-                raise ErroChave(f"{e.code}: {texto}") from None
-            raise ErroProvedor(f"{e.code}: {texto}") from None
+                raise ErroChave(f"{e.code} em {onde}: {texto}") from None
+            raise ErroProvedor(f"{e.code} em {onde}: {texto}") from None
         except (urllib.error.URLError, TimeoutError) as e:
             raise ErroProvedor(f"sem conexão: {e}") from None
         try:
