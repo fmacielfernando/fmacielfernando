@@ -161,7 +161,10 @@ class Atendente:
             from provedor_compat import ErroChave, ErroProvedor, ProvedorCompat
             try:
                 self.compat = ProvedorCompat(provedor, cfg)
+                print("Atendimento: testando a chave da IA...")
+                print("Atendimento:", self.compat.verificar())
             except (ErroChave, ErroProvedor) as erro:
+                self.compat = None
                 self.erro_ia = f"{provedor}: {erro}; usando o modo demonstração."
             usar_ia = False
         chave_claude = cfg.get("chave") if provedor == "claude" else None

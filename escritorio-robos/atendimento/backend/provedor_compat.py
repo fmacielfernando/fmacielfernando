@@ -50,7 +50,7 @@ def testar_endereco(base_url: str, chave: str, modelo: str) -> tuple[bool, str]:
     req = urllib.request.Request(f"{base_url.rstrip('/')}/chat/completions", data=json.dumps(corpo).encode(),
                                  headers={"Authorization": f"Bearer {chave}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with urllib.request.urlopen(req, timeout=12) as r:
             r.read()
         return True, "funcionou"
     except urllib.error.HTTPError as e:
@@ -106,6 +106,35 @@ class ProvedorCompat:
     @property
     def host(self) -> str:
         return self.base_url.split("//")[-1].split("/")[0]
+
+    def verificar(self) -> str:
+        """Ao iniciar: testa a chave. Se for recusada no endereço atual, tenta os outros endereços do Qwen
+        e, achando um que funcione, passa a usá-lo e guarda em ia.json. Devolve um texto para o Terminal."""
+        ok, detalhe = testar_endereco(self.base_url, self.chave, self.modelo)
+        if ok:
+            return f"chave conferida em {self.host}"
+        if not detalhe.startswith(("401", "403")) or self.nome != "Qwen":
+            return f"não deu para conferir agora ({detalhe[:120]}); seguindo com {self.host}"
+        resultados = [f"{self.host}: recusada"]
+        for regiao, url in ENDERECOS_QWEN.items():
+            if url.rstrip("/") == self.base_url:
+                continue
+            ok, det = testar_endereco(url, self.chave, self.modelo)
+            if ok:
+                self.base_url = url.rstrip("/")
+                cfg = ler_config_ia()
+                cfg.update({"provedor": cfg.get("provedor", "qwen"), "chave": cfg.get("chave", self.chave),
+                            "base_url": self.base_url, "modelo": self.modelo})
+                try:
+                    with open(ARQUIVO_IA, "w", encoding="utf-8") as f:
+                        json.dump(cfg, f, ensure_ascii=False, indent=2)
+                    os.chmod(ARQUIVO_IA, 0o600)
+                except OSError:
+                    pass
+                return f"a chave não valia em {resultados[0].split(':')[0]}, mas funciona no endereço {regiao}: passei a usar esse"
+            resultados.append(f"{regiao}: {det[:60]}")
+        raise ErroChave("a chave foi recusada em todos os endereços do Qwen (" + "; ".join(resultados) +
+                        "). Gere uma chave nova no console do Qwen Cloud, dentro do workspace do seu plano")
 
     @staticmethod
     def ferramentas(ferramentas_claude: list) -> list:
