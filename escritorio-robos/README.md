@@ -54,6 +54,37 @@ Segurança: a página não usa HTTPS, então pela internet aberta a senha trafeg
 para abrir a página no celular fora de casa é o **Tailscale** (gratuito): instale no servidor e no celular e use
 o endereço do Tailscale; assim a porta 8000 não precisa ficar aberta para a internet.
 
+## 2º andar: atendimento de WhatsApp para pequenos negócios
+
+O prédio tem um elevador (botões à direita, ou o endereço com `#atendimento`): no terraço ficam os robôs das
+criptos; no 2º andar, cinco atendentes de um salão de exemplo atendem clientes pelo WhatsApp.
+
+| Robô | Função |
+|---|---|
+| Bia (ciano) | Recepção: recebe a mensagem e responde dúvidas gerais |
+| Léo (verde) | Agenda: horários livres por profissional, marcar, trocar e cancelar |
+| Duda (amarelo) | Orçamentos: serviços, preços e duração |
+| Rafa (coral) | Lembretes: avisa na véspera e registra quem confirmou ou cancelou |
+| Sol (prata) | Ajuda humana: passa a conversa para o dono e levanta a mão até ele responder |
+
+O robô vai para a mesa quando está atendendo (o monitor mostra a conversa) e descansa quando está livre.
+A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita agendada**.
+
+- **Simular cliente**: converse como se fosse um cliente, direto na página.
+- **Esperando você**: conversas que a IA passou para o dono; responda ali e depois "Devolver para o robô".
+- **Os dados do negócio** (serviços, preços, profissionais, horários, regras e tom de voz) ficam em
+  `atendimento/negocio.json`: para outro cliente, é só editar esse arquivo.
+- **Com IA**: defina a chave da API da Anthropic antes de iniciar (`export ANTHROPIC_API_KEY=...`).
+  Usa o Claude Opus 5.5 com esforço baixo (conversa rápida), cache do texto fixo e plano B automático se o modelo
+  recusar uma mensagem. Para trocar de modelo: `export ATENDIMENTO_MODELO=claude-haiku-5-5` (bem mais barato).
+  A IA só mexe nos horários do próprio cliente (o telefone vem do WhatsApp, não do texto).
+- **Sem chave**: modo demonstração com menu guiado (1 a 4), sem custo.
+- **WhatsApp de verdade** (API oficial da Meta, paga por conversa): crie `atendimento/whatsapp.json` com
+  `token`, `phone_number_id`, `verify_token`, `app_secret` e `versao`, e cadastre `https://SEU-ENDERECO/webhook/whatsapp`
+  no painel da Meta (precisa de um endereço público com HTTPS, ex.: servidor na nuvem).
+- Avisos no Telegram para horários marcados, cancelados e clientes que pediram uma pessoa.
+- No link do Claude (sem servidor) o 2º andar mostra conversas de exemplo.
+
 ## Avisos no Telegram
 
 O servidor avisa no celular quando um robô compra ou vende (com o resultado), quando um stop é acionado,
@@ -261,6 +292,7 @@ escritorio-robos/
 ├── iniciar.command      # Mac/Linux: prepara e liga o servidor (o Mac não dorme)
 ├── instalar_linux.sh    # servidor na nuvem / Raspberry Pi: instala como serviço 24 h
 ├── modelos/             # modelo 3D dos robôs (.glb e versão embutida em .js)
+├── atendimento/         # 2º andar: atendimento de WhatsApp (negocio.json + backend/agenda, atendente, servico)
 └── backend/
     ├── servidor.py      # servidor de estado (FastAPI + WebSocket) e API do histórico
     ├── avisos.py        # avisos no Telegram

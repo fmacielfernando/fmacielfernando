@@ -36,7 +36,7 @@ ROBOS = {
     "recepcao": "Recepção", "agenda": "Agenda", "orcamentos": "Orçamentos",
     "lembretes": "Lembretes", "humano": "Ajuda humana",
 }
-TEMPO_NA_MESA = 9          # segundos que o robô fica "digitando" depois de responder
+TEMPO_NA_MESA = 25         # segundos que o robô fica na mesa depois da última mensagem (dá tempo de ele chegar)
 
 
 def mascarar(tel: str) -> str:

@@ -18,8 +18,8 @@
 html,body{height:100%;margin:0}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-#legenda,#ficha{z-index:5}
-#tvBtn,#legAbrir,#tvPainel{z-index:3}
+#legenda,#ficha,#legenda2,#ficha2,#simPainel{z-index:5}
+#tvBtn,#legAbrir,#tvPainel,#leg2Abrir,#simBtn,#elevador{z-index:3}
 body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #scene{position:fixed;inset:0}
 #scene canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
@@ -29,7 +29,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-se
 .tag.on{border-color:var(--gold);box-shadow:0 0 8px rgba(232,195,90,.55)}
 .tag b{color:var(--up);font-weight:600}
 .tag b.neg{color:var(--down)}
-#hud{position:fixed;top:0;left:0;right:0;display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none;max-width:980px}
+#hud,#hud2{position:fixed;top:0;left:0;right:0;display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none;max-width:980px}
 .card{background:var(--panel);border:1.5px solid var(--edge);border-radius:14px;padding:9px 14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .card small{display:block;color:var(--mute);font-size:12px}
 .card strong{display:block;font:700 26px/1.1 'Chakra Petch',system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -43,10 +43,10 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-se
 #hint{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);font-size:12px;color:var(--mute);background:rgba(8,10,28,.7);padding:6px 10px;border-radius:8px;pointer-events:none}
 #tip{position:fixed;left:0;top:0;pointer-events:none;background:rgba(8,10,28,.92);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 11px;font-size:13px;white-space:nowrap}
 #tip b{display:block;font:600 15px 'Chakra Petch',system-ui,sans-serif}
-#ficha{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);right:max(16px,env(safe-area-inset-right,0px));width:330px;max-height:calc(100% - 24px);overflow:auto;background:var(--panel);border:1.5px solid var(--edge);border-radius:16px;padding:16px 18px 18px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-#ficha h2{margin:0;font:700 24px/1.1 'Chakra Petch',system-ui,sans-serif}
-#ficha h3{margin:16px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
-#ficha p{margin:4px 0 0;color:var(--mute)}
+#ficha,#ficha2{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);right:max(16px,env(safe-area-inset-right,0px));width:330px;max-height:calc(100% - 24px);overflow:auto;background:var(--panel);border:1.5px solid var(--edge);border-radius:16px;padding:16px 18px 18px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#ficha h2,#ficha2 h2{margin:0;font:700 24px/1.1 'Chakra Petch',system-ui,sans-serif}
+#ficha h3,#ficha2 h3{margin:16px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+#ficha p,#ficha2 p{margin:4px 0 0;color:var(--mute)}
 .fh{display:flex;align-items:center;gap:10px;padding-right:36px}
 #fDot{width:14px;height:14px;border-radius:50%}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:14px}
@@ -58,7 +58,7 @@ th{color:var(--mute);font-weight:500;text-align:left;padding:5px 4px;border-bott
 td{padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
 td:last-child,th:last-child{text-align:right}
 td[colspan]{text-align:left;color:var(--mute)}
-#fechar{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
+#fechar,#fechar2{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font-size:20px;cursor:pointer}
 #fSeguir{margin-top:14px;width:100%;height:44px;border-radius:10px;border:1.5px solid var(--edge);background:rgba(232,195,90,.12);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #fSeguir:hover,#fechar:hover{background:rgba(232,195,90,.22)}
 #fEstrNome{color:var(--ink)!important;font-weight:600}
@@ -83,10 +83,10 @@ td[colspan]{text-align:left;color:var(--mute)}
 .linha button{padding:0 12px;border-color:var(--gold);color:var(--gold)}
 #somBtn{width:100%;margin-top:12px}
 #somBtn:disabled{opacity:.4;cursor:default}
-#legenda{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 122px);width:320px;max-height:calc(100% - 200px);overflow:auto;background:var(--panel);border:1.5px solid var(--edge);border-radius:14px;padding:10px 10px 6px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#legenda header{display:flex;justify-content:space-between;align-items:center;padding:0 4px 6px}
-#legenda h3{margin:0;font:700 16px 'Chakra Petch',system-ui,sans-serif}
-#legFechar{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+#legenda,#legenda2{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 122px);width:320px;max-height:calc(100% - 200px);overflow:auto;background:var(--panel);border:1.5px solid var(--edge);border-radius:14px;padding:10px 10px 6px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#legenda header,#legenda2 header{display:flex;justify-content:space-between;align-items:center;padding:0 4px 6px}
+#legenda h3,#legenda2 h3{margin:0;font:700 16px 'Chakra Petch',system-ui,sans-serif}
+#legFechar,#leg2Fechar,#simFechar{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
 .leg{display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 10px;width:100%;padding:9px 6px;border:0;border-top:1px solid rgba(255,255,255,.08);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px}
 .leg:hover{background:rgba(255,255,255,.06)}
 .leg .bola{width:16px;height:16px;border-radius:50%;margin-top:2px;grid-row:span 4}
@@ -94,9 +94,46 @@ td[colspan]{text-align:left;color:var(--mute)}
 .leg b small{font:500 12px Inter,system-ui,sans-serif;color:var(--mute);margin-left:6px}
 .leg .estr{font-size:13px;line-height:1.35}
 .leg .rec{font-size:12px;color:var(--mute);line-height:1.35}
-#legAbrir{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 52px);height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+#legAbrir,#leg2Abrir{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 52px);height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #fTesteTexto{font-size:13px;line-height:1.5;margin-top:6px!important;color:var(--ink)!important}
 #fAoVivo{margin-top:2px!important}
+#elevador{position:fixed;right:max(16px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1.5px solid var(--edge);border-radius:14px;padding:6px}
+#elevador span{font:600 11px Inter,system-ui,sans-serif;color:var(--mute);text-align:center}
+#elevador button{min-height:44px;width:112px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font:600 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer;padding:4px 6px}
+#elevador button.sel{border-color:var(--gold);background:rgba(232,195,90,.16);color:var(--gold)}
+.tag b.func{color:var(--mute);font-weight:500}
+#simBtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #25d366;background:#0b2a1c;color:#25d366;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+#simPainel{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 64px);width:min(360px,calc(100% - 32px));height:min(520px,calc(100% - 200px));display:flex;flex-direction:column;background:#0b141a;border:1.5px solid #25d366;border-radius:16px;overflow:hidden}
+#simPainel header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#202c33}
+#simPainel header b{flex:1;font:600 15px Inter,system-ui,sans-serif}
+#simPainel header input{width:96px;height:36px;border-radius:8px;border:1px solid #3b4a54;background:#111b21;color:#e9edef;font:16px Inter,system-ui,sans-serif;padding:0 8px}
+#simMsgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.bolha{max-width:84%;min-width:68px;padding:7px 10px 16px;border-radius:10px;font-size:14px;line-height:1.35;white-space:pre-wrap;position:relative;overflow-wrap:anywhere}
+.bolha small{position:absolute;right:8px;bottom:3px;font-size:10px;color:#a6b4bb}
+.bolha.eu{align-self:flex-end;background:#005c4b;color:#e9edef}
+.bolha.loja{align-self:flex-start;background:#202c33;color:#e9edef}
+#simForm{display:flex;gap:6px;padding:8px;background:#202c33}
+#simForm input{flex:1;min-width:0;height:44px;border-radius:22px;border:0;background:#2a3942;color:#e9edef;font:16px Inter,system-ui,sans-serif;padding:0 14px}
+#simForm button{width:64px;height:44px;border-radius:22px;border:0;background:#25d366;color:#062b16;font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
+#simForm button:disabled{opacity:.5}
+#simNovo{height:36px;border-radius:8px;border:1px solid #3b4a54;background:transparent;color:#cfe9dc;font:500 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0 8px}
+#simAviso{margin:0;padding:8px 12px;background:#3a2a10;color:#ffd98a;font-size:12px}
+.pend{border-top:1px solid rgba(255,255,255,.1);padding:8px 4px}
+.pend b{font:600 14px 'Chakra Petch',system-ui,sans-serif}
+.pend p{margin:2px 0 6px;font-size:13px;color:var(--mute)}
+.pend .linha input{height:40px}
+.devolver{margin-top:6px;min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:transparent;color:var(--mute);font:500 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0 10px}
+#f2Eventos{list-style:none;margin:0;padding:0}
+#f2Eventos li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px}
+#f2Eventos li b{display:block;font:600 12px Inter,system-ui,sans-serif;color:var(--mute)}
+#f2Faz{color:var(--ink)!important;font-size:13px;line-height:1.5}
+@media(max-width:640px){
+#elevador{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);transform:none;flex-direction:row}
+#elevador span{display:none}
+#elevador button{width:auto;min-width:96px}
+#simPainel{left:0;right:0;bottom:0;width:auto;height:70%;border-radius:18px 18px 0 0}
+#legenda2,#ficha2{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62%;border-radius:18px 18px 0 0}
+}
 @media(max-width:640px){
 #legenda{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62%;border-radius:18px 18px 0 0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
 #legAbrir{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
@@ -128,6 +165,38 @@ td[colspan]{text-align:left;color:var(--mute)}
   <div id="legLista"></div>
 </section>
 <button id="legAbrir" hidden>Legenda dos robôs</button>
+<nav id="elevador" aria-label="Elevador"><span>Elevador</span>
+  <button type="button" data-andar="1" class="sel" aria-pressed="true">Terraço<br>Criptos</button>
+  <button type="button" data-andar="2" aria-pressed="false">2º andar<br>Atendimento</button>
+</nav>
+<header id="hud2" hidden>
+  <div class="card"><small>Clientes hoje</small><strong id="h2Clientes">0</strong><span class="sub" id="h2Msgs">0 mensagens recebidas</span></div>
+  <div class="card"><small>Receita agendada hoje</small><strong id="h2Receita" class="up">R$ 0,00</strong><span class="sub" id="h2Marcados">0 horários marcados hoje</span></div>
+  <div class="card chart"><div class="row"><small>Agenda de hoje</small><span class="badge" id="h2Modo">Exemplo · dados fictícios</span></div><strong id="h2Agenda" style="font-size:22px">0 horários</strong><span class="sub" id="h2Conf">0 confirmados</span></div>
+</header>
+<section id="legenda2" hidden aria-label="Atendentes">
+  <header><h3>Atendentes do WhatsApp</h3><button id="leg2Fechar" aria-label="Fechar">×</button></header>
+  <div id="legLista2"></div>
+  <h3 style="margin:12px 4px 4px;font:700 15px 'Chakra Petch',system-ui,sans-serif">Esperando você</h3>
+  <div id="pendLista"></div>
+</section>
+<button id="leg2Abrir" hidden>Atendentes</button>
+<button id="simBtn" hidden>Simular cliente</button>
+<section id="simPainel" hidden aria-label="Simulador de WhatsApp">
+  <header><b>WhatsApp</b><input id="simNome" placeholder="Seu nome" aria-label="Nome do cliente"><button id="simNovo" type="button">Nova conversa</button><button id="simFechar" aria-label="Fechar">×</button></header>
+  <p id="simAviso" hidden>Para conversar, abra a página pelo servidor no computador (bash iniciar.command). Aqui está rodando só o exemplo.</p>
+  <div id="simMsgs"></div>
+  <form id="simForm"><input id="simTexto" placeholder="Mensagem" autocomplete="off" aria-label="Mensagem"><button id="simEnviar">Enviar</button></form>
+</section>
+<aside id="ficha2" hidden>
+  <button id="fechar2" aria-label="Fechar ficha">×</button>
+  <div class="fh"><span id="f2Dot" style="width:14px;height:14px;border-radius:50%"></span><h2 id="f2Nome">Robô</h2></div>
+  <p id="f2Func"></p>
+  <div class="fgrid"><div><small>Agora</small><b id="f2Status">—</b></div><div><small>Hoje</small><b id="f2Hoje">—</b></div></div>
+  <h3>O que faz</h3><p id="f2Faz"></p>
+  <div id="f2Pend" hidden><h3>Esperando você</h3><div id="f2PendLista"></div></div>
+  <h3>Últimas ações</h3><ul id="f2Eventos"></ul>
+</aside>
 <button id="tvBtn" aria-expanded="false" aria-controls="tvPainel">Canal da TV</button>
 <section id="tvPainel" hidden>
   <h3>Canal da TV</h3>
@@ -545,7 +614,7 @@ const hitGeo = new THREE.BoxGeometry(1, 1.9, 1);
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 let robos = [];
 
-function criarRobo(def, i, gltf) {
+function criarRobo(def, i, gltf, andar = 1) {
   const root = new THREE.Group();
   const modelo = THREE.SkeletonUtils.clone(gltf.scene);
   modelo.scale.setScalar(ESCALA);
@@ -558,12 +627,12 @@ function criarRobo(def, i, gltf) {
     if (o.morphTargetDictionary) rostos.push(o);
   });
   root.add(modelo);
-  const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = .95; hit.userData.robo = i; root.add(hit); pickables.push(hit);
+  const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.y = .95; hit.userData = { robo: i, andar }; root.add(hit); pickables.push(hit);
   const mixer = new THREE.AnimationMixer(modelo);
   const acoes = {};
   gltf.animations.forEach(c => {
     const a = mixer.clipAction(c); acoes[c.name] = a;
-    if (EMOTES.includes(c.name) && c.name !== 'Dance') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+    if (EMOTES.includes(c.name) && c.name !== 'Dance' && c.name !== 'Wave') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
   });
   acoes.Walking.timeScale = 1.5;
   mixer.setTime(Math.random() * 3);
@@ -587,13 +656,14 @@ function emote(r, nome, extra = 0) {
   r.acao = nome; r.acaoAte = relogio + dur + extra;
 }
 
-function colocar(r, s) { r.spot = s; s.ocupado = r; r.root.position.set(s.pos.x, s.hy ? s.hy - QUADRIL_SENTADO : 0, s.pos.y); r.root.rotation.y = s.face; }
-function lazerLivre() { const l = spots.filter(s => s.tipo !== 'mesa' && !s.ocupado); return l[Math.floor(Math.random() * l.length)]; }
+function colocar(r, s) { r.spot = s; s.ocupado = r; r.root.position.set(s.pos.x, (r.base || 0) + (s.hy ? s.hy - QUADRIL_SENTADO : 0), s.pos.y); r.root.rotation.y = s.face; }
+function lazerLivre(lista = spots) { const l = lista.filter(s => s.tipo !== 'mesa' && !s.ocupado); return l[Math.floor(Math.random() * l.length)]; }
 function irPara(r, alvo) {
   if (!alvo || alvo === r.spot) return;
   const c = [];
   if (r.spot) { c.push(...r.spot.entrada.slice().reverse()); r.spot.ocupado = null; }
-  c.push(V(HUB.x + rnd(-1.5, 1.5), HUB.y + rnd(-1.5, 1.5)), ...alvo.entrada, alvo.pos);
+  const hub = r.hub || HUB;
+  c.push(V(hub.x + rnd(-1.5, 1.5), hub.y + rnd(-1.5, 1.5)), ...alvo.entrada, alvo.pos);
   alvo.ocupado = r; r.spot = alvo; r.path = c.map(v => v.clone());
 }
 
@@ -639,7 +709,7 @@ function animarRobo(r, dt) {
   else if (r.acao) anim = r.acao;
   else if (sentado) anim = 'Sitting';
   tocar(r, anim);
-  const y = sentado ? r.spot.hy - QUADRIL_SENTADO : 0;
+  const y = (r.base || 0) + (sentado ? r.spot.hy - QUADRIL_SENTADO : 0);
   r.root.position.y += (y - r.root.position.y) * k;
   r.mixer.update(dt);
 }
@@ -870,24 +940,28 @@ function roboEm(x, y) {
   ptr.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(pickables, false)[0];
-  return hit ? hit.object.userData.robo : null;
+  return hit ? hit.object.userData : null;
 }
 let down = null;
 const cv = renderer.domElement;
 cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 cv.addEventListener('pointerup', e => {
-  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const i = roboEm(e.clientX, e.clientY); if (i !== null) abrirFicha(i); }
+  if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) {
+    const h = roboEm(e.clientX, e.clientY);
+    if (h) h.andar === 2 ? abrirFicha2(h.robo) : abrirFicha(h.robo);
+  }
   down = null;
 });
 const tip = $('#tip');
 cv.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse' || e.buttons) { tip.hidden = true; return; }
-  const i = roboEm(e.clientX, e.clientY);
-  if (i === null) { tip.hidden = true; cv.style.cursor = ''; return; }
+  const h = roboEm(e.clientX, e.clientY);
+  if (!h) { tip.hidden = true; cv.style.cursor = ''; return; }
   cv.style.cursor = 'pointer';
   tip.textContent = '';
-  const b = document.createElement('b'); b.textContent = ROBOS[i].nome;
-  tip.append(b, document.createTextNode(statusTxt(estado[ROBOS[i].id]) + ' · clique para ver a ficha'));
+  const i = h.robo, b = document.createElement('b');
+  if (h.andar === 2) { b.textContent = ROBOS2[i].nome + ' · ' + ROBOS2[i].funcao; tip.append(b, document.createTextNode(statusAtend(ROBOS2[i].id) + ' · clique para ver a ficha')); }
+  else { b.textContent = ROBOS[i].nome; tip.append(b, document.createTextNode(statusTxt(estado[ROBOS[i].id]) + ' · clique para ver a ficha')); }
   tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   tip.hidden = false;
 });
@@ -1006,35 +1080,381 @@ somBtn.addEventListener('click', () => {
 });
 { const inicial = urlYouTube(new URLSearchParams(location.search).get('tv')); if (inicial) definirTV('yt', { url: inicial }); }
 
+// ================= 2º andar: atendimento de WhatsApp =================
+// Cada robô é uma função do atendimento. O estado vem do servidor (/ws/atendimento);
+// sem servidor, roda um exemplo com conversas fictícias para demonstração.
+const ANDAR2_Y = -60;
+const ROBOS2 = [
+  { id: 'recepcao', nome: 'Bia', funcao: 'Recepção', cor: 0x19c3d6, corNome: 'ciano', faz: 'Recebe cada mensagem, entende o que o cliente quer e responde dúvidas gerais (endereço, horário de funcionamento, formas de pagamento).' },
+  { id: 'agenda', nome: 'Léo', funcao: 'Agenda', cor: 0x25d366, corNome: 'verde', faz: 'Consulta os horários livres de cada profissional, marca, troca e cancela horários.' },
+  { id: 'orcamentos', nome: 'Duda', funcao: 'Orçamentos', cor: 0xffd23f, corNome: 'amarelo', faz: 'Explica serviços, preços e duração, sempre com os dados cadastrados do salão.' },
+  { id: 'lembretes', nome: 'Rafa', funcao: 'Lembretes', cor: 0xff6b6b, corNome: 'coral', faz: 'Manda lembrete na véspera e registra quem confirmou ou cancelou. Evita faltas.' },
+  { id: 'humano', nome: 'Sol', funcao: 'Ajuda humana', cor: 0xd9d9e6, corNome: 'prata', faz: 'Quando a IA não deve responder (reclamação, pedido fora do comum, cliente pedindo uma pessoa), passa a conversa para o dono e levanta a mão até ele responder.' },
+];
+let atend = { modo: 'exemplo', negocio: { nome: 'Studio Navalha & Cia' }, robos: {}, numeros: {}, agenda_hoje: [], eventos: [], pendencias: [], chat_sim: {} };
+ROBOS2.forEach(d => atend.robos[d.id] = { status: 'livre', cliente: null, ultima: '', hoje: 0 });
+const statusAtend = id => ({ atendendo: 'Atendendo ' + (atend.robos[id].cliente || ''), mao: 'Precisa do dono', livre: 'Livre' })[(atend.robos[id] || {}).status || 'livre'];
+
+// ----- o escritório do 2º andar -----
+const andar2 = new THREE.Group(); andar2.position.y = ANDAR2_Y; scene.add(andar2);
+const c2 = (w, h, d, mat, x, y, z) => caixa(w, h, d, mat, x, y, z, andar2);
+{
+  const pisoMad = texMadeira('#8a6a4a', '#4a3420'); pisoMad.repeat.set(4, 3);
+  c2(34, .4, 28, M(0xffffff, { map: pisoMad }), 0, -.2, 0);
+  const tapete = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), M(0x1f5f52)); tapete.rotation.x = -Math.PI / 2; tapete.position.set(8, .01, -8.6); tapete.receiveShadow = true; andar2.add(tapete);
+  const parede = M(0xe7ecf2);
+  c2(34, 5, .4, parede, 0, 2.5, -13.2);
+  c2(.4, 5, 27, parede, 17, 2.5, -.5);
+  c2(34, .25, .5, M(0x25d366), 0, 4.9, -12.9);                       // faixa verde (cor do WhatsApp)
+  // parede de vidro à esquerda com a cidade à noite
+  const cid = texCanvas(512, 256);
+  { const g = cid.g; const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0b1240'); gr.addColorStop(1, '#2a3a8a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 40; i++) { const w = rnd(14, 40), h = rnd(60, 200), x = rnd(0, 512); g.fillStyle = '#121a44'; g.fillRect(x, 256 - h, w, h);
+      for (let k = 0; k < 30; k++) { g.fillStyle = Math.random() < .5 ? '#ffd98a' : '#2a3570'; g.fillRect(x + 3 + (k % 3) * (w / 3), 256 - h + 6 + Math.floor(k / 3) * 12, 4, 6); } }
+    cid.t.needsUpdate = true; }
+  tela(26, 4.6, telaMat(cid.t), -16.9, 2.5, -.5, Math.PI / 2, andar2);
+  for (let z = -13; z <= 12; z += 4.2) c2(.12, 4.8, .12, M(0x2a2f3a), -16.8, 2.4, z);
+  // recepção com o nome do salão
+  c2(5, 1.1, 1.2, M(0x25352f), -10, .55, 6);
+  c2(5.2, .08, 1.4, M(0xd8cfc0), -10, 1.14, 6);
+  const logo = texCanvas(512, 128);
+  { const g = logo.g; g.fillStyle = '#25352f'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#25d366'; g.font = `700 40px ${FONTE}`; g.textAlign = 'center'; g.fillText('STUDIO NAVALHA & CIA', 256, 62); g.fillStyle = '#cfe9dc'; g.font = `500 24px ${FONTE}`; g.fillText('atendimento por WhatsApp', 256, 100); logo.t.needsUpdate = true; }
+  tela(4.6, 1.15, telaMat(logo.t), -10, .58, 6.62, 0, andar2);
+  // cafeteira e bebedouro
+  c2(.9, 1.6, .7, M(0x222831), 16.2, .8, 1); c2(.6, .3, .2, M(0x25d366, { emissive: 0x0a5a2a }), 15.85, 1.3, 1);
+  c2(.6, 1.1, .6, M(0xdfe6ee), 16.2, .55, 4); const galao = mesh(new THREE.CylinderGeometry(.25, .25, .6, 16), M(0x6fc3ff, { transparent: true, opacity: .7 })); galao.position.set(16.2, 1.4, 4); andar2.add(galao);
+  // sofá e mesinha
+  const sofa = M(0x2e4a6b, { roughness: .9 });
+  c2(6.4, .45, 1.2, sofa, 8, .38, -5.5); c2(6.4, .9, .32, sofa, 8, .85, -4.95); c2(.35, .7, 1.2, sofa, 4.65, .6, -5.5); c2(.35, .7, 1.2, sofa, 11.35, .6, -5.5);
+  c2(1.6, .4, .8, M(0x8a6a4a), 8, .2, -8.6);
+  [[-15, 10], [15.5, 10], [-4, 11]].forEach(([x, z]) => { c2(1, .7, 1, M(0xd8cfc0), x, .35, z); const b = mesh(new THREE.IcosahedronGeometry(.8, 0), M(0x3f9a4a, { flatShading: true })); b.position.set(x, 1.4, z); andar2.add(b); });
+  // luz de escritório
+  [[-8, -8], [8, -6], [0, 4], [-10, 5]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff2dd, .7, 16); l.position.set(x, 4.6, z); andar2.add(l); });
+}
+// mesas de atendimento (mesma posição das do terraço, para os robôs usarem o mesmo caminho)
+const monitores2 = [], placas2 = [];
+function desenharPlaca2(i) {
+  const { g, t } = placas2[i], d = ROBOS2[i];
+  g.fillStyle = '#20302a'; g.fillRect(0, 0, 512, 96);
+  g.strokeStyle = '#25d366'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
+  g.fillStyle = corCSS(d.cor); g.fillRect(16, 16, 22, 64);
+  g.fillStyle = '#e8fff1'; g.textAlign = 'center'; g.font = `700 38px ${FONTE}`;
+  g.fillText(d.nome + ' · ' + d.funcao, 270, 62);
+  t.needsUpdate = true;
+}
+MESA_X.forEach((x, i) => {
+  const mad = M(0xf1ede6, { roughness: .6 });
+  c2(2.3, .12, 1.15, mad, x, .95, -10.2); c2(2.3, .82, .06, M(0x20302a), x, .5, -9.66);
+  c2(.08, .9, 1, mad, x - 1.1, .45, -10.2); c2(.08, .9, 1, mad, x + 1.1, .45, -10.2);
+  c2(.7, .1, .65, M(0x1f2a33), x, .55, -11.4); c2(.7, .8, .1, M(0x1f2a33), x, 1, -11.8); c2(.08, .5, .08, M(0x55555f), x, .28, -11.4);
+  c2(.6, .03, .2, M(0xdedede), x + .1, 1.03, -10.05);
+  const mon = new THREE.Group(); mon.position.set(x - .62, 0, -10.35); mon.rotation.y = -.5; andar2.add(mon);
+  caixa(.08, .4, .08, M(0x333340), 0, 1.2, 0, mon); caixa(.5, .03, .3, M(0x55555f), 0, 1.03, 0, mon); caixa(1.04, .64, .05, M(0x0c0c14), 0, 1.62, 0, mon);
+  const tx = texCanvas(320, 190), mt = telaMat(tx.t);
+  tela(.96, .57, mt, 0, 1.62, .03, 0, mon); tela(.96, .57, mt, 0, 1.62, -.03, Math.PI, mon);
+  monitores2.push(tx);
+  const pl = texCanvas(512, 96); placas2.push(pl); desenharPlaca2(i);
+  tela(2, .38, telaMat(pl.t), x, .62, -9.62, 0, andar2);
+});
+// TV com a agenda do dia e painel com os números
+const tv2 = texCanvas(640, 360), painel2 = texCanvas(800, 250);
+c2(5, 2.9, .12, M(0x0a0a10), 8, 2.9, -12.95); tela(4.8, 2.7, telaMat(tv2.t), 8, 2.9, -12.88, 0, andar2);
+c2(7.4, 2.4, .1, M(0x0c0c14), -8, 3.4, -12.95); tela(7.2, 2.25, telaMat(painel2.t), -8, 3.4, -12.89, 0, andar2);
+
+function quebrar(g, txt, x, y, larg, alt, max) {
+  const pal = String(txt || '').split(/\s+/); let linha = '', n = 0;
+  for (const p of pal) {
+    const t = linha ? linha + ' ' + p : p;
+    if (g.measureText(t).width > larg && linha) { g.fillText(linha, x, y + n * alt); linha = p; if (++n >= max) return; } else linha = t;
+  }
+  if (linha && n < max) g.fillText(linha, x, y + n * alt);
+}
+function desenharMonitor2(i) {
+  const { g, t } = monitores2[i], d = ROBOS2[i], r = atend.robos[d.id] || {};
+  g.fillStyle = '#0b141a'; g.fillRect(0, 0, 320, 190);
+  g.fillStyle = '#202c33'; g.fillRect(0, 0, 320, 38);
+  g.fillStyle = '#25d366'; g.font = `600 18px ${FONTE}`; g.fillText('WhatsApp', 12, 26);
+  g.fillStyle = r.status === 'mao' ? '#ffb020' : r.status === 'atendendo' ? '#25d366' : '#8696a0'; g.textAlign = 'right';
+  g.fillText(r.status === 'mao' ? 'chamando o dono' : r.status === 'atendendo' ? 'atendendo' : 'livre', 308, 26); g.textAlign = 'left';
+  if (r.status !== 'livre' && r.ultima) {
+    g.fillStyle = '#e9edef'; g.font = `600 17px ${FONTE}`; g.fillText(r.cliente || 'Cliente', 12, 64);
+    g.fillStyle = '#005c4b'; g.fillRect(10, 76, 300, 100);
+    g.fillStyle = '#e9edef'; g.font = `500 16px ${FONTE}`; quebrar(g, r.ultima, 18, 98, 284, 20, 4);
+  } else { g.fillStyle = '#8696a0'; g.font = `500 17px ${FONTE}`; g.fillText('esperando mensagem…', 12, 110); }
+  t.needsUpdate = true;
+}
+const brl = v => 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function desenharTV2() {
+  const { g, t } = tv2;
+  const gr = g.createLinearGradient(0, 0, 0, 360); gr.addColorStop(0, '#0f3d2e'); gr.addColorStop(1, '#06180f'); g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+  g.fillStyle = '#25d366'; g.font = `700 30px ${FONTE}`; g.fillText('AGENDA DE HOJE', 24, 48);
+  g.fillStyle = '#cfe9dc'; g.font = `500 18px ${FONTE}`; g.textAlign = 'right'; g.fillText(atend.negocio.nome, 616, 46); g.textAlign = 'left';
+  const ag = atend.agenda_hoje || [];
+  if (!ag.length) { g.fillStyle = '#9fc9b5'; g.font = `500 24px ${FONTE}`; g.fillText('Nenhum horário marcado ainda hoje.', 24, 130); }
+  ag.slice(0, 7).forEach((a, k) => {
+    const y = 96 + k * 34;
+    g.fillStyle = k % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)'; g.fillRect(16, y - 24, 608, 32);
+    g.fillStyle = '#fff'; g.font = `700 22px ${FONTE}`; g.fillText(a.hora, 26, y);
+    g.font = `500 21px ${FONTE}`; g.fillText(String(a.cliente).split(' ')[0] + ' · ' + a.servico, 110, y);
+    g.fillStyle = a.status === 'confirmado' ? '#25d366' : '#cfe9dc'; g.textAlign = 'right'; g.fillText(a.profissional + (a.status === 'confirmado' ? ' ✓' : ''), 612, y); g.textAlign = 'left';
+  });
+  const n = atend.numeros || {};
+  g.fillStyle = '#25d366'; g.fillRect(0, 316, 640, 44);
+  g.fillStyle = '#062b16'; g.font = `700 22px ${FONTE}`;
+  g.fillText(`${n.horarios_hoje || 0} horários hoje · ${brl(n.receita_do_dia)} · ${n.confirmados || 0} confirmados`, 24, 346);
+  t.needsUpdate = true;
+}
+function desenharPainel2() {
+  const { g, t } = painel2, n = atend.numeros || {};
+  g.fillStyle = '#071510'; g.fillRect(0, 0, 800, 250);
+  g.strokeStyle = '#25d366'; g.lineWidth = 4; g.strokeRect(6, 6, 788, 238);
+  g.fillStyle = '#9fc9b5'; g.font = `600 24px ${FONTE}`; g.fillText('ATENDIMENTO · marcado hoje pelos robôs', 28, 50);
+  g.fillStyle = '#25d366'; g.font = `700 76px ${FONTE}`; g.fillText(brl(n.receita_agendada), 28, 148);
+  g.fillStyle = '#e8c35a'; g.font = `600 26px ${FONTE}`;
+  g.fillText(`${n.agendados_hoje || 0} horários marcados · ${n.clientes_hoje || 0} clientes atendidos · ${(atend.pendencias || []).length} esperando o dono`, 28, 210);
+  t.needsUpdate = true;
+}
+
+// ----- lugares e cérebro dos robôs do 2º andar -----
+const HUB2 = V(3, -.5);
+const spots2 = [];
+MESA_X.forEach((x, i) => spots2.push({ tipo: 'mesa', dono: i, pos: V(x, -11.35), face: 0, entrada: [V(x + 1.6, -7.6), V(x + 1.6, -11.35)], hy: .6 }));
+[5.7, 7.2, 8.8, 10.3].forEach(x => spots2.push({ tipo: 'sofa', pos: V(x, -5.55), face: Math.PI, entrada: [V(12.5, -2.5), V(12.5, -6.9), V(x, -6.9)], hy: .6 }));
+spots2.push({ tipo: 'cafe', pos: V(15.1, 1), face: Math.PI / 2, entrada: [V(12.8, 1)], hy: 0 });
+spots2.push({ tipo: 'agua', pos: V(15.1, 4), face: Math.PI / 2, entrada: [V(12.8, 4)], hy: 0 });
+[-1, 3].forEach(z => spots2.push({ tipo: 'janela', pos: V(-15.4, z), face: -Math.PI / 2, entrada: [V(-12, z)], hy: 0 }));
+let robos2 = [], rotulos2 = [];
+function cerebro2(r) {
+  if (r.path.length) return;
+  const st = (atend.robos[r.def.id] || {}).status || 'livre';
+  const naMesa = r.spot && r.spot.tipo === 'mesa';
+  if (st !== 'livre' && !naMesa) { r.acao = null; irPara(r, spots2[r.i]); return; }
+  if (st === 'mao' && naMesa) { r.acao = 'Wave'; r.acaoAte = relogio + 1; return; }
+  if (r.acao === 'Wave') r.acao = null;
+  if (st === 'livre' && naMesa) { irPara(r, lazerLivre(spots2)); return; }
+  if (st === 'livre' && relogio > r.proxTroca) { r.proxTroca = relogio + rnd(30, 60); if (Math.random() < .5) irPara(r, lazerLivre(spots2)); }
+}
+function criarRotulos2() {
+  rotulos2 = robos2.map(r => {
+    const el = document.createElement('div'); el.className = 'tag';
+    const dot = document.createElement('i'), nome = document.createElement('span'), val = document.createElement('b');
+    nome.textContent = r.def.nome; val.textContent = r.def.funcao; val.className = 'func';
+    el.append(dot, nome, val); el.style.setProperty('--c', corCSS(r.def.cor)); el.style.display = 'none';
+    el.addEventListener('click', () => abrirFicha2(r.i));
+    camadaRotulos.appendChild(el);
+    return { el };
+  });
+}
+
+// ----- painéis do 2º andar -----
+const legLinhas2 = ROBOS2.map((d, i) => {
+  const b = document.createElement('button'); b.className = 'leg'; b.type = 'button';
+  const bola = document.createElement('span'); bola.className = 'bola'; bola.style.background = corCSS(d.cor);
+  const nome = document.createElement('b'); nome.textContent = d.nome;
+  const f = document.createElement('small'); f.textContent = d.funcao; nome.append(f);
+  const st = document.createElement('span'); st.className = 'estr';
+  const hj = document.createElement('span'); hj.className = 'rec';
+  b.append(bola, nome, st, hj);
+  b.addEventListener('click', () => abrirFicha2(i));
+  $('#legLista2').append(b);
+  return { st, hj };
+});
+function atualizarPendencias(alvo) {
+  const p = atend.pendencias || [];
+  const chave = JSON.stringify(p.map(x => [x.telefone, x.ultima]));
+  if (alvo.dataset.chave === chave) return;          // não reconstrói enquanto o dono digita
+  alvo.dataset.chave = chave;
+  alvo.textContent = '';
+  if (!p.length) { const v = document.createElement('p'); v.className = 'nota'; v.textContent = 'Ninguém esperando. Quando um cliente pedir uma pessoa, aparece aqui.'; alvo.append(v); return; }
+  p.forEach(x => {
+    const box = document.createElement('div'); box.className = 'pend';
+    const t = document.createElement('b'); t.textContent = x.nome;
+    const m = document.createElement('p'); m.textContent = x.ultima;
+    const f = document.createElement('form'); f.className = 'linha';
+    const inp = document.createElement('input'); inp.placeholder = 'Responder como dono…'; inp.setAttribute('aria-label', 'Resposta para ' + x.nome);
+    const env = document.createElement('button'); env.textContent = 'Enviar';
+    f.append(inp, env);
+    f.addEventListener('submit', async ev => { ev.preventDefault(); if (!inp.value.trim()) return; await chamarAPI('/api/atendimento/dono/responder', { telefone: x.telefone, texto: inp.value }); inp.value = ''; });
+    const dev = document.createElement('button'); dev.type = 'button'; dev.className = 'devolver'; dev.textContent = 'Devolver para o robô';
+    dev.addEventListener('click', () => chamarAPI('/api/atendimento/dono/resolver', { telefone: x.telefone }));
+    box.append(t, m, f, dev); alvo.append(box);
+  });
+}
+async function chamarAPI(url, corpo) {
+  if (!wsURL) { $('#simAviso').hidden = false; return null; }
+  try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); return await r.json(); }
+  catch (_) { return null; }
+}
+function atualizarHUD2() {
+  const n = atend.numeros || {};
+  $('#h2Clientes').textContent = n.clientes_hoje || 0;
+  $('#h2Msgs').textContent = `${n.mensagens_hoje || 0} mensagens recebidas`;
+  $('#h2Receita').textContent = brl(n.receita_agendada);
+  $('#h2Marcados').textContent = `${n.agendados_hoje || 0} horários marcados hoje`;
+  $('#h2Agenda').textContent = `${n.horarios_hoje || 0} horários · ${brl(n.receita_do_dia)}`;
+  $('#h2Conf').textContent = `${n.confirmados || 0} confirmados · ${(atend.pendencias || []).length} esperando você`;
+  const b = $('#h2Modo');
+  b.textContent = atend.modo === 'ia' ? 'IA ligada' : atend.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
+  b.classList.toggle('live', atend.modo === 'ia');
+  ROBOS2.forEach((d, i) => { legLinhas2[i].st.textContent = statusAtend(d.id); legLinhas2[i].hj.textContent = `${(atend.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
+  atualizarPendencias($('#pendLista'));
+  if (ficha2Aberta !== null) preencherFicha2();
+  desenharChat();
+}
+let ficha2Aberta = null;
+function abrirFicha2(i) { ficha2Aberta = i; $('#ficha2').hidden = false; if (innerWidth <= 640) { $('#legenda2').hidden = true; $('#simPainel').hidden = true; } preencherFicha2(); }
+$('#fechar2').addEventListener('click', () => { $('#ficha2').hidden = true; ficha2Aberta = null; });
+function preencherFicha2() {
+  const d = ROBOS2[ficha2Aberta], r = atend.robos[d.id] || {};
+  $('#f2Nome').textContent = d.nome; $('#f2Func').textContent = d.funcao + ' · ' + d.corNome;
+  $('#f2Dot').style.background = corCSS(d.cor);
+  $('#f2Status').textContent = statusAtend(d.id); $('#f2Hoje').textContent = (r.hoje || 0) + ' respostas';
+  $('#f2Faz').textContent = d.faz;
+  const lista = $('#f2Eventos'); lista.textContent = '';
+  const nomes = { recebida: 'mensagem', resposta: 'respondeu', agendou: 'marcou', cancelou: 'cancelou', confirmou: 'confirmou', lembrete: 'lembrete', chamou_humano: 'chamou o dono', para_dono: 'para o dono', dono_respondeu: 'dono respondeu', resolvido: 'resolvido' };
+  const evs = (atend.eventos || []).filter(e => e.robo === d.id).slice(0, 8);
+  if (!evs.length) { const li = document.createElement('li'); li.className = 'nota'; li.textContent = 'Nada ainda hoje.'; lista.append(li); }
+  evs.forEach(e => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = `${e.ts} · ${e.cliente} · ${nomes[e.tipo] || e.tipo}`; const p = document.createElement('span'); p.textContent = e.texto; li.append(b, p); lista.append(li); });
+  $('#f2Pend').hidden = d.id !== 'humano';
+  if (d.id === 'humano') atualizarPendencias($('#f2PendLista'));
+}
+
+// ----- simulador de WhatsApp -----
+let simTel = (() => { try { return localStorage.getItem('simTel') || String(Math.floor(Math.random() * 1e6)); } catch (_) { return String(Math.floor(Math.random() * 1e6)); } })();
+function desenharChat() {
+  const box = $('#simMsgs'), msgs = (atend.chat_sim || {})['sim-' + simTel] || [];
+  if (box.dataset.n === String(msgs.length)) return;
+  box.dataset.n = msgs.length; box.textContent = '';
+  if (!msgs.length) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = 'Mande "oi" como se fosse um cliente do salão.'; box.append(p); }
+  msgs.forEach(m => { const b = document.createElement('div'); b.className = 'bolha ' + (m.de === 'cliente' ? 'eu' : 'loja'); b.textContent = m.texto; const h = document.createElement('small'); h.textContent = m.hora; b.append(h); box.append(b); });
+  box.scrollTop = box.scrollHeight;
+}
+$('#simForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const inp = $('#simTexto'), texto = inp.value.trim();
+  if (!texto) return;
+  if (!wsURL) { $('#simAviso').hidden = false; return; }
+  inp.value = ''; $('#simEnviar').disabled = true;
+  const lista = (atend.chat_sim['sim-' + simTel] = atend.chat_sim['sim-' + simTel] || []);
+  lista.push({ de: 'cliente', texto, hora: new Date().toTimeString().slice(0, 5) }); desenharChat();
+  await chamarAPI('/api/atendimento/simulador', { telefone: simTel, nome: $('#simNome').value.trim(), texto });
+  $('#simEnviar').disabled = false; inp.focus();
+});
+$('#simNovo').addEventListener('click', () => { simTel = String(Math.floor(Math.random() * 1e6)); try { localStorage.setItem('simTel', simTel); } catch (_) {} $('#simMsgs').dataset.n = ''; desenharChat(); });
+try { localStorage.setItem('simTel', simTel); } catch (_) {}
+$('#simBtn').addEventListener('click', () => { const p = $('#simPainel'); p.hidden = !p.hidden; if (!p.hidden) { if (innerWidth <= 640) { $('#ficha2').hidden = true; $('#legenda2').hidden = true; } desenharChat(); $('#simTexto').focus(); } });
+$('#simFechar').addEventListener('click', () => { $('#simPainel').hidden = true; });
+$('#leg2Fechar').addEventListener('click', () => { $('#legenda2').hidden = true; $('#leg2Abrir').hidden = false; });
+$('#leg2Abrir').addEventListener('click', () => { $('#legenda2').hidden = false; $('#leg2Abrir').hidden = true; if (innerWidth <= 640) { $('#ficha2').hidden = true; $('#simPainel').hidden = true; } });
+
+// ----- dados: servidor ou exemplo -----
+function iniciarAtendimentoWS(url) {
+  const ws = new WebSocket(url);
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (_) { return; } if (m.tipo === 'atendimento') atend = m; };
+  ws.onclose = () => setTimeout(() => iniciarAtendimentoWS(url), 3000);
+}
+function exemploAtendimento() {   // sem servidor: conversas fictícias para demonstração
+  const roteiros = [
+    ['recepcao', 'Juliana', 'Vocês abrem no sábado?'], ['orcamentos', 'Marcos', 'Quanto custa corte + barba?'],
+    ['agenda', 'Patrícia', 'Tem horário amanhã de tarde pra escova?'], ['agenda', 'Diego', 'Quero trocar meu horário de quinta'],
+    ['lembretes', 'Fernanda', 'Lembrete: hidratação amanhã às 15:00. Confirma?'], ['humano', 'Roberto', 'Quero falar com o dono sobre o último corte'],
+  ];
+  const servs = [['Corte masculino', 45, 'Rui'], ['Escova', 60, 'Carla'], ['Corte + barba', 70, 'Téo'], ['Hidratação', 80, 'Carla']];
+  const n = atend.numeros = { clientes_hoje: 7, mensagens_hoje: 23, agendados_hoje: 4, receita_agendada: 255, horarios_hoje: 6, receita_do_dia: 395, confirmados: 3 };
+  atend.agenda_hoje = [['09:30', 'Carlos', 0], ['10:00', 'Ana', 1], ['11:00', 'Bruno', 2], ['14:00', 'Lívia', 3], ['16:30', 'Paulo', 0], ['18:00', 'Rita', 1]]
+    .map(([h, c, k]) => ({ hora: h, cliente: c, servico: servs[k][0], profissional: servs[k][2], status: Math.random() < .5 ? 'confirmado' : 'marcado', preco: servs[k][1] }));
+  setInterval(() => {
+    const [rid, cli, txt] = roteiros[Math.floor(Math.random() * roteiros.length)];
+    const r = atend.robos[rid];
+    if (rid === 'humano') { r.status = 'mao'; r.cliente = cli; r.ultima = txt; atend.pendencias = [{ telefone: 'exemplo', nome: cli, ultima: txt }];
+      setTimeout(() => { r.status = 'livre'; atend.pendencias = []; }, 30000); }
+    else { r.status = 'atendendo'; r.cliente = cli; r.ultima = txt; setTimeout(() => { if (r.ultima === txt) r.status = 'livre'; }, 25000); }
+    r.hoje = (r.hoje || 0) + 1; n.mensagens_hoje += 2;
+    if (rid === 'agenda' && Math.random() < .6) { n.agendados_hoje++; n.receita_agendada += 60; }
+    atend.eventos.unshift({ ts: new Date().toTimeString().slice(0, 5), robo: rid, tipo: 'resposta', cliente: cli, texto: txt });
+    atend.eventos.length = Math.min(atend.eventos.length, 30);
+  }, 7000);
+}
+if (wsURL) iniciarAtendimentoWS(wsURL.replace(/\/ws$/, '/ws/atendimento')); else exemploAtendimento();
+window.escritorio.atendimento = () => atend;   // para conferir pelo console do navegador
+
+// ----- elevador -----
+let andarAtual = 1, elevadorAte = 0, legenda1Visivel = null;
+const fundo1 = scene.background, neblina1 = scene.fog.color.getHex();
+const fundo2 = (() => { const { g, t } = texCanvas(16, 256); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0d1b2a'); gr.addColorStop(1, '#1d3a3a'); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); return t; })();
+scene.add(lua.target);
+function irAoAndar(n, instantaneo) {
+  if (n === andarAtual) return;
+  const dy = n === 2 ? ANDAR2_Y : -ANDAR2_Y;
+  andarAtual = n;
+  if (instantaneo) { controls.target.y += dy; camera.position.y += dy; }
+  else { elevadorDy = dy; elevadorMovido = 0; elevadorAte = relogio + 1.4; }
+  lua.position.y += dy; lua.target.position.y += dy;
+  scene.background = n === 2 ? fundo2 : fundo1; scene.fog.color.setHex(n === 2 ? 0x1a2a2e : neblina1);
+  const um = n === 1;
+  if (!um) {                                   // saindo do terraço: guarda a legenda e fecha os painéis de lá
+    legenda1Visivel = !$('#legenda').hidden;
+    ['#hud', '#legenda', '#legAbrir', '#tvBtn', '#tvPainel', '#ficha'].forEach(q => { $(q).hidden = true; });
+    fichaAberta = null; seguindo = null;
+    $('#hud2').hidden = false; $('#simBtn').hidden = false;
+    $('#legenda2').hidden = innerWidth <= 640; $('#leg2Abrir').hidden = !$('#legenda2').hidden;
+  } else {
+    $('#hud').hidden = false; $('#tvBtn').hidden = false;
+    $('#legenda').hidden = !legenda1Visivel; $('#legAbrir').hidden = !!legenda1Visivel;
+    ['#hud2', '#legenda2', '#leg2Abrir', '#simBtn', '#simPainel', '#ficha2'].forEach(q => { $(q).hidden = true; });
+    ficha2Aberta = null;
+  }
+  document.querySelectorAll('#elevador button').forEach(b => { b.classList.toggle('sel', +b.dataset.andar === n); b.setAttribute('aria-pressed', String(+b.dataset.andar === n)); });
+  $('#hint').textContent = um ? 'Arraste para girar · role para zoom · clique num robô para ver a ficha' : 'Atendimento de WhatsApp · clique num robô para ver o que ele faz';
+  try { history.replaceState(null, '', um ? location.pathname + location.search : location.pathname + location.search + '#atendimento'); } catch (_) {}
+}
+let elevadorDy = 0, elevadorMovido = 0;
+function animarElevador() {
+  if (!elevadorDy) return;
+  const resta = Math.max(0, elevadorAte - relogio), f = 1 - resta / 1.4;
+  const alvo = elevadorDy * (f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2);
+  const passo = alvo - elevadorMovido; elevadorMovido = alvo;
+  controls.target.y += passo; camera.position.y += passo;
+  if (resta === 0) elevadorDy = 0;
+}
+document.querySelectorAll('#elevador button').forEach(b => b.addEventListener('click', () => irAoAndar(+b.dataset.andar)));
+addEventListener('hashchange', () => irAoAndar(location.hash === '#atendimento' ? 2 : 1));
+
 // ================= laço principal =================
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
-let acc = { hud: 1, mon: 1, tv: 1, fl: 1 };
+let acc = { hud: 1, mon: 1, tv: 1, fl: 1, tv2: 1 };
 function loop() {
   const dt = Math.min(clock.getDelta(), .05);
   relogio += dt;
   robos.forEach(r => { cerebro(r); animarRobo(r, dt); });
+  robos2.forEach(r => { cerebro2(r); animarRobo(r, dt); });
+  animarElevador();
   if (seguindo !== null) { const p = robos[seguindo].root.position; controls.target.lerp(tmp.set(p.x, .8, p.z), .08); }
   controls.update();
   agua.t.offset.x += dt * .02; agua.t.offset.y += dt * .013;
   brilhoTV.intensity = .45 + Math.sin(relogio * 7) * .08;
   for (const k in acc) acc[k] += dt;
-  if (acc.hud > .5) { acc.hud = 0; atualizarHUD(); desenharPainel(); }
-  if (acc.mon > .5) { acc.mon = 0; monitores.forEach((_, i) => desenharMonitor(i)); }
+  if (acc.hud > .5) { acc.hud = 0; atualizarHUD(); desenharPainel(); atualizarHUD2(); desenharPainel2(); }
+  if (acc.mon > .5) { acc.mon = 0; monitores.forEach((_, i) => desenharMonitor(i)); monitores2.forEach((_, i) => desenharMonitor2(i)); }
+  if (acc.tv2 > 1) { acc.tv2 = 0; desenharTV2(); }
   if (acc.tv > .08) { if (tvModo === 'sim') desenharTV(acc.tv); acc.tv = 0; }
   if (acc.fl > .14) { acc.fl = 0; fliperamas.forEach((_, i) => desenharFliper(i, relogio)); }
   renderer.render(scene, camera);
   if (ytObj.visible) cssRenderer.render(cssScene, camera);
-  robos.forEach((r, i) => {
+  const rotular = (lista, tags, andar) => lista.forEach((r, i) => {
+    const el = tags[i] && tags[i].el;
+    if (!el) return;
     tmp.copy(r.root.position); tmp.y += 4.9 * ESCALA; tmp.project(camera);
-    const el = rotulos[i].el;
-    if (tmp.z > 1) { el.style.display = 'none'; return; }
+    if (tmp.z > 1 || andar !== andarAtual) { el.style.display = 'none'; return; }
     el.style.display = '';
     el.style.transform = `translate(-50%,-100%) translate(${(tmp.x + 1) / 2 * innerWidth}px, ${(1 - tmp.y) / 2 * innerHeight}px)`;
   });
+  rotular(robos, rotulos, 1); rotular(robos2, rotulos2, 2);
   requestAnimationFrame(loop);
 }
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { desenharPainel(); monitores.forEach((_, i) => desenharMonitor(i)); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { desenharPainel(); monitores.forEach((_, i) => desenharMonitor(i)); placas2.forEach((_, i) => desenharPlaca2(i)); });
+if (location.hash === '#atendimento') irAoAndar(2, true);
 loop();
 // carrega o modelo 3D embutido e cria os robôs
 try {
@@ -1043,6 +1463,9 @@ try {
     robos = ROBOS.map((d, i) => criarRobo(d, i, gltf));
     robos.forEach(r => colocar(r, estado[r.def.id].aberto ? spots[r.i] : lazerLivre()));
     criarRotulos();
+    robos2 = ROBOS2.map((d, i) => { const r = criarRobo(d, i, gltf, 2); r.base = ANDAR2_Y; r.hub = HUB2; return r; });
+    robos2.forEach(r => colocar(r, lazerLivre(spots2)));
+    criarRotulos2();
   }, err => { $('#hint').textContent = 'Não foi possível carregar o modelo dos robôs.'; console.error(err); });
 } catch (err) { $('#hint').textContent = 'Modelo dos robôs não encontrado (modelos/robo-modelo.js).'; console.error(err); }
 }
