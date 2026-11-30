@@ -53,8 +53,19 @@ class Agenda:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, telefone TEXT NOT NULL, enviado_em TEXT NOT NULL, como TEXT
             );
             CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT);
+            CREATE TABLE IF NOT EXISTS lista_espera (               -- "me avisa se abrir um horário"
+                id INTEGER PRIMARY KEY AUTOINCREMENT, telefone TEXT NOT NULL, nome TEXT, servico TEXT NOT NULL,
+                data TEXT NOT NULL, periodo TEXT NOT NULL DEFAULT 'qualquer', profissional TEXT,
+                criado_em TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'esperando',   -- esperando | avisado | marcou | expirou
+                avisado_em TEXT, oferta TEXT
+            );
             """
         )
+        colunas = {r[1] for r in self.con.execute("PRAGMA table_info(agendamentos)")}
+        for col, tipo in (("sinal", "REAL NOT NULL DEFAULT 0"), ("sinal_pago", "INTEGER NOT NULL DEFAULT 0"), ("origem", "TEXT")):
+            if col not in colunas:                  # bancos antigos: colunas novas
+                self.con.execute(f"ALTER TABLE agendamentos ADD COLUMN {col} {tipo}")
+        self.con.commit()
 
     # ---------- catálogo ----------
     def servico(self, sid: str) -> dict:
@@ -122,7 +133,14 @@ class Agenda:
         return out
 
     # ---------- ações ----------
-    def agendar(self, telefone: str, nome: str, sid: str, data: str, hora: str, profissional: str = "") -> dict:
+    def sinal_para(self, preco: float) -> float:
+        """Sinal por Pix (negocio.json: pix_chave, sinal_percentual, sinal_a_partir_de). 0 = sem sinal."""
+        pct = float(self.neg.get("sinal_percentual") or 0)
+        if not (self.neg.get("pix_chave") or "").strip() or pct <= 0 or preco < float(self.neg.get("sinal_a_partir_de") or 0):
+            return 0.0
+        return round(preco * pct / 100, 2)
+
+    def agendar(self, telefone: str, nome: str, sid: str, data: str, hora: str, profissional: str = "", origem: str = "") -> dict:
         s = self.servico(sid)
         livres = {x["hora"]: x["profissionais"] for x in self.horarios_livres(data, sid, profissional)}
         if hora not in livres:
@@ -132,8 +150,10 @@ class Agenda:
         fim = ini + timedelta(minutes=s["duracao"])
         with self.trava:
             cur = self.con.execute(
-                "INSERT INTO agendamentos (telefone, nome, servico, profissional, inicio, fim, preco, criado_em) VALUES (?,?,?,?,?,?,?,?)",
-                (telefone, nome.strip() or "Cliente", sid, prof, ini.strftime(FMT), fim.strftime(FMT), s["preco"], self.agora().strftime(FMT)))
+                "INSERT INTO agendamentos (telefone, nome, servico, profissional, inicio, fim, preco, criado_em, sinal, origem)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (telefone, nome.strip() or "Cliente", sid, prof, ini.strftime(FMT), fim.strftime(FMT), s["preco"], self.agora().strftime(FMT),
+                 self.sinal_para(s["preco"]), origem or None))
             self.con.commit()
             return self.por_id(cur.lastrowid)
 
@@ -373,6 +393,28 @@ class Agenda:
             voltaram = q("""SELECT COUNT(DISTINCT r.telefone) FROM retornos r JOIN agendamentos g ON g.telefone = r.telefone
                             AND g.criado_em > r.enviado_em AND g.status != 'cancelado'
                             WHERE r.enviado_em >= ? AND r.enviado_em < ?""", a2, b2)[0]
+            confirmados = q("SELECT COUNT(*), COALESCE(SUM(preco), 0) FROM agendamentos WHERE status = 'confirmado' AND lembrete = 1 "
+                            "AND inicio >= ? AND inicio < ?", a2, b2)
+            val_voltaram = q("""SELECT COALESCE(SUM(g.preco), 0) FROM agendamentos g WHERE g.status != 'cancelado'
+                                AND g.criado_em >= ? AND g.criado_em < ? AND EXISTS (SELECT 1 FROM retornos r WHERE r.telefone = g.telefone
+                                AND r.enviado_em < g.criado_em AND (r.como IS NULL OR r.como = '') AND r.enviado_em >= ?)""",
+                             a2, b2, (ini - timedelta(days=30)).strftime(FMT))[0]
+            vagas = q("SELECT COUNT(*), COALESCE(SUM(preco), 0) FROM agendamentos WHERE origem = 'lista_espera' AND status != 'cancelado' "
+                      "AND criado_em >= ? AND criado_em < ?", a2, b2)
+            seq = self.con.execute("SELECT telefone, ts, de FROM mensagens WHERE de != 'sistema' AND ts >= ? AND ts < ? ORDER BY telefone, id",
+                                   (a, b)).fetchall()
+        # taxa de resposta: mensagem do cliente seguida de resposta (robô ou você) na mesma conversa
+        pendente, respondidas, tempos = {}, 0, []
+        total_cli = 0
+        for tel, ts, de in seq:
+            if de == "cliente":
+                total_cli += 1
+                pendente.setdefault(tel, ts)
+            elif tel in pendente:
+                respondidas += 1
+                t0 = datetime.strptime(pendente.pop(tel), "%Y-%m-%d %H:%M:%S")
+                tempos.append((datetime.strptime(ts, "%Y-%m-%d %H:%M:%S") - t0).total_seconds())
+        grupos = respondidas + len(pendente)
         fora = 0
         for ts in horas_msgs:
             dt = datetime.strptime(ts, "%Y-%m-%d %H:%M:%S")
@@ -382,7 +424,119 @@ class Agenda:
         return {"clientes": clientes, "mensagens": recebidas, "respostas": respostas, "audios": audios,
                 "chamou_voce": chamou, "fora_do_horario": fora, "minutos_economizados": respostas * 2,
                 "horarios": marc[0], "receita": round(marc[1], 2), "cancelados": canc,
-                "convites_retorno": convites, "voltaram": voltaram}
+                "convites_retorno": convites, "voltaram": voltaram,
+                "taxa_resposta": round(100 * respondidas / grupos) if grupos else None, "sem_resposta": len(pendente),
+                "tempo_resposta_s": round(sorted(tempos)[len(tempos) // 2]) if tempos else None,
+                "confirmados": confirmados[0], "valor_confirmados": round(confirmados[1], 2),
+                "valor_voltaram": round(val_voltaram, 2), "vagas_preenchidas": vagas[0], "valor_vagas": round(vagas[1], 2),
+                "garantido": round(confirmados[1] + val_voltaram + vagas[1], 2)}
+
+    def proxima_abertura(self) -> datetime | None:
+        agora = self.agora()
+        for i in range(8):
+            e = self.expediente(agora + timedelta(days=i))
+            if e and e[0] > agora:
+                return e[0]
+        return None
+
+    def prazo_do_dono(self) -> str:
+        """O que dizer ao cliente sobre quando a equipe responde."""
+        if self.aberto_agora():
+            return f"em até {self.neg.get('espera_dono_minutos', 10)} minutos"
+        p = self.proxima_abertura()
+        if not p:
+            return "assim que possível"
+        dia = "hoje" if p.date() == self.agora().date() else ("amanhã" if p.date() == (self.agora() + timedelta(days=1)).date()
+                                                            else NOMES_DIAS[p.weekday()])
+        return f"assim que abrirmos ({dia} às {p:%H:%M})"
+
+    # ---------- conversas sem resposta ----------
+    def conversas_paradas(self, minutos: int = 5) -> list[dict]:
+        """Clientes cuja última mensagem ficou sem resposta há mais de N minutos (nas últimas 24 h)."""
+        agora = self.agora()
+        limite = (agora - timedelta(minutes=minutos)).strftime("%Y-%m-%d %H:%M:%S")
+        desde = (agora - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+        with self.trava:
+            rows = self.con.execute(
+                """SELECT m.telefone, m.ts, m.texto, m.nome FROM mensagens m
+                   JOIN (SELECT telefone, MAX(id) AS ultimo FROM mensagens WHERE de != 'sistema' AND ts >= ? GROUP BY telefone) u
+                     ON m.id = u.ultimo
+                   WHERE m.de = 'cliente' AND m.ts <= ? ORDER BY m.ts""", (desde, limite)).fetchall()
+            out = []
+            for r in rows:
+                nome = r["nome"] or (self.con.execute("SELECT nome FROM mensagens WHERE telefone = ? AND nome IS NOT NULL AND nome != '' "
+                                                      "ORDER BY id DESC LIMIT 1", (r["telefone"],)).fetchone() or [""])[0]
+                pausada = self.con.execute("SELECT pausada FROM conversas WHERE telefone = ?", (r["telefone"],)).fetchone()
+                minutos_parado = int((agora - datetime.strptime(r["ts"], "%Y-%m-%d %H:%M:%S")).total_seconds() // 60)
+                out.append({"telefone": r["telefone"], "nome": nome or "", "desde": r["ts"][11:16], "minutos": minutos_parado,
+                            "ultima": r["texto"][:120], "com_voce": bool(pausada and pausada[0])})
+        return out
+
+    # ---------- lista de espera ----------
+    def entrar_lista_espera(self, telefone: str, nome: str, sid: str, data: str, periodo: str = "qualquer", profissional: str = "") -> dict:
+        self.servico(sid)
+        if data < self.agora().strftime("%Y-%m-%d"):
+            raise ErroAgenda("Essa data já passou.")
+        periodo = periodo if periodo in ("manha", "tarde", "noite", "qualquer") else "qualquer"
+        with self.trava:
+            ja = self.con.execute("SELECT id FROM lista_espera WHERE telefone = ? AND servico = ? AND data = ? AND status = 'esperando'",
+                                  (telefone, sid, data)).fetchone()
+            if ja:
+                return {"id": ja[0], "ja_estava": True}
+            cur = self.con.execute("INSERT INTO lista_espera (telefone, nome, servico, data, periodo, profissional, criado_em) VALUES (?,?,?,?,?,?,?)",
+                                   (telefone, nome or "", sid, data, periodo, profissional or "", self.agora().strftime(FMT)))
+            self.con.commit()
+            return {"id": cur.lastrowid, "data": data, "periodo": periodo, "servico": self.servico(sid)["nome"]}
+
+    def vagas_para_lista(self) -> list[dict]:
+        """Quem está na lista de espera e agora tem um horário livre no período que pediu (uma oferta por pessoa)."""
+        hoje = self.agora().strftime("%Y-%m-%d")
+        faixas = {"manha": ("00:00", "11:59"), "tarde": ("12:00", "17:59"), "noite": ("18:00", "23:59"), "qualquer": ("00:00", "23:59")}
+        with self.trava:
+            self.con.execute("UPDATE lista_espera SET status = 'expirou' WHERE status IN ('esperando', 'avisado') AND data < ?", (hoje,))
+            self.con.commit()
+            fila = self.con.execute("SELECT * FROM lista_espera WHERE status = 'esperando' ORDER BY id").fetchall()
+        out, ofertados = [], set()
+        for e in fila:
+            try:
+                livres = self.horarios_livres(e["data"], e["servico"], e["profissional"] or "")
+            except ErroAgenda:
+                continue
+            a, b = faixas.get(e["periodo"], faixas["qualquer"])
+            for h in livres:
+                chave = (e["data"], h["hora"])
+                if a <= h["hora"] <= b and chave not in ofertados:
+                    ofertados.add(chave)
+                    out.append({**dict(e), "hora": h["hora"], "servico_nome": self.servico(e["servico"])["nome"],
+                                "profissional_livre": h["profissionais"][0]})
+                    break
+        return out
+
+    def marcar_lista(self, eid: int, status: str, oferta: str = ""):
+        with self.trava:
+            self.con.execute("UPDATE lista_espera SET status = ?, avisado_em = COALESCE(avisado_em, ?), oferta = COALESCE(NULLIF(?, ''), oferta) "
+                             "WHERE id = ?", (status, self.agora().strftime(FMT), oferta, eid))
+            self.con.commit()
+
+    def lista_espera_ativa(self) -> list[dict]:
+        with self.trava:
+            rows = self.con.execute("SELECT * FROM lista_espera WHERE status IN ('esperando', 'avisado') ORDER BY data, id").fetchall()
+        return [dict(r) for r in rows]
+
+    # ---------- sinal por Pix ----------
+    def sinais_pendentes(self) -> list[dict]:
+        with self.trava:
+            rows = self.con.execute("SELECT * FROM agendamentos WHERE sinal > 0 AND sinal_pago = 0 AND status != 'cancelado' AND inicio >= ? "
+                                    "ORDER BY inicio", (self.agora().strftime(FMT),)).fetchall()
+        return [self._fmt(r) for r in rows]
+
+    def marcar_sinal(self, aid: int, pago: bool = True) -> dict:
+        with self.trava:
+            cur = self.con.execute("UPDATE agendamentos SET sinal_pago = ? WHERE id = ?", (1 if pago else 0, int(aid)))
+            self.con.commit()
+        if not cur.rowcount:
+            raise ErroAgenda("Horário não encontrado.")
+        return self.por_id(int(aid))
 
     def aberto_agora(self) -> bool:
         agora = self.agora()

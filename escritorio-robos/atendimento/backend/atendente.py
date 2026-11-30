@@ -40,6 +40,23 @@ PROMETEU_CHAMAR = ("vou chamar", "vou transferir", "transferindo", "vou passar p
                    "alguem da equipe vai", "nossa equipe vai", "vou acionar", "ja chamei", "ja avisei")
 
 
+FRUSTRACAO = ("nao entende", "nao entendeu", "nao esta entendendo", "robo burro", "que robo", "esse robo", "maquina burra",
+              "absurdo", "ridiculo", "palhacada", "pessimo", "horrivel", "procon", "reclame aqui", "reclameaqui", "processar",
+              "falta de respeito", "descaso", "ninguem responde", "ninguem me responde", "ja falei", "ja disse", "de novo isso",
+              "nao resolve", "nao resolveu", "inutil", "que saco", "to irritad", "estou irritad", "nao aguento", "vergonha")
+
+
+def irritado(texto: str, anteriores: list[str]) -> bool:
+    """Sinais de que o cliente perdeu a paciência: palavras de irritação, a mesma mensagem repetida, ou gritando."""
+    t = normal(texto)
+    if any(p in t for p in FRUSTRACAO):
+        return True
+    if len(t) >= 4 and anteriores[-2:].count(t) >= 1 and len(anteriores) >= 1 and anteriores[-1] == t:
+        return True                                   # mandou a mesma coisa duas vezes seguidas
+    letras = [c for c in texto if c.isalpha()]
+    return len(letras) >= 12 and sum(c.isupper() for c in letras) / len(letras) > 0.8 and ("!" in texto or "?" in texto)
+
+
 def pede_pessoa(texto: str) -> bool:
     t = normal(texto)
     return any(p in t for p in PEDE_PESSOA)
@@ -86,6 +103,14 @@ FERRAMENTAS = [
     {"name": "confirmar_presenca", "strict": True,
      "description": "Registra que o cliente confirmou que vai comparecer a um horário dele.",
      "input_schema": _esquema({"agendamento_id": {"type": "integer"}})},
+    {"name": "entrar_lista_espera", "strict": True,
+     "description": ("Coloca o cliente na lista de espera de um dia, quando não há horário livre que sirva para ele. "
+                     "Se abrir uma vaga (alguém cancelar), ele é avisado na hora. Ofereça isso quando o dia que ele quer estiver cheio."),
+     "input_schema": _esquema({
+         "servico_id": {"type": "string"},
+         "data": {"type": "string", "description": "AAAA-MM-DD"},
+         "periodo": {"type": "string", "enum": ["manha", "tarde", "noite", "qualquer"]},
+         "profissional": {"type": "string", "description": "Nome, ou vazio para qualquer um."}})},
     {"name": "chamar_humano", "strict": True,
      "description": ("Passa a conversa para o dono do salão. Use para reclamações, pedidos fora do comum, "
                      "dúvidas que as informações não respondem, ou quando o cliente pedir para falar com uma pessoa."),
@@ -93,7 +118,7 @@ FERRAMENTAS = [
 ]
 ROBO_DA_FERRAMENTA = {"listar_servicos": "orcamentos", "horarios_livres": "agenda", "agendar": "agenda",
                       "meus_agendamentos": "agenda", "cancelar_agendamento": "agenda",
-                      "confirmar_presenca": "lembretes", "chamar_humano": "humano"}
+                      "confirmar_presenca": "lembretes", "entrar_lista_espera": "agenda", "chamar_humano": "humano"}
 
 
 def ler_conhecimento(pasta=None) -> str:
@@ -130,8 +155,11 @@ Como atender:
 - Nunca fale de horários ou dados de outros clientes.
 - Assuntos sem relação com o salão: responda com gentileza que só pode ajudar com o atendimento do salão.
 
-Quando chamar uma pessoa da equipe (ferramenta chamar_humano) - só nestes casos:
-- o cliente pediu para falar com uma pessoa e insistiu mesmo depois de você oferecer ajuda;
+- Dia cheio: ofereça outro dia ou a lista de espera (entrar_lista_espera); se abrir vaga, ele é avisado.
+- Sinal: se o agendamento voltar com "sinal" maior que zero, informe o valor e a chave Pix e peça para mandar o comprovante aqui.
+
+Quando chamar uma pessoa da equipe (ferramenta chamar_humano):
+- o cliente pediu para falar com uma pessoa: chame na hora, sem insistir em resolver sozinha;
 - reclamação séria, pedido de reembolso ou problema com um serviço já feito (acolha primeiro, depois chame);
 - algo que precisa de decisão do dono: preço especial, evento ou grupo, orçamento que depende de foto;
 - você não tem a informação e o cliente quer a resposta da equipe.
@@ -167,6 +195,9 @@ class Atendente:
         self.erro_ia = None                    # problema ao ligar a IA (ex.: chave recusada)
         self.ultimo_erro = None                # último erro numa conversa: {"hora", "texto"}
         self.contexto: dict = {}               # telefone -> nota para a próxima resposta (ex.: acompanhamento de orçamento)
+        self.botoes: dict = {}                 # telefone -> botões que vão junto com a próxima resposta
+        self.ofertas_vaga: dict = {}           # telefone -> vaga oferecida da lista de espera
+        self.ultimas: dict = {}                # telefone -> últimas mensagens (para notar repetição)
         self.ligar_ia(usar_ia)
         self.sistema = self.instrucoes(neg)
 
@@ -222,17 +253,22 @@ class Atendente:
             self.aviso("humano", "para_dono", telefone, nome, texto)
             if telefone not in self.avisou_espera:     # responde uma vez para o cliente não ficar no vácuo
                 self.avisou_espera.add(telefone)
-                return "Já chamei a equipe 🙂 Em instantes alguém te responde por aqui."
+                return f"Já chamei a equipe 🙂 Alguém te responde por aqui {self.ag.prazo_do_dono()}."
             return None
         nota = self.contexto.pop(telefone, "")
+        anteriores = self.ultimas.get(telefone, [])
+        self.ultimas[telefone] = (anteriores + [normal(texto)])[-4:]
         if pede_pessoa(texto):
             n = self.pedidos_pessoa[telefone] = self.pedidos_pessoa.get(telefone, 0) + 1
-            sem_ia = not (self.cliente or self.compat)
-            if sem_ia or n >= 2 or self.neg.get("chamar_dono_na_primeira_vez"):
-                # insistiu (ou não há IA): chama o dono sem depender da IA
+            if not self.neg.get("tentar_resolver_antes") or n >= 2 or not (self.cliente or self.compat):
+                # pediu uma pessoa: chama na hora (é a maior reclamação sobre robôs: não deixar falar com gente)
                 return self.chamar_dono(telefone, nome, f"Cliente pediu uma pessoa: \"{texto[:120]}\"")
-            nota = nota + (" O cliente pediu para falar com uma pessoa. Ofereça ajuda primeiro, com simpatia: você resolve quase tudo. "
-                    "Se ele insistir, use chamar_humano.")
+            nota = nota + (" O cliente pediu para falar com uma pessoa. Ofereça ajuda uma vez, com simpatia; se ele repetir, use chamar_humano.")
+        if irritado(texto, anteriores):
+            return self.chamar_dono(telefone, nome, f"Cliente parece irritado: \"{texto[:120]}\"", irritado=True)
+        vaga = self._resposta_a_vaga(telefone, nome, texto)
+        if vaga:
+            return vaga
         # resposta rápida a um lembrete ("sim" / "cancelar") sem gastar IA
         rapido = self._resposta_ao_lembrete(telefone, nome, texto)
         if rapido:
@@ -267,11 +303,15 @@ class Atendente:
         print(f"[{hora}] ERRO DA IA: {texto}")
         self.aviso("humano", "erro_ia", telefone, nome, texto[:300])
 
-    def chamar_dono(self, telefone, nome, motivo) -> str:
+    def chamar_dono(self, telefone, nome, motivo, irritado: bool = False) -> str:
         self.ag.pausar(telefone, True)
         self.avisou_espera.add(telefone)
-        self.aviso("humano", "chamou_humano", telefone, nome, motivo)
-        resp = "Claro! Já chamei a equipe e alguém te responde por aqui em instantes 🙂"
+        prazo = self.ag.prazo_do_dono()
+        self.aviso("humano", "chamou_humano", telefone, nome, f"{motivo} (prometido: {prazo})")
+        if irritado:
+            resp = f"Desculpe pelo transtorno 🙏 Já chamei uma pessoa da equipe para falar com você. Ela te responde por aqui {prazo}."
+        else:
+            resp = f"Claro! Já chamei uma pessoa da equipe. Ela te responde por aqui {prazo} 🙂"
         self.aviso("humano", "resposta", telefone, nome, resp)
         return resp
 
@@ -294,14 +334,49 @@ class Atendente:
         pend = self.ag.aguardando_confirmacao(telefone)
         if not pend:
             return None
-        if t in ("sim", "s", "confirmo", "confirmado", "confirmar", "vou sim", "ok", "pode confirmar"):
+        if t in ("preciso remarcar", "remarcar", "quero remarcar", "trocar horario", "mudar horario", "outro horario", "outro dia"):
+            if self.cliente or self.compat:
+                self.contexto[telefone] = (self.contexto.get(telefone, "") + f" O cliente quer REMARCAR o horário id {pend['id']} "
+                                           f"({pend['servico_nome']} {pend['quando']} com {pend['profissional']}). Pergunte o melhor dia, "
+                                           "ofereça horários (horarios_livres) e, quando ele escolher, cancele o antigo e marque o novo.").strip()
+                return None
+            self.ag.cancelar(telefone, pend["id"])
+            self.aviso("lembretes", "cancelou", telefone, nome, f"{pend['servico_nome']} {pend['quando']} (para remarcar)")
+            self.estado_demo[telefone] = {"passo": "servico"}
+            return ("Sem problema! Liberei o horário de " + pend["quando"] + ". Qual serviço vamos marcar?\n"
+                    + "\n".join(f"{i} - {s['nome']} ({moeda(s['preco'])})" for i, s in enumerate(self.neg["servicos"], 1)))
+        if t in ("sim", "s", "confirmo", "confirmado", "confirmar", "vou sim", "ok", "pode confirmar", "confirmo presenca"):
             self.ag.confirmar(telefone, pend["id"])
             self.aviso("lembretes", "confirmou", telefone, nome, f"{pend['servico_nome']} {pend['quando']}")
             return f"Perfeito, {pend['nome'].split()[0]}! Presença confirmada: {pend['servico_nome']} {pend['quando']}. Até lá! ✂️"
-        if t in ("cancelar", "cancela", "nao vou", "nao posso", "desmarcar"):
+        if t in ("cancelar", "cancela", "nao vou", "nao posso", "desmarcar", "cancelar horario"):
             self.ag.cancelar(telefone, pend["id"])
             self.aviso("lembretes", "cancelou", telefone, nome, f"{pend['servico_nome']} {pend['quando']}")
             return f"Tudo bem, cancelei seu horário de {pend['quando']}. Quando quiser remarcar é só mandar uma mensagem."
+        return None
+
+    def _resposta_a_vaga(self, telefone, nome, texto) -> str | None:
+        """O cliente respondeu ao aviso de vaga da lista de espera."""
+        of = self.ofertas_vaga.get(telefone)
+        if not of:
+            return None
+        t = normal(texto)
+        if t in ("quero esse horario", "quero", "sim", "s", "pode marcar", "quero sim", "marca", "pode ser"):
+            self.ofertas_vaga.pop(telefone, None)
+            try:
+                a = self.ag.agendar(telefone, of["nome"] or nome or "Cliente", of["servico"], of["data"], of["hora"],
+                                    of.get("profissional") or "", origem="lista_espera")
+            except ErroAgenda:
+                return "Poxa, alguém acabou de pegar esse horário 😕 Quer que eu veja outras opções? É só me dizer o dia."
+            self.ag.marcar_lista(of["id"], "marcou")
+            self.aviso("agenda", "agendou", telefone, a["nome"], f"{a['servico_nome']} {a['quando']} com {a['profissional']} "
+                                                                 f"({moeda(a['preco'])}) · vaga da lista de espera")
+            extra = f" Para garantir, o sinal é de {moeda(a['sinal'])} pelo Pix {self.neg.get('pix_chave')}; mande o comprovante aqui." if a.get("sinal") else ""
+            return f"Marcado! ✅ {a['servico_nome']} {a['quando']} com {a['profissional']}.{extra}"
+        if t in ("nao", "nao obrigado", "nao, obrigado", "agora nao", "nao quero"):
+            self.ofertas_vaga.pop(telefone, None)
+            self.ag.marcar_lista(of["id"], "expirou")
+            return "Tudo bem! Se quiser outro horário, é só me chamar 🙂"
         return None
 
     # ---------------- modo IA ----------------
@@ -318,7 +393,11 @@ class Atendente:
                 a = self.ag.agendar(telefone, entrada["nome_cliente"] or nome, entrada["servico_id"], entrada["data"],
                                     entrada["hora"], entrada.get("profissional", ""))
                 self.aviso("agenda", "agendou", telefone, a["nome"], f"{a['servico_nome']} {a['quando']} com {a['profissional']} ({moeda(a['preco'])})")
-                out = a
+                out = {**a, "pix_chave": self.neg.get("pix_chave", "") if a.get("sinal") else ""}
+            elif ferramenta == "entrar_lista_espera":
+                out = self.ag.entrar_lista_espera(telefone, nome, entrada["servico_id"], entrada["data"], entrada.get("periodo", "qualquer"),
+                                                  entrada.get("profissional", ""))
+                self.aviso("agenda", "ferramenta", telefone, nome, f"Entrou na lista de espera de {entrada['data']}")
             elif ferramenta == "meus_agendamentos":
                 out = self.ag.do_cliente(telefone)
             elif ferramenta == "cancelar_agendamento":
@@ -482,6 +561,8 @@ class Atendente:
                 a = self.ag.agendar(telefone, st["nome"], st["servico"], st["data"], st["hora"])
                 self.aviso("agenda", "agendou", telefone, a["nome"], f"{a['servico_nome']} {a['quando']} com {a['profissional']} ({moeda(a['preco'])})")
                 resp = f"Marcado! ✅ {a['servico_nome']} {a['quando']} com {a['profissional']}. Te mando um lembrete na véspera."
+                if a.get("sinal"):
+                    resp += f" Para garantir o horário, o sinal é de {moeda(a['sinal'])} pelo Pix {self.neg.get('pix_chave')}. Mande o comprovante aqui 🙂"
             except ErroAgenda as e:
                 resp = f"{e} Responda 2 para escolher outro."
             st = {"passo": "menu"}
@@ -505,6 +586,7 @@ class Atendente:
         if resp is None:
             resp, st = self._menu(nome), {"passo": "menu"}
         self.estado_demo[telefone] = st
+        self._botoes_demo(telefone, st)
         self.aviso(robo, "resposta", telefone, nome, resp)
         return resp
 
@@ -512,3 +594,7 @@ class Atendente:
         s = self.ag.servico(st["servico"])
         return (f"Confirma? {s['nome']} na {dia_bonito(st['data'])} às {st['hora']}, para {st['nome']} "
                 f"({moeda(s['preco'])}). Responda SIM para marcar.")
+
+    def _botoes_demo(self, telefone, st):
+        if st.get("passo") == "confirmar":
+            self.botoes[telefone] = ["Sim", "Menu"]

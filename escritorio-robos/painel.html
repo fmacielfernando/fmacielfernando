@@ -187,6 +187,19 @@ ol.guia b{color:var(--ink)}
 .mic svg{width:22px;height:22px}
 .mic.gravando{background:#e53935;border-color:#e53935;color:#fff;animation:pulso-mic 1s infinite}
 @keyframes pulso-mic{50%{box-shadow:0 0 0 6px rgba(229,57,53,.25)}}
+#cardParadas{border:2px solid var(--erro);background:var(--erro-fundo)}
+#cardParadas h2{color:var(--erro)}
+.parada{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
+.parada:first-of-type{border-top:0}
+.parada p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.sinal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--linha);font-size:14px}
+.sinal:first-of-type{border-top:0}
+.botoes-msg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.botoes-msg button{border:1.5px solid var(--cor);background:var(--card);color:var(--cor);font-weight:600;font-size:13px;padding:6px 10px;border-radius:16px;cursor:pointer}
+#avisosBtn{width:100%;margin-bottom:14px}
+.sem.dinheiro{grid-column:1/-1;background:linear-gradient(135deg,#0c5c37,#13894f);color:#fff}
+.sem.dinheiro small,.sem.dinheiro i{color:rgba(255,255,255,.85)}
+body.loja .sem.dinheiro{background:linear-gradient(135deg,#8a3d00,#d96a00)}
 .salvar-fixo{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:3;display:flex;justify-content:flex-end;pointer-events:none}
 .salvar-fixo .btn{pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--linha);display:flex;justify-content:center;padding:0 0 env(safe-area-inset-bottom,0px)}
@@ -225,6 +238,17 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
 <main id="app" hidden>
   <!-- ========== ROBÔS ========== -->
   <section id="aba-robos">
+    <button class="btn sec" id="avisosBtn" type="button" hidden>🔔 Avisar neste aparelho quando um cliente precisar de mim</button>
+    <div class="card" id="cardPend" hidden>
+      <h2>Esperando você</h2>
+      <p class="ajuda">Clientes que pediram uma pessoa. Responda aqui: a mensagem vai pelo WhatsApp da empresa.</p>
+      <div id="pendLista"></div>
+    </div>
+    <div class="card" id="cardParadas" hidden>
+      <h2>Clientes sem resposta</h2>
+      <p class="ajuda">Ninguém respondeu estas mensagens ainda. Abra e responda, ou veja o que aconteceu.</p>
+      <div id="paradasLista"></div>
+    </div>
     <div class="hero">
       <div class="chips" id="chips"></div>
       <h2 id="heroTitulo">Sua equipe de robôs</h2>
@@ -234,17 +258,17 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <div class="agora-faz" id="agoraFaz" hidden></div>
       <div class="linha-btn"><a class="btn peq" id="ver3d" href="index.html?ws=auto">Ver o escritório 3D</a><button class="btn sec peq" type="button" id="irTeste">Testar como cliente</button></div>
     </div>
+    <div class="card" id="cardSinais" hidden>
+      <h2>Sinais a conferir</h2>
+      <p class="ajuda">Horários com sinal por Pix ainda não confirmado. Conferiu no banco? Toque em "Recebi".</p>
+      <div id="sinaisLista"></div>
+    </div>
     <div class="card" id="cardSemana">
       <div class="cab"><h2>Resultado</h2><div class="periodo" role="tablist" aria-label="Período"><button data-dias="7" class="sel">7 dias</button><button data-dias="30">30 dias</button></div></div>
       <p class="ajuda" id="semanaDe" style="margin:2px 0 0"></p>
       <div class="semana" id="semana"></div>
       <div class="linha-btn" id="semanaTg" hidden><button class="btn sec peq" type="button" id="semanaEnviar">Mandar no Telegram</button></div>
       <div id="semanaMsg"></div>
-    </div>
-    <div class="card" id="cardPend" hidden>
-      <h2>Esperando você</h2>
-      <p class="ajuda">Clientes que pediram uma pessoa. Responda aqui: a mensagem vai pelo WhatsApp da empresa.</p>
-      <div id="pendLista"></div>
     </div>
     <div class="card" id="cardPassos">
       <h2>Primeiros passos</h2>
@@ -316,6 +340,15 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <div class="duas">
         <div><label for="cRetorno">Chamar quem não vem há <small>(dias; 0 = não chamar)</small></label><input id="cRetorno" type="number" min="0" max="365" inputmode="numeric"></div>
         <div><label for="cRetornoDia">No máximo, por dia</label><input id="cRetornoDia" type="number" min="1" max="200" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="card" id="cardSinal" hidden>
+      <h2>Sinal por Pix <small style="font-weight:400;color:var(--mute)">(opcional)</small></h2>
+      <p class="ajuda">Para serviços mais caros, o robô pede um sinal pelo Pix ao marcar. Diminui as faltas. Deixe a porcentagem em 0 para não pedir.</p>
+      <label for="cPix">Chave Pix</label><input id="cPix" autocomplete="off" placeholder="CNPJ, e-mail, telefone ou chave aleatória">
+      <div class="duas">
+        <div><label for="cSinalPct">Sinal (% do serviço)</label><input id="cSinalPct" type="number" min="0" max="100" inputmode="numeric"></div>
+        <div><label for="cSinalMin">Só para serviços a partir de (R$)</label><input id="cSinalMin" type="number" min="0" step="10" inputmode="decimal"></div>
       </div>
     </div>
     <div class="card" id="cardRegrasLoja" hidden>
@@ -412,7 +445,14 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <div id="waRetornoBox"><label for="waRetorno">Modelo para chamar clientes de volta <small>(necessário no WhatsApp de verdade)</small></label>
       <input id="waRetorno" autocomplete="off" placeholder="ex.: convite_retorno">
       <p class="ajuda" style="margin-top:6px">Como o cliente não fala com o salão há semanas, a Meta exige um modelo aprovado (categoria Marketing), com 2 variáveis:
-      {{1}} nome do cliente e {{2}} serviço. Ex.: "Oi {{1}}! Faz um tempinho do seu {{2}} 😊 Quer que eu veja um horário para você esta semana?"</p></div>
+      {{1}} nome do cliente e {{2}} serviço. Ex.: "Oi {{1}}! Faz um tempinho do seu {{2}} 😊 Quer que eu veja um horário para você esta semana?"</p>
+      <label for="waLembrete">Modelo do lembrete da véspera <small>(para quem marcou há mais de 24 h)</small></label>
+      <input id="waLembrete" autocomplete="off" placeholder="ex.: lembrete_horario">
+      <p class="ajuda" style="margin-top:6px">Categoria Utilidade, 3 variáveis ({{1}} nome, {{2}} serviço, {{3}} dia e hora) e 3 botões de resposta rápida:
+      "Confirmo", "Preciso remarcar" e "Cancelar". Ex.: "Oi {{1}}! Lembrete: {{2}} {{3}}. Você confirma?"</p>
+      <label for="waVaga">Modelo do aviso de vaga da lista de espera</label>
+      <input id="waVaga" autocomplete="off" placeholder="ex.: vaga_lista_espera">
+      <p class="ajuda" style="margin-top:6px">Categoria Utilidade, 3 variáveis ({{1}} nome, {{2}} serviço, {{3}} dia e hora) e 2 botões: "Quero esse horário" e "Não, obrigado".</p></div>
       <div class="linha-btn"><button class="btn" id="waSalvar" type="button">Salvar</button><button class="btn sec" id="waTestar" type="button">Testar</button></div>
       <div id="waMsg"></div>
     </div>
@@ -615,6 +655,24 @@ function desenharAoVivo() {
     el('span', {}, el('b', { textContent: (e.cliente || '') + ' ' }), (e.texto || '').slice(0, 120)))));
   if (!(s.eventos || []).length) ev.append(el('li', { className: 'ajuda', textContent: 'Nada ainda hoje. Teste como cliente para ver os robôs trabalhando.' }));
   // esperando você (não redesenha enquanto o dono digita)
+  const par = (s.paradas || []).filter(p => !p.com_voce), pl2 = $('#paradasLista');   // quem pediu você já aparece em "Esperando você"
+  $('#cardParadas').hidden = !par.length;
+  const chP = par.map(p => p.telefone + p.desde).join('|');
+  if (pl2.dataset.chave !== chP) {
+    pl2.dataset.chave = chP; pl2.textContent = '';
+    par.forEach(p => pl2.append(el('div', { className: 'parada' },
+      el('div', {}, el('b', { textContent: (p.nome || '+' + p.telefone) + (p.com_voce ? ' · esperando você' : '') }), el('p', { textContent: `há ${p.minutos} min · "${p.ultima}"` })),
+      el('button', { className: 'btn peq', type: 'button', textContent: 'Abrir', onclick: () => { irAba('conversas'); abrirConversa(p.telefone, p.nome || '+' + p.telefone); } }))));
+  }
+  const sn = s.sinais || [], sl = $('#sinaisLista');
+  $('#cardSinais').hidden = !sn.length;
+  const chS = sn.map(x => x.id).join('|');
+  if (sl.dataset.chave !== chS) {
+    sl.dataset.chave = chS; sl.textContent = '';
+    sn.forEach(x => sl.append(el('div', { className: 'sinal' }, el('span', { textContent: `${x.nome} · ${fmtBRL(x.valor)} · ${x.servico} ${x.quando}` }),
+      el('button', { className: 'btn peq', type: 'button', textContent: 'Recebi', onclick: () => api(`/api/painel/${atual}/sinal`, { id: x.id, pago: true }) }))));
+  }
+  avisarSePreciso((s.pendencias || []).length, par.length, s);
   const pl = $('#pendLista'), chave = (s.pendencias || []).map(p => p.telefone).join('|');
   $('#cardPend').hidden = !(s.pendencias || []).length;
   if (pl.dataset.chave !== chave) {
@@ -640,7 +698,11 @@ function desenharChat() {
   const box = $('#chat'), msgs = ((estado && estado.chat_sim) || {})['sim-' + simTel()] || [];
   const chave = atual + ':' + msgs.length; if (box.dataset.n === chave) return; box.dataset.n = chave; box.textContent = '';
   if (!msgs.length) box.append(el('p', { className: 'ajuda', textContent: negAtual().ramo === 'loja' ? 'Ex.: "quanto fica piso para uma sala de 4 por 5?"' : 'Ex.: "oi, quanto custa corte e barba?"' }));
-  msgs.forEach(m => { const b = el('div', { className: 'bolha ' + (m.de === 'cliente' ? 'eu' : 'robo') }); textoComLinks(b, m.texto); box.append(b); });
+  msgs.forEach((m, i) => {
+    const b = el('div', { className: 'bolha ' + (m.de === 'cliente' ? 'eu' : 'robo') }); textoComLinks(b, m.texto);
+    if (m.botoes && i === msgs.length - 1) b.append(el('div', { className: 'botoes-msg' }, ...m.botoes.map(t => el('button', { type: 'button', textContent: t, onclick: () => { $('#txtChat').value = t; $('#formChat').requestSubmit(); } }))));
+    box.append(b);
+  });
   box.scrollTop = box.scrollHeight;
 }
 $('#formChat').addEventListener('submit', async e => {
@@ -656,6 +718,24 @@ $('#formChat').addEventListener('submit', async e => {
 $('#irTeste').addEventListener('click', () => { $('#txtChat').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => $('#txtChat').focus(), 350); });
 $('#novaConversa').addEventListener('click', () => { guardar('painelTel-' + atual, 'p' + Math.floor(Math.random() * 1e8)); $('#chat').dataset.n = ''; desenharChat(); });
 
+// ---------------- avisos no aparelho (notificação + som) ----------------
+const contagem = {};
+function bip() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(c.destination); o.start(); setTimeout(() => { o.frequency.value = 660; }, 160); setTimeout(() => { o.stop(); c.close(); }, 340); } catch (_) {} }
+function avisarSePreciso(pend, paradas, s) {
+  const ant = contagem[atual] || { pend: 0, paradas: 0, ok: false };
+  contagem[atual] = { pend, paradas, ok: true };
+  const total = pend + paradas;
+  document.title = total ? `(${total}) Painel do Dono` : 'Painel do Dono';
+  if (!ant.ok || (pend <= ant.pend && paradas <= ant.paradas)) return;
+  const quem = pend > ant.pend ? (s.pendencias || [])[pend - 1] : (s.paradas || [])[paradas - 1];
+  const txt = pend > ant.pend ? `${quem?.nome || 'Um cliente'} quer falar com você` : `${quem?.nome || 'Um cliente'} está sem resposta`;
+  bip();
+  try { if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(negAtual().nome, { body: txt, icon: 'icone-192.png', tag: 'cliente' }) : new Notification(negAtual().nome, { body: txt, icon: 'icone-192.png' })); } catch (_) {}
+}
+function mostrarBotaoAvisos() { $('#avisosBtn').hidden = !('Notification' in window) || Notification.permission === 'granted' || Notification.permission === 'denied'; }
+$('#avisosBtn').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch (_) {} mostrarBotaoAvisos(); bip(); });
+mostrarBotaoAvisos();
+
 // ---------------- resultado da semana ----------------
 let diasRel = 7;
 const fmtBRL = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -668,6 +748,12 @@ async function carregarSemana() {
   const horas = a.minutos_economizados / 60;
   box.append(el('div', { className: 'sem destaque' }, el('span', { textContent: '⏱️' }), el('div', {}, el('b', { textContent: horas >= 1 ? `${horas.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} horas poupadas` : `${a.minutos_economizados} minutos poupados` }),
     el('small', { textContent: `${a.respostas} respostas dos robôs · ${a.fora_do_horario} fora do horário` }))));
+  if (a.garantido) {
+    const det = r.ramo === 'loja' ? 'orçamentos que fecharam depois do acompanhamento'
+      : [a.valor_confirmados && `confirmados no lembrete ${fmtBRL(a.valor_confirmados)}`, a.valor_voltaram && `clientes que voltaram ${fmtBRL(a.valor_voltaram)}`, a.valor_vagas && `vagas da lista de espera ${fmtBRL(a.valor_vagas)}`].filter(Boolean).join(' · ');
+    box.prepend(el('div', { className: 'sem dinheiro' }, el('small', { textContent: '💰 Dinheiro garantido pelos robôs' }), el('b', { textContent: fmtBRL(a.garantido) }), delta('garantido', true), el('small', { textContent: det })));
+  }
+  if (a.taxa_resposta != null) tile('Mensagens respondidas', `${a.taxa_resposta}%` + (a.tempo_resposta_s != null ? ` · ${a.tempo_resposta_s < 60 ? a.tempo_resposta_s + ' s' : Math.round(a.tempo_resposta_s / 60) + ' min'}` : ''), '');
   tile('Clientes atendidos', a.clientes, 'clientes');
   if (r.ramo === 'loja') {
     tile('Orçamentos', a.orcamentos, 'orcamentos'); tile('Valor orçado', fmtBRL(a.valor_orcado), 'valor_orcado', true);
@@ -761,7 +847,15 @@ async function atualizarConversa(forcar) {
     });
     extra.append(box);
   }
-  if (r.horarios && r.horarios.length) extra.append(el('div', { className: 'msg ok', textContent: 'Próximos horários: ' + r.horarios.map(h => `${h.servico} ${h.quando} com ${h.profissional}`).join(' · ') }));
+  if (r.horarios && r.horarios.length) {
+    const box = el('div', { className: 'card', style: 'padding:10px 12px;margin:6px 0' }, el('b', { textContent: 'Próximos horários' }));
+    r.horarios.forEach(h => {
+      const linha = el('div', { className: 'orc' }, el('span', { textContent: `${h.servico} · ${h.quando} com ${h.profissional} · ${h.status}` + (h.sinal ? ` · sinal ${fmtBRL(h.sinal)} ${h.sinal_pago ? 'recebido ✓' : 'pendente'}` : '') }));
+      if (h.sinal) linha.append(el('button', { className: 'btn sec peq', type: 'button', textContent: h.sinal_pago ? 'Desfazer' : 'Recebi o sinal', onclick: async () => { await api(`/api/painel/${atual}/sinal`, { id: h.id, pago: !h.sinal_pago }); atualizarConversa(true); } }));
+      box.append(linha);
+    });
+    extra.append(box);
+  }
   const fio = $('#convFio'); fio.textContent = '';
   let ultimaPergunta = '';
   r.mensagens.forEach(m => {
@@ -808,9 +902,9 @@ async function carregarCerebro() {
     h.lastChild.dataset.dia = k;
   });
   const loja = c.ramo === 'loja';
-  $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja; $('#cardRetorno').hidden = loja;
+  $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja; $('#cardRetorno').hidden = loja; $('#cardSinal').hidden = loja;
   if (loja) { $('#cDesconto').value = c.desconto_maximo_percentual; $('#cFreteGratis').value = c.frete_gratis_acima; $('#cValidade').value = c.validade_orcamento_dias; $('#cPerda').value = c.perda_padrao_percentual; $('#cCobrar').value = c.cobrar_orcamento_horas; }
-  else { $('#cServicos').textContent = ''; (c.servicos || []).forEach(linhaServico); $('#cRetorno').value = c.retorno_dias; $('#cRetornoDia').value = c.retorno_por_dia; }
+  else { $('#cServicos').textContent = ''; (c.servicos || []).forEach(linhaServico); $('#cRetorno').value = c.retorno_dias; $('#cRetornoDia').value = c.retorno_por_dia; $('#cPix').value = c.pix_chave || ''; $('#cSinalPct').value = c.sinal_percentual || 0; $('#cSinalMin').value = c.sinal_a_partir_de ?? 150; }
   mensagem($('#msgCerebro'));
 }
 function linhaServico(s = {}) {
@@ -829,7 +923,7 @@ $('#salvarCerebro').addEventListener('click', async () => {
   const corpo = { nome: $('#cNome').value, atendente: $('#cAtendente').value, telefone: $('#cTelefone').value, endereco: $('#cEndereco').value,
     tom: $('#cTom').value, politicas: $('#cPoliticas').value.split('\n'), espera_dono_minutos: $('#cEspera').value, horario, conhecimento: $('#cConhecimento').value };
   if (cerebro.ramo === 'loja') Object.assign(corpo, { desconto_maximo_percentual: $('#cDesconto').value, frete_gratis_acima: $('#cFreteGratis').value, validade_orcamento_dias: $('#cValidade').value, perda_padrao_percentual: $('#cPerda').value, cobrar_orcamento_horas: $('#cCobrar').value });
-  else corpo.retorno_dias = $('#cRetorno').value, corpo.retorno_por_dia = $('#cRetornoDia').value, corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
+  else corpo.retorno_dias = $('#cRetorno').value, corpo.retorno_por_dia = $('#cRetornoDia').value, corpo.pix_chave = $('#cPix').value, corpo.sinal_percentual = $('#cSinalPct').value, corpo.sinal_a_partir_de = $('#cSinalMin').value, corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
   try {
     const r = await api(`/api/painel/${atual}/cerebro`, corpo);
     guardar('cerebro-' + atual, '1');
@@ -875,14 +969,14 @@ $$('[data-planilha]').forEach(card => {
 async function carregarWA() {
   wa = await api(`/api/painel/${atual}/whatsapp`);
   $('#waSelo').textContent = wa.ligado ? 'configurado' : 'desligado'; $('#waSelo').classList.toggle('on', wa.ligado);
-  $('#waId').value = wa.phone_number_id; $('#waToken').value = ''; $('#waSecret').value = ''; $('#waUrl').value = wa.url_publica || ''; $('#waModelo').value = wa.modelo_cobranca || ''; $('#waModeloBox').hidden = negAtual().ramo !== 'loja'; $('#waRetorno').value = wa.modelo_retorno || ''; $('#waRetornoBox').hidden = negAtual().ramo === 'loja';
+  $('#waId').value = wa.phone_number_id; $('#waToken').value = ''; $('#waSecret').value = ''; $('#waUrl').value = wa.url_publica || ''; $('#waModelo').value = wa.modelo_cobranca || ''; $('#waModeloBox').hidden = negAtual().ramo !== 'loja'; $('#waRetorno').value = wa.modelo_retorno || ''; $('#waLembrete').value = wa.modelo_lembrete || ''; $('#waVaga').value = wa.modelo_vaga || ''; $('#waRetornoBox').hidden = negAtual().ramo === 'loja';
   $('#waTokenAtual').textContent = wa.token ? `(salvo: ${wa.token}. Deixe vazio para manter)` : '';
   $('#waSecret').placeholder = wa.app_secret ? `salva: ${wa.app_secret}. Deixe vazio para manter` : '';
   $('#waWebhook').value = wa.webhook; $('#waVerify').value = wa.verify_token;
   $('#waAvisoLocal').hidden = wa.publico; mensagem($('#waMsg'));
 }
 $('#waSalvar').addEventListener('click', async () => {
-  try { const r = await api(`/api/painel/${atual}/whatsapp`, { phone_number_id: $('#waId').value, token: $('#waToken').value, app_secret: $('#waSecret').value, url_publica: $('#waUrl').value, modelo_cobranca: $('#waModelo').value, modelo_retorno: $('#waRetorno').value });
+  try { const r = await api(`/api/painel/${atual}/whatsapp`, { phone_number_id: $('#waId').value, token: $('#waToken').value, app_secret: $('#waSecret').value, url_publica: $('#waUrl').value, modelo_cobranca: $('#waModelo').value, modelo_retorno: $('#waRetorno').value, modelo_lembrete: $('#waLembrete').value, modelo_vaga: $('#waVaga').value });
     await carregarWA(); mensagem($('#waMsg'), 'ok', r.mensagem); desenharPassos(); }
   catch (e) { mensagem($('#waMsg'), 'erro', e.message); }
 });

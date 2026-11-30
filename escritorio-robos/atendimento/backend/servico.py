@@ -31,7 +31,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 from agenda import Agenda  # noqa: E402
-from atendente import Atendente, moeda  # noqa: E402
+from atendente import Atendente, dia_bonito, moeda  # noqa: E402
 
 ROBOS = {
     "recepcao": "Recepção", "agenda": "Agenda", "orcamentos": "Orçamentos",
@@ -78,23 +78,26 @@ class Servico:
     # ---------- eventos do atendente -> robôs, banco, Telegram ----------
     NOTAS_NO_HISTORICO = {"agendou": "📅 Marcou: ", "cancelou": "🗑️ Cancelou: ", "orcamento": "🧾 Orçamento: ",
                           "chamou_humano": "🙋 Chamou você: ", "erro_ia": "⚠️ Erro da IA: ", "confirmou": "✅ Confirmou: ",
-                          "cobranca": "🔁 Acompanhamento do orçamento", "retorno": "💌 Convite para voltar · "}
+                          "cobranca": "🔁 Acompanhamento do orçamento", "retorno": "💌 Convite para voltar · ",
+                          "vaga": "🔔 Vaga oferecida da lista de espera: ", "comprovante": "📷 "}
 
     def _aviso(self, robo, tipo, tel, nome, texto):
         self.ag.evento(robo, tipo, tel, nome, texto)
         if tel and tipo in self.NOTAS_NO_HISTORICO:
             self.ag.registrar_mensagem(tel, nome, "sistema", self.NOTAS_NO_HISTORICO[tipo] + (texto if tipo != "cobranca" else ""))
         quem = nome or mascarar(tel or "")
-        if tipo in ("recebida", "resposta", "agendou", "cancelou", "confirmou", "lembrete", "orcamento", "ferramenta", "cobranca", "retorno"):
+        if tipo in ("recebida", "resposta", "agendou", "cancelou", "confirmou", "lembrete", "orcamento", "ferramenta", "cobranca", "retorno", "vaga"):
             r = self.robos.get(robo) or self.robos["recepcao"]
             r.update(status="atendendo", cliente=quem, ultima=texto[:120], ate=time.time() + TEMPO_NA_MESA)
         if tipo == "chamou_humano":
             self.robos["humano"].update(status="mao", cliente=quem, ultima=texto[:120], ate=0)
-        if not self.demo and self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano", "erro_ia", "orcamento"):
-            icone = {"agendou": "📅", "cancelou": "🗑️", "chamou_humano": "🙋", "erro_ia": "⚠️", "orcamento": "🧾"}[tipo]
+        if not self.demo and self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano", "erro_ia", "orcamento", "comprovante"):
+            icone = {"agendou": "📅", "cancelou": "🗑️", "chamou_humano": "🙋", "erro_ia": "⚠️", "orcamento": "🧾", "comprovante": "📷"}[tipo]
             acao = {"agendou": "marcou", "cancelou": "cancelou", "chamou_humano": "precisa de você",
-                    "erro_ia": "recebeu o menu porque a IA deu erro", "orcamento": "recebeu um orçamento"}[tipo]
-            self.telegram.enviar(f"{icone} {self.neg['nome']}: {quem} {acao}. {texto}")
+                    "erro_ia": "recebeu o menu porque a IA deu erro", "orcamento": "recebeu um orçamento", "comprovante": "mandou um anexo"}[tipo]
+            link = (os.environ.get("ESCRITORIO_URL") or "").rstrip("/")
+            self.telegram.enviar(f"{icone} {self.neg['nome']}: {quem} {acao}. {texto}"
+                                 + (f"\nResponder: {link}/painel" if link and tipo in ("chamou_humano", "comprovante") else ""))
 
     # ---------- canais ----------
     def _config_whatsapp(self):
@@ -104,13 +107,22 @@ class Servico:
         except Exception:
             return None
 
-    def enviar(self, telefone: str, texto: str, de: str = "robo"):
-        """Manda a mensagem pelo canal certo: simulador (telefone 'sim-...') ou WhatsApp. Fica no histórico."""
-        self.ag.registrar_mensagem(telefone, None, de, texto)
+    def enviar(self, telefone: str, texto: str, de: str = "robo", botoes: list | None = None):
+        """Manda a mensagem pelo canal certo: simulador (telefone 'sim-...') ou WhatsApp. Fica no histórico.
+        botoes: até 3 respostas rápidas que o cliente toca em vez de digitar (no WhatsApp: botões da própria mensagem)."""
+        botoes = [b[:20] for b in (botoes or [])][:3]
+        self.ag.registrar_mensagem(telefone, None, de, texto + (f"  [botões: {' | '.join(botoes)}]" if botoes else ""))
         if telefone.startswith("sim-") or not self.wa:
-            self.chat_sim.setdefault(telefone, []).append({"de": "loja", "texto": texto, "hora": time.strftime("%H:%M")})
+            m = {"de": "loja", "texto": texto, "hora": time.strftime("%H:%M")}
+            if botoes:
+                m["botoes"] = botoes
+            self.chat_sim.setdefault(telefone, []).append(m)
             return
-        url = f"https://graph.facebook.com/{self.wa.get('versao', 'v21.0')}/{self.wa['phone_number_id']}/messages"
+        if botoes:
+            self._postar_whatsapp({"messaging_product": "whatsapp", "to": telefone, "type": "interactive", "interactive": {
+                "type": "button", "body": {"text": texto[:1024]},
+                "action": {"buttons": [{"type": "reply", "reply": {"id": f"b{i}", "title": b}} for i, b in enumerate(botoes)]}}})
+            return
         self._postar_whatsapp({"messaging_product": "whatsapp", "to": telefone, "type": "text", "text": {"body": texto}})
 
     def _postar_whatsapp(self, dados: dict) -> bool:
@@ -133,14 +145,14 @@ class Servico:
                 f"Ficou alguma dúvida no orçamento nº {o['numero']} ({moeda(o['total'])})? Ele vale até {validade}. "
                 f"Se quiser, ajusto as quantidades ou fecho o pedido por aqui 🙂 {base}/orcamento/{o['token']}")
 
-    def _enviar_proativo(self, tel: str, texto: str, chave_modelo: str, params: list[str]) -> str:
+    def _enviar_proativo(self, tel: str, texto: str, chave_modelo: str, params: list[str], botoes: list | None = None) -> str:
         """Mensagem que o robô manda por conta própria. No WhatsApp, a Meta só deixa texto livre até 24 h depois da
         última mensagem do cliente; depois disso só com um modelo aprovado (whatsapp.json: chave_modelo).
         Devolve 'enviado', 'sem_modelo' ou 'falhou'."""
         ultima = self.ag.ultima_do_cliente(tel)
         dentro_24h = ultima is not None and (self.ag.agora() - ultima) < timedelta(hours=23, minutes=30)
         if tel.startswith("sim-") or not self.wa or dentro_24h:
-            self.enviar(tel, texto)
+            self.enviar(tel, texto, botoes=botoes)
             return "enviado"
         modelo = (self.wa.get(chave_modelo) or "").strip()
         if not modelo:
@@ -234,6 +246,14 @@ class Servico:
                        f"💌 {a['convites_retorno']} clientes chamados de volta · {a['voltaram']} já marcaram"]
         if a["audios"]:
             linhas.append(f"🎤 {a['audios']} áudios entendidos")
+        if a.get("garantido"):
+            linhas.insert(1, f"💰 {moeda(a['garantido'])} garantidos pelos robôs"
+                          + (" (orçamentos que fecharam depois do acompanhamento)" if r["ramo"] == "loja" else
+                             f" (confirmados no lembrete {moeda(a['valor_confirmados'])} · clientes que voltaram {moeda(a['valor_voltaram'])}"
+                             f" · vagas da lista de espera {moeda(a['valor_vagas'])})"))
+        if a.get("taxa_resposta") is not None:
+            linhas.append(f"💬 {a['taxa_resposta']}% das mensagens respondidas"
+                          + (f" · resposta típica em {a['tempo_resposta_s']} s" if a.get("tempo_resposta_s") is not None else ""))
         linhas += [f"🙋 {a['chamou_voce']} vezes que precisaram de você",
                    (f"⏱️ cerca de {horas:.1f} h de atendimento poupadas".replace(".", ",") if horas >= 1
                     else f"⏱️ cerca de {a['minutos_economizados']} minutos de atendimento poupados")]
@@ -283,18 +303,93 @@ class Servico:
             self.chat_sim.setdefault(telefone, []).append({"de": "cliente", "texto": mostrar, "hora": time.strftime("%H:%M")})
         self.ag.registrar_mensagem(telefone, nome, "cliente", mostrar)
         resp = self.at.responder(telefone, nome, texto)
+        botoes = self.at.botoes.pop(telefone, None)
         if resp:
-            self.enviar(telefone, resp)
+            self.enviar(telefone, resp, botoes=botoes)
+        return resp
+
+    def receber_midia(self, telefone: str, nome: str, tipo: str) -> str:
+        """Foto, PDF ou figurinha. O caso mais comum é o comprovante do sinal: avisa o dono para conferir."""
+        rotulo = {"image": "📷 (foto)", "document": "📎 (arquivo)", "video": "🎬 (vídeo)", "sticker": "(figurinha)"}.get(tipo, "📎 (anexo)")
+        self.ag.registrar_mensagem(telefone, nome, "cliente", rotulo)
+        if tipo == "sticker":
+            return ""
+        sinal = [a for a in getattr(self.ag, "sinais_pendentes", lambda: [])() if a["telefone"] == telefone]
+        if sinal:
+            a = sinal[0]
+            self._aviso("humano", "comprovante", telefone, nome, f"Comprovante do sinal de {moeda(a['sinal'])} · {a['servico_nome']} {a['quando']}")
+            resp = "Recebi o comprovante, obrigada! 🙏 A equipe confere e seu horário fica garantido."
+        else:
+            self._aviso("humano", "comprovante", telefone, nome, f"Mandou {rotulo}: veja no WhatsApp da empresa")
+            resp = "Recebi! Por aqui eu leio só texto e áudio, então já avisei a equipe para ver o que você mandou 🙂"
+        self.enviar(telefone, resp)
         return resp
 
     # ---------- lembretes da véspera ----------
+    BOTOES_LEMBRETE = ["Confirmo", "Preciso remarcar", "Cancelar"]
+
     def lembretes(self):
         for a in self.ag.precisam_lembrete():
-            txt = (f"Oi, {a['nome'].split()[0]}! Lembrete do {self.neg['nome']}: {a['servico_nome']} {a['quando']} "
-                   f"com {a['profissional']}. Responda SIM para confirmar ou CANCELAR se não puder vir.")
-            self.enviar(a["telefone"], txt)
+            primeiro = a["nome"].split()[0]
+            txt = (f"Oi, {primeiro}! Lembrete do {self.neg['nome']}: {a['servico_nome']} {a['quando']} com {a['profissional']}. "
+                   "Você confirma?")
+            if a.get("sinal") and not a.get("sinal_pago"):
+                txt += f" (Falta o sinal de {moeda(a['sinal'])} pelo Pix {self.neg.get('pix_chave', '')}.)"
+            r = self._enviar_proativo(a["telefone"], txt, "modelo_lembrete", [primeiro, a["servico_nome"], a["quando"]], self.BOTOES_LEMBRETE)
+            if r == "falhou":
+                continue
             self.ag.marcar_lembrete(a["id"])
+            if r == "sem_modelo":
+                self.ag.registrar_mensagem(a["telefone"], a["nome"], "sistema", "⏰ Lembrete não enviado: já passou de 24 h desde a última "
+                                           "mensagem do cliente e o WhatsApp exige um modelo aprovado (veja a aba WhatsApp).")
+                continue
             self._aviso("lembretes", "lembrete", a["telefone"], a["nome"], txt)
+
+    # ---------- lista de espera: abriu vaga, avisa quem estava esperando ----------
+    def oferecer_vagas(self) -> int:
+        if hasattr(self.ag, "para_cobrar") or not self.ag.aberto_agora():
+            return 0
+        n = 0
+        for v in self.ag.vagas_para_lista():
+            tel, primeiro = v["telefone"], (v["nome"] or "").split()[0] if v["nome"] else ""
+            quando = f"{dia_bonito(v['data'])} às {v['hora']}"
+            txt = (f"Oi{', ' + primeiro if primeiro else ''}! Abriu um horário para {v['servico_nome']} {quando} com {v['profissional_livre']}. "
+                   "Quer que eu marque para você?")
+            r = self._enviar_proativo(tel, txt, "modelo_vaga", [primeiro or "cliente", v["servico_nome"], quando], ["Quero esse horário", "Não, obrigado"])
+            if r == "falhou":
+                continue
+            if r == "sem_modelo":
+                self.ag.marcar_lista(v["id"], "expirou")
+                self.ag.registrar_mensagem(tel, v["nome"], "sistema", "🔔 Abriu uma vaga da lista de espera, mas o WhatsApp exige um modelo "
+                                           "aprovado para avisar depois de 24 h (veja a aba WhatsApp).")
+                continue
+            self.ag.marcar_lista(v["id"], "avisado", f"{v['data']} {v['hora']}")
+            self.at.ofertas_vaga[tel] = {"id": v["id"], "servico": v["servico"], "data": v["data"], "hora": v["hora"],
+                                         "profissional": v["profissional_livre"], "nome": v["nome"]}
+            self.at.contexto[tel] = (f"Você avisou o cliente (lista de espera) que abriu vaga para {v['servico_nome']} em {v['data']} às {v['hora']}. "
+                                     "Se ele aceitar com outras palavras, confira com horarios_livres e marque com agendar.")
+            self._aviso("agenda", "vaga", tel, v["nome"], f"{v['servico_nome']} {quando}")
+            n += 1
+        return n
+
+    # ---------- conversa parada: ninguém respondeu o cliente ----------
+    def conferir_paradas(self) -> list[dict]:
+        paradas = self.ag.conversas_paradas(int(self.neg.get("alerta_sem_resposta_minutos", 5)))
+        if not hasattr(self, "_alertadas"):
+            self._alertadas = set()
+        for p in paradas:
+            chave = (p["telefone"], p["desde"])
+            if chave in self._alertadas:
+                continue
+            self._alertadas.add(chave)
+            quem = p["nome"] or mascarar(p["telefone"])
+            self.ag.evento("humano", "parada", p["telefone"], p["nome"], f"Sem resposta há {p['minutos']} min: \"{p['ultima'][:80]}\"")
+            if not self.demo and self.telegram and self.telegram.ativo:
+                link = (os.environ.get("ESCRITORIO_URL") or "").rstrip("/")
+                self.telegram.enviar(f"⏰ {self.neg['nome']}: {quem} está sem resposta há {p['minutos']} min. \"{p['ultima'][:100]}\""
+                                     + (f"\nResponder: {link}/painel" if link else ""))
+        self.paradas = paradas
+        return paradas
 
     # ---------- estado para a página ----------
     def estado(self) -> dict:
@@ -328,6 +423,10 @@ class Servico:
             "chat_sim": {} if self.demo else self.chat_sim,     # na demo cada visitante só vê a própria conversa
             "demo": self.demo,
             "contato": os.environ.get("ESCRITORIO_DEMO_CONTATO", "") if self.demo else "",
+            "paradas": [] if self.demo else getattr(self, "paradas", []),
+            "sinais": [] if self.demo else [{"id": a["id"], "nome": a["nome"], "telefone": a["telefone"], "valor": a["sinal"],
+                                             "servico": a["servico_nome"], "quando": a["quando"]}
+                                            for a in getattr(self.ag, "sinais_pendentes", lambda: [])()],
         }
 
     def _pausadas(self) -> list[dict]:
@@ -376,6 +475,8 @@ class Servico:
                     await asyncio.to_thread(self.dono_demorou)
                     await asyncio.to_thread(self.cobrar_orcamentos)
                     await asyncio.to_thread(self.chamar_de_volta)
+                    await asyncio.to_thread(self.oferecer_vagas)
+                    await asyncio.to_thread(self.conferir_paradas)
                     await asyncio.to_thread(self.relatorio_automatico)
                     if self.demo and time.time() - getattr(self, "_limpou", 0) > 3600:
                         self._limpou = time.time()
@@ -580,6 +681,13 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
                     tel = m.get("from", "")
                     if m.get("type") == "text":
                         asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), m["text"]["body"]))
+                    elif m.get("type") == "interactive" and m.get("interactive", {}).get("type") == "button_reply":
+                        titulo = m["interactive"]["button_reply"].get("title", "")
+                        asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), titulo))
+                    elif m.get("type") == "button" and m.get("button", {}).get("text"):      # botão de um modelo (lembrete etc.)
+                        asyncio.create_task(asyncio.to_thread(s.receber, tel, nomes.get(tel, ""), m["button"]["text"]))
+                    elif m.get("type") in ("image", "document", "video", "sticker"):
+                        asyncio.create_task(asyncio.to_thread(s.receber_midia, tel, nomes.get(tel, ""), m["type"]))
                     elif m.get("type") == "audio" and m.get("audio", {}).get("id"):
                         asyncio.create_task(asyncio.to_thread(s.audio_whatsapp, tel, nomes.get(tel, ""), m["audio"]["id"]))
         return {"ok": True}

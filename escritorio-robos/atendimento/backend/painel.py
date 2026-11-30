@@ -241,6 +241,9 @@ def registrar_painel(app: FastAPI, servicos: list):
             d["servicos"] = [{"id": x["id"], "nome": x["nome"], "preco": x["preco"], "duracao": x["duracao"]} for x in n.get("servicos", [])]
             d["retorno_dias"] = n.get("retorno_dias", 35)
             d["retorno_por_dia"] = n.get("retorno_por_dia", 10)
+            d["pix_chave"] = n.get("pix_chave", "")
+            d["sinal_percentual"] = n.get("sinal_percentual", 0)
+            d["sinal_a_partir_de"] = n.get("sinal_a_partir_de", 150)
         return d
 
     @app.post("/api/painel/{slug}/cerebro")
@@ -275,9 +278,11 @@ def registrar_painel(app: FastAPI, servicos: list):
                     v = _num(d[k], n.get(k, 0), lo, hi)
                     novo[k] = int(v) if float(v).is_integer() else v
         else:
-            for k, lo, hi in (("retorno_dias", 0, 365), ("retorno_por_dia", 1, 200)):
+            for k, lo, hi in (("retorno_dias", 0, 365), ("retorno_por_dia", 1, 200), ("sinal_percentual", 0, 100), ("sinal_a_partir_de", 0, 1e6)):
                 if k in d:
                     novo[k] = int(_num(d[k], n.get(k, 0), lo, hi))
+            if "pix_chave" in d:
+                novo["pix_chave"] = _texto(d["pix_chave"], 120)
         if n.get("ramo") != "loja" and isinstance(d.get("servicos"), list):
             antigos = {x["id"]: x for x in n.get("servicos", [])}
             lista, usados = [], set()
@@ -357,7 +362,8 @@ def registrar_painel(app: FastAPI, servicos: list):
         base = s.neg.get("url_publica") or os.environ.get("ESCRITORIO_URL") or str(request.base_url).rstrip("/")
         return {"ligado": bool(s.wa), "phone_number_id": c.get("phone_number_id", ""), "token": _mascara(c.get("token", "")),
                 "app_secret": _mascara(c.get("app_secret", "")), "verify_token": c.get("verify_token", ""),
-                "versao": c.get("versao", "v21.0"), "modelo_cobranca": c.get("modelo_cobranca", ""), "modelo_retorno": c.get("modelo_retorno", ""), "webhook": base.rstrip("/") + rota_webhook(s),
+                "versao": c.get("versao", "v21.0"), "modelo_cobranca": c.get("modelo_cobranca", ""), "modelo_retorno": c.get("modelo_retorno", ""),
+                "modelo_lembrete": c.get("modelo_lembrete", ""), "modelo_vaga": c.get("modelo_vaga", ""), "webhook": base.rstrip("/") + rota_webhook(s),
                 "publico": base.startswith("https://"), "url_publica": s.neg.get("url_publica", "")}
 
     @app.post("/api/painel/{slug}/whatsapp")
@@ -379,7 +385,7 @@ def registrar_painel(app: FastAPI, servicos: list):
             v = re.sub(r"\s+", "", str(d.get(k, "")))
             if v:
                 c[k] = v[:600]
-        for k in ("modelo_cobranca", "modelo_retorno"):
+        for k in ("modelo_cobranca", "modelo_retorno", "modelo_lembrete", "modelo_vaga"):
             if k in d:
                 c[k] = re.sub(r"[^a-z0-9_]", "", str(d[k]).strip().lower())[:60]
         if not c.get("verify_token"):
@@ -456,7 +462,8 @@ def registrar_painel(app: FastAPI, servicos: list):
             out["orcamentos"] = s.ag.orcamentos_do_telefone(telefone)
         else:
             out["horarios"] = [{"id": a["id"], "quando": a.get("quando", a["inicio"]), "servico": a["servico_nome"],
-                                "profissional": a["profissional"], "status": a["status"]} for a in s.ag.do_cliente(telefone)]
+                                "profissional": a["profissional"], "status": a["status"], "sinal": a.get("sinal", 0),
+                                "sinal_pago": bool(a.get("sinal_pago"))} for a in s.ag.do_cliente(telefone)]
         return out
 
     @app.post("/api/painel/{slug}/ensinar")
@@ -494,6 +501,23 @@ def registrar_painel(app: FastAPI, servicos: list):
             return JSONResponse({"erro": str(erro)}, status_code=400)
         await avisar(s)
         return {"ok": True, **r}
+
+    @app.post("/api/painel/{slug}/sinal")
+    async def sinal(slug: str, request: Request):
+        s = achar(slug)
+        if not s or not hasattr(s.ag, "marcar_sinal"):
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        d = await request.json()
+        try:
+            a = s.ag.marcar_sinal(int(d.get("id", 0)), bool(d.get("pago", True)))
+        except Exception as erro:
+            return JSONResponse({"erro": str(erro)}, status_code=400)
+        s.ag.registrar_mensagem(a["telefone"], a["nome"], "sistema", ("✅ Sinal recebido: " if a["sinal_pago"] else "↩️ Sinal desmarcado: ")
+                                + f"{a['servico_nome']} {a['quando']}")
+        await avisar(s)
+        return {"ok": True}
 
     # ---------------- relatório ----------------
     @app.get("/api/painel/{slug}/relatorio")

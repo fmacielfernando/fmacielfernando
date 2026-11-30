@@ -260,6 +260,7 @@ class LojaDados(Agenda):
                     "AND cobrado_em NOT LIKE '%sem envio%' AND criado_em >= ? AND criado_em < ?", a, b)
         r.update({"orcamentos": orc[0], "valor_orcado": round(orc[1], 2), "vendidos": ven[0], "valor_vendido": round(ven[1], 2),
                   "acompanhamentos": cob, "recuperados": rec[0], "valor_recuperado": round(rec[1], 2)})
+        r["garantido"] = round(rec[1], 2)
         return r
 
     def orcamentos_do_telefone(self, telefone: str) -> list[dict]:
@@ -364,7 +365,7 @@ Como atender:
 - Desconto: só dentro do limite da loja (veja abaixo). Acima disso, diga que vai consultar o vendedor e use chamar_humano.
 - Se perguntarem se você é um robô, diga com naturalidade que é o assistente virtual da loja e continue ajudando.
 - Nunca fale de pedidos ou dados de outros clientes. Assuntos fora da loja: responda com gentileza que só pode ajudar com a loja.
-- Chame o vendedor (chamar_humano) só se: o cliente insistir em falar com uma pessoa depois de você oferecer ajuda;
+- Chame o vendedor (chamar_humano) na hora se o cliente pedir para falar com uma pessoa; e também se:
   pedir desconto acima do limite; for pedido muito grande ou de empresa; reclamação séria; ou você não tiver a informação.
   Nunca diga que chamou alguém sem usar a ferramenta.
 

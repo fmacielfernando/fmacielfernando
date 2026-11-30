@@ -106,9 +106,27 @@ para o celular, onde o dono do negócio configura tudo sem mexer em arquivos:
   orçamento, e nunca se o cliente já voltou a falar. Pelo WhatsApp, a Meta só deixa mandar texto livre até 24 h depois da
   última mensagem do cliente; para cobrar depois disso, crie um modelo de mensagem (categoria Utilidade, variáveis
   {{1}} nome, {{2}} número, {{3}} total) e coloque o nome dele na aba WhatsApp. Sem modelo, o painel avisa na conversa.
+- **Falar com uma pessoa a qualquer momento:** pediu um atendente, o robô chama você na hora (sem insistir) e diz ao
+  cliente quando a equipe responde ("em até 10 minutos" no horário de funcionamento, ou "assim que abrirmos, amanhã às 9h").
+  Cliente irritado (palavras como "absurdo", "não entende", "Procon", a mesma mensagem repetida ou escrita em maiúsculas)
+  também é passado para você na hora, com um pedido de desculpas. Você recebe o aviso no Telegram e, com o painel aberto,
+  um som e uma notificação no aparelho (botão "Avisar neste aparelho"). Para o robô tentar resolver antes de chamar,
+  coloque `"tentar_resolver_antes": true` no negocio.json.
+- **Clientes sem resposta:** se uma mensagem ficar 5 minutos sem resposta (`alerta_sem_resposta_minutos`), aparece um
+  alerta vermelho no topo do painel e um aviso no Telegram, uma vez por mensagem.
+- **Lembrete com botões** (salão): "Confirmo", "Preciso remarcar" e "Cancelar". "Preciso remarcar" já oferece novos
+  horários. No WhatsApp de verdade, para quem marcou há mais de 24 h, crie o modelo do lembrete (aba WhatsApp).
+- **Lista de espera** (salão): dia cheio? O robô oferece a lista de espera. Quando abrir uma vaga no período que o cliente
+  pediu, ele recebe "Abriu um horário... quer que eu marque?" com os botões "Quero esse horário" e "Não, obrigado".
+  Quem responder primeiro fica com a vaga.
+- **Sinal por Pix** (salão, opcional, no Cérebro): chave Pix, porcentagem e a partir de qual valor. O robô informa o sinal
+  ao marcar e no lembrete; quando o cliente manda o comprovante (foto ou PDF), você é avisado. Os sinais pendentes
+  aparecem em "Sinais a conferir", com o botão "Recebi".
 - **Resultado** (aba Robôs): números dos últimos 7 ou 30 dias comparados com o período anterior: clientes atendidos,
   horas de atendimento poupadas, mensagens respondidas fora do horário, horários e receita (salão) ou orçamentos, vendas e
-  orçamentos recuperados (loja). Toda segunda-feira, a partir das 8h, o relatório vai sozinho para o Telegram.
+  orçamentos recuperados (loja), a taxa de mensagens respondidas e o tempo típico de resposta, e o **dinheiro garantido
+  pelos robôs** (horários confirmados no lembrete, clientes que voltaram, vagas preenchidas pela lista de espera e
+  orçamentos que fecharam depois do acompanhamento). Toda segunda-feira, a partir das 8h, o relatório vai sozinho para o Telegram.
 - **Chamar clientes de volta** (salão): quem não vem há 35 dias (muda no Cérebro; 0 desliga) recebe "já faz umas 5 semanas
   do seu corte com a Carla, quer que eu veja um horário?". No máximo 10 por dia, só no horário do salão, nunca para quem já
   tem horário marcado e no máximo um convite a cada 35 dias. No WhatsApp de verdade precisa de um modelo de mensagem aprovado

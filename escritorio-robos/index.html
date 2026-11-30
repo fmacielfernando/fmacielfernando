@@ -138,6 +138,8 @@ td[colspan]{text-align:left;color:var(--mute)}
 body.demo #demoCta.on{display:inline-flex}
 body.demo #elevador button[data-andar="1"]{display:none}
 body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:none!important}
+.botoes-msg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.botoes-msg button{border:1px solid #25d366;background:#0b2a1c;color:#d9fdd3;font:600 13px Inter,system-ui,sans-serif;padding:6px 10px;border-radius:14px;cursor:pointer}
 #simEspera{margin:0;padding:8px 12px;background:#0f3d2e;color:#cfe9dc;font-size:12px}
 #leg2Abrir.alerta{border-color:#ffb020;color:#ffb020;box-shadow:0 0 0 3px rgba(255,176,32,.25)}
 .pend.nova{background:rgba(255,176,32,.08);border-radius:8px}
@@ -1429,7 +1431,16 @@ function desenharChat() {
   if (box.dataset.n === chave) return;
   box.dataset.n = chave; box.textContent = '';
   if (!msgs.length) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = A.decor === 'loja' ? 'Escreva como um cliente da loja (ex.: "quanto fica piso para uma sala de 4 por 5?").' : 'Mande "oi" como se fosse um cliente do salão.'; box.append(p); }
-  msgs.forEach(m => { const b = document.createElement('div'); b.className = 'bolha ' + (m.de === 'cliente' ? 'eu' : 'loja'); textoComLinks(b, m.texto); const h = document.createElement('small'); h.textContent = m.hora; b.append(h); box.append(b); });
+  msgs.forEach((m, i) => {
+    const b = document.createElement('div'); b.className = 'bolha ' + (m.de === 'cliente' ? 'eu' : 'loja'); textoComLinks(b, m.texto);
+    const h = document.createElement('small'); h.textContent = m.hora; b.append(h);
+    if (m.botoes && i === msgs.length - 1) {          // respostas rápidas (como os botões do WhatsApp)
+      const linha = document.createElement('div'); linha.className = 'botoes-msg';
+      m.botoes.forEach(tx => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = tx; bt.onclick = () => { $('#simTexto').value = tx; $('#simForm').requestSubmit(); }; linha.append(bt); });
+      b.append(linha);
+    }
+    box.append(b);
+  });
   box.scrollTop = box.scrollHeight;
 }
 $('#simForm').addEventListener('submit', async e => {
