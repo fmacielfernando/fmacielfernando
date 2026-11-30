@@ -9,7 +9,11 @@
 # escolher o domínio, cria o túnel e pede a senha do administrador. Depois é só rodar de novo para ligar.
 # Enquanto esta janela estiver aberta o sistema fica no ar e o Mac não dorme. Para desligar: Ctrl + C.
 cd "$(dirname "$0")" || exit 1
-DOMINIO="${DOMINIO:-escritoriodosrobos.com.br}"
+DOMINIO="${DOMINIO:-escritóriodosrobôs.com.br}"
+# domínio com acento: a internet usa o nome "traduzido" (xn--...). O navegador mostra com acento normalmente.
+NOME_BONITO="$DOMINIO"
+DOMINIO="$(python3 -c 'import sys, unicodedata; print(unicodedata.normalize("NFC", sys.argv[1]).strip().lower().encode("idna").decode())' "$DOMINIO")" \
+  || { echo "Nome de domínio inválido: $NOME_BONITO"; exit 1; }
 TUNEL="escritorio-robos"
 DADOS="$HOME/EscritorioDosRobos-dados"          # clientes, conversas, chaves e backups (fora da pasta do programa)
 PORTA=8000
@@ -48,7 +52,7 @@ fi
 # ---------- 3. Entrar na Cloudflare (abre o navegador na primeira vez) ----------
 if [ ! -f "$HOME/.cloudflared/cert.pem" ]; then
   echo
-  echo "Vai abrir o navegador: entre na sua conta da Cloudflare e clique em $DOMINIO para autorizar."
+  echo "Vai abrir o navegador: entre na sua conta da Cloudflare e clique em $NOME_BONITO para autorizar."
   "$CF" tunnel login || { echo "Não deu para entrar na Cloudflare. Tente de novo."; exit 1; }
 fi
 
@@ -123,7 +127,7 @@ cat <<EOF
 
   Escritório dos Robôs no ar (enquanto esta janela estiver aberta):
 
-  Página inicial:   https://$DOMINIO/
+  Página inicial:   https://$NOME_BONITO/   (mesmo que https://$DOMINIO/)
   Administração:    https://$DOMINIO/admin     (entre com a senha, e-mail em branco)
   Demonstração:     https://$DOMINIO/demo
   Webhook da Meta:  https://$DOMINIO/webhook/whatsapp  (e -loja, -consultorio)
