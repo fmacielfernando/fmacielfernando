@@ -20,6 +20,30 @@ html,body{height:100%;margin:0}
 [hidden]{display:none!important}
 #legenda,#ficha,#legenda2,#ficha2,#simPainel{z-index:5}
 #tvBtn,#legAbrir,#tvPainel,#leg2Abrir,#simBtn,#elevador{z-index:3}
+#rotCidade{position:fixed;inset:0;pointer-events:none;overflow:hidden;display:none}
+body.cidade #rotCidade{display:block}
+body.cidade #hud,body.cidade #hud2,body.cidade #legenda,body.cidade #legAbrir,body.cidade #legenda2,body.cidade #leg2Abrir,body.cidade #simBtn,body.cidade #simPainel,
+body.cidade #ficha,body.cidade #ficha2,body.cidade #tvBtn,body.cidade #tvPainel,body.cidade #labels,body.cidade #css{display:none!important}
+.andarTag{--c:#e8c35a;position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right;
+  background:rgba(8,10,28,.86);color:var(--ink);border:1px solid rgba(255,255,255,.18);border-right:4px solid var(--c);border-radius:12px;padding:6px 12px;
+  font:600 13px/1.25 Inter,system-ui,sans-serif;white-space:nowrap;will-change:transform;margin-left:-8px}
+.andarTag b{font:700 14px 'Chakra Petch',system-ui,sans-serif}
+.andarTag span{color:var(--mute);font-weight:500;font-size:12px}
+.andarTag:hover{border-color:var(--c);box-shadow:0 0 12px rgba(255,255,255,.18)}
+.andarTag.alerta{animation:alertaTag 1.2s ease-in-out infinite}.andarTag.alerta span{color:#ffb020}
+@keyframes alertaTag{50%{box-shadow:0 0 16px rgba(255,176,32,.85)}}
+#cidTopo{display:none;position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 16px);z-index:4;background:var(--panel);border:1.5px solid var(--edge);
+  border-radius:14px;padding:12px 16px;flex-direction:column;gap:4px;max-width:min(420px,calc(100vw - 32px))}
+body.cidade #cidTopo{display:flex}
+#cidTopo b{font:700 20px 'Chakra Petch',system-ui,sans-serif;color:var(--gold)}
+#cidTopo span{color:var(--mute);font-size:13px}
+#cidTopo nav{display:flex;gap:8px;margin-top:6px}
+#cidTopo a{color:var(--ink);text-decoration:none;font-weight:600;font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:6px 10px}
+#cidTopo a:hover{border-color:var(--gold);color:var(--gold)}
+#fade{position:fixed;inset:0;background:#05070f;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30}
+#btnCidade{border-color:var(--gold)!important;color:var(--gold)!important}
+body.cidade #btnCidade{background:rgba(232,195,90,.16)!important}
+@media(max-width:640px){.andarTag{padding:4px 8px;font-size:11px}.andarTag b{font-size:12px}.andarTag span{font-size:10px}#cidTopo b{font-size:16px}}
 body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #scene{position:fixed;inset:0}
 #scene canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
@@ -188,6 +212,9 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
 <div id="css"></div>
 <div id="scene"></div>
 <div id="labels"></div>
+<div id="rotCidade"></div>
+<div id="cidTopo"><b>Escritório dos Robôs</b><span id="cidResumo"></span><nav><a href="/admin">Administração</a><a href="/painel">Painel</a></nav></div>
+<div id="fade"></div>
 <header id="hud">
   <div class="card"><small>Robôs na lista</small><strong id="hRobos">5</strong><span class="sub" id="hOper">0 operando</span></div>
   <div class="card"><small>Realizado do dia</small><strong id="hDia">US$ +0,00</strong><span class="sub" id="hAberto">em aberto: +0,00</span></div>
@@ -1004,6 +1031,7 @@ let down = null;
 const cv = renderer.domElement;
 cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 cv.addEventListener('pointerup', e => {
+  if (cidadeAtiva) { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) cliqueCidade(e); down = null; return; }
   if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) {
     const h = roboEm(e.clientX, e.clientY);
     if (h) h.andar >= 2 ? abrirFicha2(h.andar, h.robo) : abrirFicha(h.robo);
@@ -1013,6 +1041,7 @@ cv.addEventListener('pointerup', e => {
 const tip = $('#tip');
 cv.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse' || e.buttons) { tip.hidden = true; return; }
+  if (cidadeAtiva) { hoverCidade(e); return; }
   const h = roboEm(e.clientX, e.clientY);
   brilhar(h ? (h.andar >= 2 ? (ANDARES[h.andar].robos || [])[h.robo] : robos[h.robo]) : null);
   if (!h) { tip.hidden = true; cv.style.cursor = ''; return; }
@@ -1889,7 +1918,7 @@ function animarElevador() {
   if (resta === 0) elevadorDy = 0;
 }
 const andarDoHash = () => (LISTA_ANDARES.find(A => A.hash === location.hash) ? +Object.keys(ANDARES).find(k => ANDARES[k].hash === location.hash) : 1);
-document.querySelectorAll('#elevador button').forEach(b => b.addEventListener('click', () => irAoAndar(+b.dataset.andar)));
+document.querySelectorAll('#elevador button').forEach(b => b.addEventListener('click', () => cidadeAtiva ? entrarNoAndar(+b.dataset.andar) : irAoAndar(+b.dataset.andar)));
 addEventListener('hashchange', () => irAoAndar(andarDoHash()));
 
 // ================= laço principal =================
@@ -1899,6 +1928,7 @@ let acc = { hud: 1, mon: 1, tv: 1, fl: 1, tv2: 1, ceu: 0 };
 function loop() {
   const dt = Math.min(clock.getDelta(), .05);
   relogio += dt;
+  if (cidadeAtiva) { tickCidade(dt); requestAnimationFrame(loop); return; }
   robos.forEach(r => { cerebro(r); animarRobo(r, dt); });
   LISTA_ANDARES.forEach(A => A.robos.forEach(r => { cerebroAtend(A, r); animarRobo(r, dt); }));
   animarElevador();
@@ -1957,6 +1987,353 @@ if (DEMO && !MODO_CLIENTE) {
   if (andarDoHash() === 1) irAoAndar(2, true);
   $('#demoBoas').hidden = false;
 }
+// ================= a cidade: o prédio do Escritório dos Robôs por fora (visão do dono) =================
+// Clique num andar para entrar no escritório. Os prédios em volta são os negócios dos seus clientes.
+const CIDADE_ON = !DEMO && !MODO_CLIENTE;
+let cidadeAtiva = false, entrando = null;
+const cid = new THREE.Scene();
+const camC = new THREE.PerspectiveCamera(retrato ? 60 : 42, innerWidth / innerHeight, .5, 900);
+const ctlC = new THREE.OrbitControls(camC, renderer.domElement);
+ctlC.enableDamping = true; ctlC.maxPolarAngle = 1.42; ctlC.minDistance = 14; ctlC.maxDistance = 170; ctlC.enabled = false;
+const CID_VISTA = () => { camC.position.set(retrato ? 48 : 56, retrato ? 40 : 34, retrato ? 64 : 70); ctlC.target.set(0, retrato ? 15 : 14, 0); ctlC.update(); };
+const PREDIO = { w: 22, d: 18, terreo: 6, h: 6 };
+// do térreo para cima: 2º salão, 3º loja, 4º consultório e o terraço das criptos no topo
+const ANDARES_PREDIO = [2, 3, 4].map((n, k) => ({ n, y0: PREDIO.terreo + k * PREDIO.h }));
+const TOPO = PREDIO.terreo + 3 * PREDIO.h;
+const cidAndares = {}, cidAlvos = [], cidAnimados = [];
+let cidSol, cidHemi, cidCeuHora = -1;
+
+function cidCeu() {
+  const h = new Date().getHours(); if (h === cidCeuHora) return; cidCeuHora = h;
+  const [c1, c2, noite] = corDoCeu(h);
+  const { g, t } = texCanvas(8, 256); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, 8, 256); t.needsUpdate = true;
+  cid.background = t; cid.fog = new THREE.Fog(new THREE.Color(c2), 160, 420);
+  cidSol.intensity = noite ? .25 : 1.05; cidSol.color.set(noite ? 0x8fa3ff : (h >= 17 || h < 7) ? 0xffc58f : 0xfff4e0);
+  cidHemi.intensity = noite ? .35 : .75;
+  cid.userData.noite = noite;
+  cidAnimados.forEach(a => a.noite && a.noite(noite));
+}
+
+function texJanelas(cor, w, h, seed) {             // fachada genérica: janelas acesas à noite, céu refletido de dia
+  const { g, t } = texCanvas(128, 256); let s = seed;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = cor; g.fillRect(0, 0, 128, 256);
+  const desenhar = noite => {
+    g.fillStyle = cor; g.fillRect(0, 0, 128, 256);
+    for (let y = 8; y < 250; y += 20) for (let x = 8; x < 124; x += 20) {
+      const v = r(); g.fillStyle = noite ? (v < .2 ? '#ffd98a' : v < .26 ? '#bfe0ff' : '#1a2036') : (v < .5 ? '#a9c9e6' : '#86a9c7');
+      g.fillRect(x, y, 12, 13);
+    }
+    t.needsUpdate = true;
+  };
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 13, h / 17);
+  cidAnimados.push({ noite: n => { s = seed; desenhar(n); } });
+  return t;
+}
+
+function construirCidade() {
+  cidHemi = new THREE.HemisphereLight(0xdfeeff, 0x4a5a3a, .75); cid.add(cidHemi);
+  cidSol = new THREE.DirectionalLight(0xfff4e0, 1.05); cidSol.position.set(60, 90, 40); cidSol.castShadow = true;
+  cidSol.shadow.mapSize.set(2048, 2048); Object.assign(cidSol.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, far: 260 }); cid.add(cidSol);
+  const G = new THREE.Group(); cid.add(G);
+  const c = (w, h, d, mat, x, y, z, pai = G) => caixa(w, h, d, mat, x, y, z, pai);
+  // chão, ruas e calçadas (quadras de 40 com ruas de 8)
+  const grama = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), M(0x6f9e58)); grama.rotation.x = -Math.PI / 2; grama.position.y = -.05; grama.receiveShadow = true; G.add(grama);
+  const asfalto = (() => { const { g, t } = texCanvas(64, 256); g.fillStyle = '#3b3f47'; g.fillRect(0, 0, 64, 256); g.fillStyle = '#f2d36b'; for (let y = 0; y < 256; y += 64) g.fillRect(30, y, 4, 32); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  const RUAS = [-120, -72, -24, 24, 72, 120];
+  RUAS.forEach(p => {
+    const tv = asfalto.clone(); tv.needsUpdate = true; tv.repeat.set(1, 30);
+    const v = new THREE.Mesh(new THREE.PlaneGeometry(8, 260), M(0xffffff, { map: tv })); v.rotation.x = -Math.PI / 2; v.position.set(p, .02, 0); v.receiveShadow = true; G.add(v);
+    const th = asfalto.clone(); th.needsUpdate = true; th.repeat.set(1, 30);
+    const hz = new THREE.Mesh(new THREE.PlaneGeometry(8, 260), M(0xffffff, { map: th })); hz.rotation.x = -Math.PI / 2; hz.rotation.z = Math.PI / 2; hz.position.set(0, .03, p); hz.receiveShadow = true; G.add(hz);
+  });
+  const QUADRAS = [-96, -48, 0, 48, 96];
+  QUADRAS.forEach(qx => QUADRAS.forEach(qz => { const q = c(40, .3, 40, M(0xc9c4ba), qx, .15, qz); q.castShadow = false; }));
+  // árvores e postes
+  const arvore = (x, z, s = 1) => {
+    c(.4 * s, 2 * s, .4 * s, M(0x6b4a2b), x, 1 * s + .3, z);
+    const copa = mesh(new THREE.IcosahedronGeometry(1.6 * s, 0), M(0x3f8a45, { flatShading: true })); copa.position.set(x, 3.2 * s + .3, z); G.add(copa);
+  };
+  const lampadas = [];
+  const poste = (x, z) => { c(.18, 5, .18, M(0x2e3440), x, 2.8, z); const l = mesh(new THREE.SphereGeometry(.35, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0x000000 })); l.position.set(x, 5.4, z); G.add(l); lampadas.push(l); };
+  for (let p = -110; p <= 110; p += 22) { [-24, 24].forEach(r => { poste(r + 5, p); poste(p, r + 5); }); }
+  cidAnimados.push({ noite: n => lampadas.forEach(l => l.material.emissive.setHex(n ? 0xffd98a : 0)) });
+  // praça em volta do prédio
+  [[-16, -16], [16, -16], [-16, 16], [16, 16], [-17, 2], [17, 2]].forEach(([x, z]) => arvore(x, z, 1.1));
+  const fonte = c(5, .6, 5, M(0xb8c2cc), 0, .55, 15.5); const agua = c(4.2, .1, 4.2, M(0x5fb3e8, { emissive: 0x0a2a44, roughness: .1 }), 0, .9, 15.5);
+  // parque
+  for (let k = 0; k < 18; k++) arvore(-48 + rnd(-17, 17), 48 + rnd(-17, 17), rnd(.8, 1.3));
+  const lago = new THREE.Mesh(new THREE.CircleGeometry(7, 24), M(0x4fa3d8, { roughness: .15 })); lago.rotation.x = -Math.PI / 2; lago.position.set(-48, .32, 48); G.add(lago);
+
+  // ---------- o prédio ----------
+  const P = new THREE.Group(); G.add(P);
+  const { w: W, d: D, h: H } = PREDIO;
+  // térreo: vidro, porta e marquise com o nome
+  c(W, PREDIO.terreo, D, M(0x1d2b3a, { metalness: .4, roughness: .2 }), 0, PREDIO.terreo / 2 + .3, 0, P);
+  c(W + .2, .25, D + .2, M(0xe8e2d8), 0, PREDIO.terreo + .3, 0, P);
+  c(8, .3, 3.4, M(0xe8e2d8), 0, 4, D / 2 + 1.6, P);
+  const portas = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), M(0x9fd3ff, { emissive: 0x16324a, metalness: .3, roughness: .1 })); portas.position.set(0, 1.8, D / 2 + .02); P.add(portas);
+  const nome = texCanvas(512, 96); { const q = nome.g; q.fillStyle = '#0e1630'; q.fillRect(0, 0, 512, 96); q.fillStyle = '#4cf09a'; q.font = `700 44px ${FONTE}`; q.textAlign = 'center'; q.fillText('ESCRITÓRIO DOS ROBÔS', 256, 63); nome.t.needsUpdate = true; }
+  tela(12, 2.2, telaMat(nome.t), 0, 5.1, D / 2 + .05, 0, P);
+  // andares de vidro com a fachada desenhada (acende conforme os robôs trabalham)
+  ANDARES_PREDIO.forEach(({ n, y0 }) => {
+    const A = ANDARES[n], fach = texCanvas(512, 128);
+    const vidro = M(0xffffff, { map: fach.t, emissive: 0xffffff, emissiveMap: fach.t, emissiveIntensity: .55, roughness: .25, metalness: .2 });
+    const corpo = c(W, H - .3, D, vidro, 0, y0 + .3 + (H - .3) / 2 + .3, 0, P);
+    corpo.userData = { andar: n }; cidAlvos.push(corpo);
+    c(W + .4, .3, D + .4, M(0xe8e2d8), 0, y0 + H + .3, 0, P);
+    c(W + .42, .12, D + .42, M(A.destaqueHex, { emissive: A.destaqueHex, emissiveIntensity: .6 }), 0, y0 + H + .1, 0, P);
+    // placa de bandeira na esquina
+    const placa = texCanvas(512, 128);
+    const pl = tela(6.4, 1.6, telaMat(placa.t), W / 2 + 3.5, y0 + H / 2 + .6, D / 2 - .2, 0, P);
+    c(.15, .15, 2.6, M(0x2e3440), W / 2 + .3, y0 + H / 2 + .6, D / 2 - 1.2, P).rotation.y = Math.PI / 2;
+    const farol = mesh(new THREE.SphereGeometry(.35, 12, 8), new THREE.MeshStandardMaterial({ color: 0x888888, emissive: 0x000000 })); farol.position.set(-W / 2 - .2, y0 + H - .5, D / 2 + .2); P.add(farol);
+    cidAndares[n] = { A, n, y0, fach, placa, corpo, farol, assinatura: '' };
+  });
+  // terraço das criptos: guarda-corpo, varal de luzes, letreiro e antena piscando
+  const tetoY = TOPO + .45;
+  [[0, D / 2], [0, -D / 2]].forEach(([x, z]) => c(W, 1, .2, M(0xe8e2d8), x, tetoY + .5, z, P));
+  [[W / 2, 0], [-W / 2, 0]].forEach(([x, z]) => c(.2, 1, D, M(0xe8e2d8), x, tetoY + .5, z, P));
+  const terraco = c(W - .4, .9, D - .4, new THREE.MeshStandardMaterial({ color: 0x2a2f5a, transparent: true, opacity: 0.001, depthWrite: false }), 0, tetoY + .45, 0, P); terraco.castShadow = false;
+  terraco.userData = { andar: 1 }; cidAlvos.push(terraco);
+  const luzes = [];
+  for (let k = 0; k <= 12; k++) { const x = -W / 2 + k * W / 12; const b = mesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd59a, emissive: 0xffb347, emissiveIntensity: .9 })); b.position.set(x, tetoY + 2.6 - Math.sin(k / 12 * Math.PI) * .7, 0); P.add(b); luzes.push(b); }
+  [-W / 2, W / 2].forEach(x => c(.12, 2.8, .12, M(0x2e3440), x, tetoY + 1.4, 0, P));
+  [[-4, -3], [3.5, 2.5]].forEach(([x, z]) => { c(.1, 1.6, .1, M(0x666666), x, tetoY + .8, z, P); const g2 = mesh(new THREE.ConeGeometry(1.6, .7, 8), M(0xe8c35a)); g2.position.set(x, tetoY + 1.8, z); P.add(g2); });
+  const letreiro = texCanvas(512, 128); { const q = letreiro.g; q.fillStyle = '#0a0f3a'; q.fillRect(0, 0, 512, 128); q.strokeStyle = '#e8c35a'; q.lineWidth = 6; q.strokeRect(4, 4, 504, 120); q.fillStyle = '#e8c35a'; q.font = `700 40px ${FONTE}`; q.textAlign = 'center'; q.fillText('TERRAÇO · CRIPTOS', 256, 58); q.fillStyle = '#3ef08f'; q.font = `600 28px ${FONTE}`; q.fillText('robôs operando 24 h', 256, 100); letreiro.t.needsUpdate = true; }
+  c(9.4, 2.6, .3, M(0x111111), 0, tetoY + 3.9, -D / 2 + .6, P); tela(9, 2.3, telaMat(letreiro.t), 0, tetoY + 3.9, -D / 2 + .77, 0, P);
+  c(.25, 6, .25, M(0xaab1c0, { metalness: .6 }), W / 2 - 1.5, tetoY + 3, -D / 2 + 1.5, P);
+  const pisca = mesh(new THREE.SphereGeometry(.3, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0xff0000 })); pisca.position.set(W / 2 - 1.5, tetoY + 6.2, -D / 2 + 1.5); P.add(pisca);
+  cidAnimados.push({ tick: t => { pisca.material.emissiveIntensity = (t % 1.4) < .5 ? 1.6 : .05; } });
+  cidAndares[1] = { n: 1, y0: TOPO, corpo: terraco, assinatura: '' };
+
+  // ---------- os outros prédios da cidade ----------
+  let semente = 7;
+  const aleat = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+  const CORES = ['#7d8a99', '#a27e6c', '#5f6f8a', '#8c9c8a', '#b9a58a', '#6d7a8f', '#9a8fa8'];
+  const reservados = new Set(['0,0', '-48,48']);            // prédio principal e parque
+  cid.userData.lotes = [];
+  QUADRAS.forEach(qx => QUADRAS.forEach(qz => {
+    if (reservados.has(qx + ',' + qz)) return;
+    const perto = Math.abs(qx) <= 48 && Math.abs(qz) <= 48;
+    [[-9.5, -9.5], [9.5, -9.5], [-9.5, 9.5], [9.5, 9.5]].forEach(([dx, dz], k) => {
+      const x = qx + dx, z = qz + dz;
+      if (perto) { cid.userData.lotes.push({ x, z, livre: true }); }      // lotes perto do centro: para os clientes
+      const ao = x * .62 + z * .78, lado2 = Math.abs(x * .78 - z * .62);
+      if (ao > 0 && lado2 < 16) { if (perto) cid.userData.lotes.pop(); arvore(x - 4, z, 1); arvore(x + 4, z + 3, .9); return; }   // avenida livre entre a câmera e o prédio
+      if (perto && k % 2 === 0) return;                                   // deixa espaço para os prédios dos clientes
+      const h = (perto ? 6 : 12) + aleat() * (perto ? 9 : 30), w = 11 + aleat() * 5, d = 11 + aleat() * 5;
+      const cor = CORES[Math.floor(aleat() * CORES.length)];
+      const lado = M(0xffffff, { map: texJanelas(cor, w, h, 100 + Math.floor(aleat() * 1e6)), roughness: .6 });
+      const topo = M(0x5a5f66);
+      const b = mesh(new THREE.BoxGeometry(w, h, d), [lado, lado, topo, topo, lado, lado]); b.position.set(x, h / 2 + .3, z); G.add(b);
+      if (perto) cid.userData.lotes.pop();
+    });
+  }));
+  // carros andando pelas ruas
+  const CORES_CARRO = [0xd64545, 0x3b6fd6, 0xf2c14e, 0xffffff, 0x2e2e2e, 0x41b3a3];
+  for (let k = 0; k < 14; k++) {
+    const car = new THREE.Group(), cor = CORES_CARRO[k % CORES_CARRO.length];
+    caixa(1.8, .7, 3.6, M(cor, { metalness: .4, roughness: .4 }), 0, .65, 0, car); caixa(1.6, .6, 1.9, M(0x9fd3ff, { metalness: .3, roughness: .1 }), 0, 1.25, -.2, car);
+    const farois = mesh(new THREE.BoxGeometry(1.4, .2, .1), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000 })); farois.position.set(0, .7, 1.82); car.add(farois);
+    const eixoX = k % 2 === 0, rua = RUAS[1 + (k % 4)], mao = k % 4 < 2 ? 1 : -1;
+    const info = { car, eixoX, rua, mao, pos: rnd(-120, 120), vel: rnd(9, 16) };
+    car.rotation.y = eixoX ? (mao > 0 ? Math.PI / 2 : -Math.PI / 2) : (mao > 0 ? 0 : Math.PI);
+    G.add(car);
+    cidAnimados.push({ noite: n => farois.material.emissive.setHex(n ? 0xfff2c0 : 0), tick: (t, dt) => {
+      info.pos += info.vel * dt * info.mao; if (info.pos > 125) info.pos = -125; if (info.pos < -125) info.pos = 125;
+      if (info.eixoX) car.position.set(info.pos, 0, info.rua + 2 * info.mao); else car.position.set(info.rua - 2 * info.mao, 0, info.pos);
+    } });
+  }
+  // nuvens
+  const nuvens = [];
+  for (let k = 0; k < 7; k++) { const n = new THREE.Group(); [0, 3, -3].forEach((dx, j) => { const s = mesh(new THREE.SphereGeometry(j ? 3 : 4, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); s.castShadow = false; s.position.set(dx * 1.4, j ? -1 : 0, 0); n.add(s); }); n.position.set(rnd(-150, 150), rnd(55, 75), rnd(-150, 100)); cid.add(n); nuvens.push(n); }
+  cidAnimados.push({ noite: n => nuvens.forEach(x => x.visible = !n), tick: (t, dt) => nuvens.forEach(x => { x.position.x += dt * 2; if (x.position.x > 170) x.position.x = -170; }) });
+  cidCeu();
+}
+
+// ---------- prédios dos clientes (assinantes), lidos do servidor ----------
+const RAMO_COR = { salao: 0x25d366, loja: 0xff8c1a, consultorio: 0x2bb3e6 };
+const cidClientes = [];
+async function construirClientes() {
+  if (!wsURL || location.protocol === 'file:') return;
+  let info; try { info = await (await fetch('/api/painel/negocios')).json(); } catch (_) { return; }
+  const meus = (info.negocios || []).filter(n => !['atendimento', 'loja', 'consultorio'].includes(n.slug) && !n.exemplo);
+  const lotes = cid.userData.lotes.slice().sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  meus.slice(0, lotes.length).forEach((n, k) => {
+    const L = lotes[k], cor = RAMO_COR[n.ramo] || 0x8a96a3, h = 9 + (k % 3) * 2.5;
+    const g = new THREE.Group(); g.position.set(L.x, 0, L.z); cid.add(g);
+    const corpo = mesh(new THREE.BoxGeometry(10, h, 10), [0, 1, 2, 3, 4, 5].map(f => f === 2 ? M(0x5a5f66) : M(0xffffff, { map: texJanelas('#d9d4ca', 10, h, 900 + k), roughness: .5 })));
+    corpo.position.y = h / 2 + .3; corpo.userData = { cliente: n }; g.add(corpo); cidAlvos.push(corpo);
+    caixa(10.3, .5, 10.3, M(cor, { emissive: cor, emissiveIntensity: .5 }), 0, h + .5, 0, g);
+    const placa = texCanvas(512, 128); { const q = placa.g; q.fillStyle = '#ffffff'; q.fillRect(0, 0, 512, 128); q.fillStyle = corCSS(cor); q.fillRect(0, 0, 18, 128); q.fillStyle = '#1b2430'; q.font = `700 38px ${FONTE}`; q.textAlign = 'center';
+      let t = n.nome; while (q.measureText(t).width > 470 && t.length > 4) t = t.slice(0, -2); q.fillText(t === n.nome ? t : t + '…', 262, 60); q.fillStyle = '#5b6672'; q.font = `500 24px ${FONTE}`; q.fillText({ salao: 'salão', loja: 'loja', consultorio: 'consultório' }[n.ramo] || 'negócio', 262, 98); placa.t.needsUpdate = true; }
+    const ang = Math.atan2(-L.x, -L.z);                // placa virada para o prédio principal
+    const pl = tela(7, 1.75, telaMat(placa.t), Math.sin(ang) * 5.1, 3.2, Math.cos(ang) * 5.1, ang, g);
+    cidClientes.push({ n, g, corpo });
+  });
+  const livres = lotes.length - Math.min(meus.length, lotes.length);
+  if (livres > 0) {                                    // um lote vazio com placa: lugar do próximo cliente
+    const L = lotes[meus.length]; const pl = texCanvas(512, 160);
+    { const q = pl.g; q.fillStyle = '#fff7e0'; q.fillRect(0, 0, 512, 160); q.strokeStyle = '#e8c35a'; q.lineWidth = 8; q.strokeRect(4, 4, 504, 152); q.fillStyle = '#1b2430'; q.font = `700 40px ${FONTE}`; q.textAlign = 'center'; q.fillText('LOTE DISPONÍVEL', 256, 70); q.font = `500 28px ${FONTE}`; q.fillText('seu próximo cliente aqui', 256, 118); pl.t.needsUpdate = true; }
+    caixa(.2, 3, .2, M(0x6b4a2b), L.x - 2, 1.8, L.z, cid); caixa(.2, 3, .2, M(0x6b4a2b), L.x + 2, 1.8, L.z, cid);
+    tela(5, 1.56, telaMat(pl.t), L.x, 3.4, L.z + .12, 0, cid);
+  }
+  cid.userData.clientes = meus.length;
+}
+
+// ---------- status ao vivo de cada andar ----------
+function statusAndar(n) {
+  if (n === 1) { const op = Object.values(estado).filter(e => e && e.aberto).length; return { ativos: op, esperando: 0, txt: op ? `${op} operando` : 'sem operações' }; }
+  const A = ANDARES[n], rb = Object.values(A.estado.robos || {});
+  const ativos = rb.filter(r => r.status === 'atendendo').length, esperando = (A.estado.pendencias || []).length;
+  return { ativos, esperando, txt: [ativos ? `${ativos} atendendo` : 'livre', esperando ? `✋ ${esperando} esperando você` : ''].filter(Boolean).join(' · ') };
+}
+function desenharFachada(f, st, noite) {
+  const { g, t } = f.fach, A = f.A, cor = A.destaque;
+  g.fillStyle = noite ? '#0c1428' : '#5f8fb8'; g.fillRect(0, 0, 512, 128);
+  if (!noite) { const gr = g.createLinearGradient(0, 0, 512, 128); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.2)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 128); }
+  const cols = 16, acesas = noite ? 9 + st.ativos * 2 : 0;
+  for (let k = 0; k < cols; k++) {
+    const x = 6 + k * 32;
+    const acesa = noite && ((k * 7) % cols) < acesas;
+    g.fillStyle = acesa ? '#ffe3a3' : noite ? '#18223f' : 'rgba(20,40,70,.35)'; g.fillRect(x, 14, 26, 100);
+    if (k % 3 === 1) { g.fillStyle = noite ? (acesa ? 'rgba(60,45,30,.55)' : 'rgba(5,10,20,.6)') : 'rgba(10,20,35,.35)'; g.fillRect(x + 2, 92, 22, 5); g.fillRect(x + 9, 78, 8, 12); }     // mesinhas com monitor
+  }
+  for (let k = 0; k < Math.min(st.ativos, 5); k++) { g.fillStyle = cor; g.beginPath(); g.arc(40 + k * 96, 64, 8, 0, 7); g.fill(); }      // robôs trabalhando
+  g.fillStyle = 'rgba(255,255,255,.25)'; for (let k = 0; k <= cols; k++) g.fillRect(k * 32 + 2, 0, 3, 128);
+  g.fillStyle = cor; g.fillRect(0, 120, 512, 8);
+  t.needsUpdate = true;
+}
+function desenharPlacaAndar(f, st) {
+  const { g, t } = f.placa, A = f.A;
+  g.fillStyle = '#0e1630'; g.fillRect(0, 0, 512, 128); g.fillStyle = A.destaque; g.fillRect(0, 0, 14, 128);
+  g.fillStyle = '#fff'; g.font = `700 36px ${FONTE}`; g.textAlign = 'left';
+  let nome = (A.estado.negocio && A.estado.negocio.nome) || A.nomeExemplo; while (g.measureText(`${f.n}º ${nome}`).width > 470 && nome.length > 4) nome = nome.slice(0, -2);
+  g.fillText(`${f.n}º ${nome}`, 30, 52);
+  g.fillStyle = st.esperando ? '#ffb020' : st.ativos ? '#3ef08f' : '#aab1d8'; g.font = `600 28px ${FONTE}`; g.fillText(st.txt, 30, 98);
+  t.needsUpdate = true;
+}
+function atualizarPredio() {
+  const noite = !!cid.userData.noite;
+  ANDARES_PREDIO.forEach(({ n }) => {
+    const f = cidAndares[n], st = statusAndar(n), ass = JSON.stringify([st, noite, f.A.estado.negocio && f.A.estado.negocio.nome]);
+    f.st = st;
+    if (ass === f.assinatura) return; f.assinatura = ass;
+    desenharFachada(f, st, noite); desenharPlacaAndar(f, st);
+    f.farol.material.emissive.setHex(st.esperando ? 0xffa000 : st.ativos ? 0x25d366 : 0x000000);
+  });
+  cidAndares[1].st = statusAndar(1);
+  const tot = ANDARES_PREDIO.reduce((a, { n }) => [a[0] + cidAndares[n].st.ativos, a[1] + cidAndares[n].st.esperando], [0, 0]);
+  $('#cidResumo').textContent = `${tot[0]} conversa${tot[0] === 1 ? '' : 's'} agora` + (tot[1] ? ` · ✋ ${tot[1]} esperando você` : '')
+    + (cid.userData.clientes ? ` · ${cid.userData.clientes} cliente${cid.userData.clientes === 1 ? '' : 's'} na cidade` : '');
+}
+
+// ---------- etiquetas dos andares (HTML por cima da cena) ----------
+const cidTags = {};
+function criarTagsCidade() {
+  const box = $('#rotCidade');
+  [1, 4, 3, 2].forEach(n => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'andarTag';
+    const A = ANDARES[n]; b.style.setProperty('--c', n === 1 ? '#e8c35a' : A.destaque);
+    const t = document.createElement('b'), s = document.createElement('span');
+    b.append(t, s); b.addEventListener('click', () => entrarNoAndar(n)); box.append(b);
+    cidTags[n] = { b, t, s };
+  });
+}
+const v3 = new THREE.Vector3();
+function posicionarTagsCidade() {
+  [1, 2, 3, 4].forEach(n => {
+    const tg = cidTags[n], f = cidAndares[n]; if (!tg || !f) return;
+    const y = n === 1 ? TOPO + 4 : f.y0 + PREDIO.h / 2 + .6;
+    v3.set(-PREDIO.w / 2 - 1, y, PREDIO.d / 2).project(camC);
+    if (v3.z > 1) { tg.b.style.display = 'none'; return; }
+    tg.b.style.display = '';
+    const larg = tg.b.offsetWidth || 160, x = Math.max(larg + 10, (v3.x + 1) / 2 * innerWidth);      // não deixa sair da tela no celular
+    tg.b.style.transform = `translate(-100%,-50%) translate(${x}px, ${(1 - v3.y) / 2 * innerHeight}px)`;
+    const A = ANDARES[n], st = f.st || { txt: '' };
+    const titulo = n === 1 ? 'Terraço · Criptos' : `${n}º ${(A.estado.negocio && A.estado.negocio.nome) || A.nomeExemplo}`;
+    if (tg.t.textContent !== titulo) tg.t.textContent = titulo;
+    if (tg.s.textContent !== st.txt) tg.s.textContent = st.txt;
+    tg.b.classList.toggle('alerta', !!st.esperando);
+  });
+}
+
+// ---------- entrar e sair ----------
+function fade(fn) { const f = $('#fade'); f.style.opacity = 1; setTimeout(() => { fn(); requestAnimationFrame(() => { f.style.opacity = 0; }); }, 260); }
+function mostrarCidade(instantaneo) {
+  const ir = () => {
+    cidadeAtiva = true; entrando = null; document.body.classList.add('cidade');
+    controls.enabled = false; ctlC.enabled = true; CID_VISTA(); cidCeu(); atualizarPredio();
+    $('#hint').textContent = 'Clique num andar para entrar no escritório · arraste para girar · role para aproximar';
+    document.querySelectorAll('#elevador button[data-andar]').forEach(b => b.classList.remove('sel'));
+    try { history.replaceState(null, '', location.pathname + location.search + '#cidade'); } catch (_) {}
+  };
+  instantaneo ? ir() : fade(ir);
+}
+function entrarNoAndar(n) {
+  if (!cidadeAtiva || entrando) return;
+  const f = cidAndares[n], y = n === 1 ? TOPO + 1 : f.y0 + PREDIO.h / 2;
+  entrando = { n, t: 0, ini: performance.now(), de: camC.position.clone(), alvoDe: ctlC.target.clone(), para: new THREE.Vector3(18, y + 3, 28), alvo: new THREE.Vector3(0, y, 0) };
+  ctlC.enabled = false;
+}
+function terminarEntrada(n) {
+  fade(() => {
+    cidadeAtiva = false; entrando = null; document.body.classList.remove('cidade');
+    ctlC.enabled = false; controls.enabled = true;
+    if (n !== andarAtual) irAoAndar(n, true);
+    else { document.querySelectorAll('#elevador button[data-andar]').forEach(b => b.classList.toggle('sel', +b.dataset.andar === n)); }
+    $('#hint').textContent = n === 1 ? 'Arraste para girar · role para zoom · clique num robô para ver a ficha' : (ANDARES[n].titulo + ' · clique num robô para ver o que ele faz');
+    try { history.replaceState(null, '', location.pathname + location.search + (n === 1 ? '#terraco' : ANDARES[n].hash)); } catch (_) {}
+  });
+}
+function tickCidade(dt) {
+  cidCeu();
+  cidAnimados.forEach(a => a.tick && a.tick(relogio, dt));
+  if (entrando) {
+    entrando.t = Math.min(1, (performance.now() - entrando.ini) / 900); const k = entrando.t < .5 ? 2 * entrando.t ** 2 : 1 - (-2 * entrando.t + 2) ** 2 / 2;
+    camC.position.lerpVectors(entrando.de, entrando.para, k); ctlC.target.lerpVectors(entrando.alvoDe, entrando.alvo, k); camC.lookAt(ctlC.target);
+    if (entrando.t >= 1 && !entrando.fim) { entrando.fim = true; terminarEntrada(entrando.n); }
+  } else ctlC.update();
+  if ((tickCidade.acc = (tickCidade.acc || 0) + dt) > .7) { tickCidade.acc = 0; atualizarPredio(); }
+  renderer.render(cid, camC);
+  posicionarTagsCidade();
+}
+let cidHover = null;
+function alvoCidade(x, y) {
+  ptr.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camC);
+  const h = ray.intersectObjects(cidAlvos, false)[0]; return h ? h.object : null;
+}
+function cliqueCidade(e) {
+  const o = alvoCidade(e.clientX, e.clientY); if (!o) return;
+  if (o.userData.andar) entrarNoAndar(o.userData.andar);
+  else if (o.userData.cliente) { const n = o.userData.cliente; fade(() => { location.href = `${location.pathname}?ws=auto&n=${encodeURIComponent(n.slug)}&r=${encodeURIComponent(n.ramo)}`; }); }
+}
+function hoverCidade(e) {
+  const o = alvoCidade(e.clientX, e.clientY);
+  if (o !== cidHover) {
+    if (cidHover && cidHover.material && !Array.isArray(cidHover.material) && cidHover.userData.andar > 1) cidHover.material.emissiveIntensity = .55;
+    cidHover = o;
+    if (o && o.userData.andar > 1) o.material.emissiveIntensity = 1.1;
+  }
+  cv.style.cursor = o ? 'pointer' : '';
+  if (!o) { tip.hidden = true; return; }
+  tip.textContent = '';
+  const b = document.createElement('b');
+  if (o.userData.cliente) { b.textContent = o.userData.cliente.nome; tip.append(b, document.createTextNode('Cliente · clique para ver o andar dele')); }
+  else { const n = o.userData.andar, st = (cidAndares[n] && cidAndares[n].st) || { txt: '' }; b.textContent = n === 1 ? 'Terraço · Criptos' : `${n}º andar · ${ANDARES[n].titulo}`; tip.append(b, document.createTextNode(st.txt + ' · clique para entrar')); }
+  tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`; tip.hidden = false;
+}
+if (CIDADE_ON) {
+  construirCidade(); criarTagsCidade(); construirClientes();
+  if (!wsURL) $('#cidTopo nav').hidden = true;
+  const bt = document.createElement('button'); bt.type = 'button'; bt.id = 'btnCidade'; bt.innerHTML = 'Ver a<br>cidade';
+  $('#elevador span').after(bt); bt.addEventListener('click', () => { if (!cidadeAtiva) mostrarCidade(); });
+  addEventListener('resize', () => { camC.aspect = innerWidth / innerHeight; camC.updateProjectionMatrix(); });
+  addEventListener('hashchange', () => { if (location.hash === '#cidade' && !cidadeAtiva) mostrarCidade(); });
+  if (!location.hash || location.hash === '#cidade') mostrarCidade(true);
+}
+
 loop();
 // carrega o modelo 3D embutido e cria os robôs
 try {

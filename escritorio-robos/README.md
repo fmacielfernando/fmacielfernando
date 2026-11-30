@@ -284,6 +284,18 @@ No celular: no Android (Chrome) aparece "Instalar app"; no iPhone (Safari) use C
 A instalação como app exige o endereço com https (servidor na nuvem); pela rede de casa (http) funciona como página.
 Com `--senha`, o painel pede a mesma senha do escritório. As chaves e tokens nunca voltam para a página (só os 4 últimos caracteres).
 
+## A cidade (a sua visão de dono)
+
+Ao abrir o Escritório 3D como administrador (`/?ws=auto`, ou o atalho na página inicial), você vê a **cidade** com o
+prédio do Escritório dos Robôs pronto: térreo com o letreiro, um andar de vidro para cada negócio (2º salão, 3º loja,
+4º consultório) e o terraço das criptos no topo. Cada andar mostra ao vivo quantos robôs estão atendendo, acende as
+janelas conforme o movimento e pisca em laranja quando alguém espera você. Clique no andar (ou na etiqueta ao lado)
+e a câmera entra no escritório; o botão **Ver a cidade** no elevador volta para fora.
+
+Em volta ficam os **prédios dos seus clientes** (um por assinante, com a cor do ramo): clique para ver o andar dele.
+Há sempre um lote com a placa "seu próximo cliente aqui". A cidade segue a hora do dia: dia, entardecer e noite com
+as janelas acesas, postes e faróis dos carros. Os clientes não veem a cidade: entram direto no andar deles.
+
 ## Como cada andar se parece
 
 Cada andar tem a cara do negócio, e cada mesa tem os objetos da função do robô:
