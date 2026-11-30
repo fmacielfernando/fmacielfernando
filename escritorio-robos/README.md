@@ -51,9 +51,40 @@ Opções de máquina: um Raspberry Pi em casa (gasta quase nada de energia) ou u
 (Oracle Cloud tem um plano gratuito; Hetzner e DigitalOcean custam de US$ 4 a 6 por mês). Escolha uma região
 fora dos EUA: a Binance bloqueia alguns serviços (como a testnet) em certos países.
 
-Segurança: a página não usa HTTPS, então pela internet aberta a senha trafega sem criptografia. O mais seguro
+Segurança: assim a página não usa HTTPS (para ter https, use o `nuvem/instalar_nuvem.sh`, abaixo). O mais seguro
 para abrir a página no celular fora de casa é o **Tailscale** (gratuito): instale no servidor e no celular e use
 o endereço do Tailscale; assim a porta 8000 não precisa ficar aberta para a internet.
+
+## Colocar na nuvem com https (recomendado para o WhatsApp de verdade)
+
+O `nuvem/instalar_nuvem.sh` instala tudo num servidor Ubuntu com **https automático e grátis** (Caddy), senha, serviço
+que liga sozinho e se reinicia se cair, e um endereço pronto mesmo sem domínio (`https://IP-COM-TRACOS.sslip.io`).
+As configurações do painel, os bancos e as chaves ficam em `/var/lib/escritorio-robos`, então atualizar o programa
+nunca apaga nada.
+
+1. **Alugue um servidor (VPS)** com Ubuntu 24.04, 1 GB de memória (2 GB se for usar o áudio grátis), de preferência
+   na região de São Paulo. Opções: Hostinger VPS, Vultr, AWS Lightsail, Magalu Cloud, Oracle Cloud (tem plano
+   gratuito). Custa a partir de uns US$ 5 por mês. Anote o **IP** e a senha do usuário **root**.
+2. **Mande o zip** pelo Terminal do Mac:  `scp ~/Downloads/escritorio-robos.zip root@IP:`
+3. **Entre no servidor e instale:**
+   ```
+   ssh root@IP
+   apt-get install -y unzip && unzip -o escritorio-robos.zip
+   sudo bash escritorio-robos/nuvem/instalar_nuvem.sh UMA_SENHA_FORTE
+   ```
+   Opções: `AUDIO=1` (áudio grátis), `CONTATO=https://wa.me/55DDDNUMERO` (botão "Quero isso no meu negócio" da
+   demonstração), um domínio próprio como segundo argumento (aponte o domínio para o IP antes).
+4. No fim aparecem os endereços: painel (`/painel`), escritório 3D, **demonstração (`/demo`)** e os webhooks da Meta.
+5. **Atualizar:** mande o zip novo, descompacte e rode o mesmo comando sem a senha.
+
+## Demonstração ao vivo (/demo)
+
+Página **pública** para mostrar o produto: o visitante escolhe o salão ou a loja, conversa como um cliente e vê os
+robôs trabalhando no escritório 3D. Usa negócios de exemplo (`demo/salao` e `demo/loja`), separados dos seus:
+não aparece no painel, não manda nada no Telegram nem no WhatsApp, e tudo é apagado depois de 24 horas.
+Cada visitante só vê a própria conversa. Para não gastar demais a IA: até 25 mensagens por visitante e 60 por IP
+por hora, e 400 por dia no total (`ESCRITORIO_DEMO_LIMITE`). O botão "Quero isso no meu negócio" aparece quando
+`ESCRITORIO_DEMO_CONTATO` tem um link (ex.: o seu WhatsApp). Para desligar: `--sem-demo`.
 
 ## Painel do Dono (o "aplicativo" do cliente)
 

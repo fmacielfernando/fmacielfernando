@@ -31,6 +31,7 @@ import os
 import asyncio
 import json
 import random
+import shutil
 import re
 import socket
 import sys
@@ -46,7 +47,7 @@ from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi import Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 import hashlib
 import hmac
 from fastapi.staticfiles import StaticFiles
@@ -66,6 +67,23 @@ SALDO_INICIAL_SIM = 10000.0
 PASTA = Path(__file__).resolve().parent
 
 ATENDIMENTOS = []          # andares de atendimento (salão, loja...): atendimento/backend/servico.py
+DEMOS = []                 # negócios de exemplo da demonstração pública (/demo)
+DADOS = os.environ.get("ESCRITORIO_DADOS")       # servidor na nuvem: configurações e bancos ficam fora da pasta do programa
+ARQUIVOS_DO_NEGOCIO = ("negocio.json", "conhecimento.md", "catalogo.csv", "frete.csv")
+
+
+def pasta_negocio(nome: str, origem: Path) -> Path:
+    """Sem ESCRITORIO_DADOS: usa a pasta do programa (como sempre). Com ela: usa DADOS/nome, criada a partir do exemplo
+    na primeira vez. Assim, atualizar o programa nunca apaga o que o dono configurou pelo painel."""
+    if not DADOS:
+        return origem
+    destino = Path(DADOS) / nome
+    if not (destino / "negocio.json").exists():
+        destino.mkdir(parents=True, exist_ok=True)
+        for arq in ARQUIVOS_DO_NEGOCIO:
+            if (origem / arq).exists():
+                shutil.copy2(origem / arq, destino / arq)
+    return destino
 
 
 @asynccontextmanager
@@ -73,7 +91,7 @@ async def ciclo_de_vida(_app):
     tarefas = []
     if fonte is not None:
         tarefas.append(asyncio.create_task(laco()))
-    for a in ATENDIMENTOS:
+    for a in ATENDIMENTOS + DEMOS:
         tarefas.append(asyncio.create_task(a.laco()))
     yield
     for t in tarefas:
@@ -118,7 +136,10 @@ button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a13
 
 @app.middleware("http")
 async def exigir_senha(request: Request, call_next):
-    livre = request.url.path == "/entrar" or request.url.path.startswith(("/webhook/", "/orcamento/"))   # Meta e clientes
+    caminho = request.url.path
+    livre = (caminho == "/entrar" or caminho.startswith(("/webhook/", "/orcamento/"))       # Meta e clientes
+             or (DEMOS and (caminho in ("/demo", "/demo/", "/icone-192.png") or caminho.startswith("/modelos/")
+                            or (caminho.startswith("/api/demo-") and caminho.endswith(("/simulador", "/simulador-chat"))))))
     if SENHA is None or livre or autorizado(request.cookies):
         return await call_next(request)
     if request.url.path.startswith("/api/"):
@@ -675,7 +696,9 @@ if __name__ == "__main__":
                     help="senha para abrir a página (ou variável ESCRITORIO_SENHA)")
     ap.add_argument("--abrir", action="store_true", help="abre o navegador sozinho")
     ap.add_argument("--sem-atendimento", action="store_true", help="não liga o andar do atendimento de WhatsApp")
-    ap.add_argument("--banco", default=str(PASTA / "historico.db"), help="arquivo SQLite do histórico")
+    ap.add_argument("--banco", default=str(Path(DADOS) / "historico.db") if DADOS else str(PASTA / "historico.db"),
+                    help="arquivo SQLite do histórico")
+    ap.add_argument("--sem-demo", action="store_true", help="não liga a demonstração pública (/demo)")
     args = ap.parse_args()
     banco = Banco(args.banco)
     if args.modo == "mt5":
@@ -693,14 +716,27 @@ if __name__ == "__main__":
             sys.path.insert(0, str(PASTA.parent / "atendimento" / "backend"))
             import servico as servico_atendimento
             dados = os.path.dirname(os.path.abspath(args.banco))
-            ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado))               # 2º andar: salão
+            ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado,
+                                                              pasta_negocio("salao", PASTA.parent / "atendimento")))  # 2º andar
         except Exception as erro:
             print("Atendimento desligado:", erro)
         if (PASTA.parent / "loja" / "negocio.json").exists():
             try:
-                ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado, PASTA.parent / "loja", "loja"))  # 3º andar
+                ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado,
+                                                                  pasta_negocio("loja", PASTA.parent / "loja"), "loja"))  # 3º andar
             except Exception as erro:
                 print("Loja desligada:", erro)
+        if not args.sem_demo and (PASTA.parent / "demo").exists():
+            try:                                    # demonstração pública: negócios de exemplo, separados dos de verdade
+                for nome in ("salao", "loja"):
+                    DEMOS.append(servico_atendimento.registrar(app, dados, autorizado, pasta_negocio("demo-" + nome, PASTA.parent / "demo" / nome),
+                                                               "demo-" + nome, demo=True))
+
+                @app.get("/demo")
+                async def demo_pagina():
+                    return FileResponse(PASTA.parent / "index.html", media_type="text/html")
+            except Exception as erro:
+                print("Demonstração desligada:", erro)
         if ATENDIMENTOS:
             try:
                 import painel                       # Painel do Dono: /painel (cérebro, planilha, WhatsApp, IA)
@@ -719,6 +755,8 @@ if __name__ == "__main__":
     print(f"\n  Abra no navegador:  http://localhost:{porta}/?ws=auto")
     if ATENDIMENTOS:
         print(f"  Painel do Dono:     http://localhost:{porta}/painel")
+    if DEMOS:
+        print(f"  Demonstração:       http://localhost:{porta}/demo   (pública, sem senha)")
     print()
     if args.abrir:
         threading.Timer(1.5, webbrowser.open, [f"http://localhost:{porta}/?ws=auto"]).start()

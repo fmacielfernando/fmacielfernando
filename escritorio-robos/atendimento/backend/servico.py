@@ -47,22 +47,24 @@ def mascarar(tel: str) -> str:
 class Servico:
     """Um negócio (um andar). O ramo vem do negocio.json: "salao" (agenda) ou "loja" (catálogo, frete, orçamentos)."""
 
-    def __init__(self, pasta_dados: str, autorizado=lambda cookies: True, base=None, slug: str = "atendimento"):
+    def __init__(self, pasta_dados: str, autorizado=lambda cookies: True, base=None, slug: str = "atendimento", demo: bool = False):
         self.base = Path(base or AQUI.parent)
         self.slug = slug
+        self.demo = demo                                 # demonstração pública: sem Telegram, sem WhatsApp, limites, limpeza
         self.neg = json.load(open(self.base / "negocio.json", encoding="utf-8"))
         if self.neg.get("ramo") == "loja":
             from loja import AtendenteLoja, LojaDados
             self.ag = LojaDados(os.path.join(pasta_dados, f"{slug}.db"), self.neg, str(self.base))
             self.at = AtendenteLoja(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
         else:
-            self.ag = Agenda(os.path.join(pasta_dados, "atendimento.db"), self.neg)
+            self.ag = Agenda(os.path.join(pasta_dados, "atendimento.db" if slug == "atendimento" else f"{slug}.db"), self.neg)
             self.at = Atendente(self.neg, self.ag, aviso=self._aviso, pasta=str(self.base))
         self.autorizado = autorizado
         self.clientes: set[WebSocket] = set()
         self.robos = {r: {"status": "livre", "cliente": None, "ultima": "", "ate": 0.0} for r in self.at.ROBOS_FUNCOES}
         self.chat_sim: dict[str, list] = {}            # conversas do simulador (para a página mostrar)
-        self.wa = self._config_whatsapp()
+        self.wa = None if demo else self._config_whatsapp()
+        self.limites: dict = {}                          # demo: chave -> [horários das mensagens]
         try:
             import avisos                               # avisos no Telegram do escritório (mesma configuração)
             self.telegram = avisos.Avisos()
@@ -88,7 +90,7 @@ class Servico:
             r.update(status="atendendo", cliente=quem, ultima=texto[:120], ate=time.time() + TEMPO_NA_MESA)
         if tipo == "chamou_humano":
             self.robos["humano"].update(status="mao", cliente=quem, ultima=texto[:120], ate=0)
-        if self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano", "erro_ia", "orcamento"):
+        if not self.demo and self.telegram and self.telegram.ativo and tipo in ("agendou", "cancelou", "chamou_humano", "erro_ia", "orcamento"):
             icone = {"agendou": "📅", "cancelou": "🗑️", "chamou_humano": "🙋", "erro_ia": "⚠️", "orcamento": "🧾"}[tipo]
             acao = {"agendou": "marcou", "cancelou": "cancelou", "chamou_humano": "precisa de você",
                     "erro_ia": "recebeu o menu porque a IA deu erro", "orcamento": "recebeu um orçamento"}[tipo]
@@ -125,7 +127,7 @@ class Servico:
     # ---------- loja: acompanhamento de orçamentos sem resposta ----------
     def texto_cobranca(self, o: dict) -> str:
         primeiro = (o["nome"] or "").split()[0] if o["nome"] and o["nome"] != "Cliente" else ""
-        base = (self.neg.get("url_publica") or "").rstrip("/")
+        base = (self.neg.get("url_publica") or os.environ.get("ESCRITORIO_URL") or "").rstrip("/")
         validade = o["validade"][8:10] + "/" + o["validade"][5:7]
         return (f"Oi{', ' + primeiro if primeiro else ''}! Aqui é o {self.neg.get('atendente', 'atendimento')} da {self.neg['nome']}. "
                 f"Ficou alguma dúvida no orçamento nº {o['numero']} ({moeda(o['total'])})? Ele vale até {validade}. "
@@ -240,7 +242,7 @@ class Servico:
     def relatorio_automatico(self):
         """Segunda-feira, a partir das 8h: manda o relatório da semana no Telegram (uma vez por semana)."""
         agora = self.ag.agora()
-        if agora.weekday() != 0 or agora.hour < 8 or not (self.telegram and self.telegram.ativo):
+        if self.demo or agora.weekday() != 0 or agora.hour < 8 or not (self.telegram and self.telegram.ativo):
             return
         semana = agora.strftime("%G-%V")
         if self.ag.ajuste("relatorio_semana") == semana:
@@ -323,7 +325,9 @@ class Servico:
             "eventos": [{"ts": e["ts"][11:16], "robo": e["robo"], "tipo": e["tipo"], "cliente": e["nome"] or mascarar(e["telefone"] or ""),
                          "texto": e["texto"]} for e in eventos],
             "pendencias": pausadas,
-            "chat_sim": self.chat_sim,
+            "chat_sim": {} if self.demo else self.chat_sim,     # na demo cada visitante só vê a própria conversa
+            "demo": self.demo,
+            "contato": os.environ.get("ESCRITORIO_DEMO_CONTATO", "") if self.demo else "",
         }
 
     def _pausadas(self) -> list[dict]:
@@ -373,11 +377,48 @@ class Servico:
                     await asyncio.to_thread(self.cobrar_orcamentos)
                     await asyncio.to_thread(self.chamar_de_volta)
                     await asyncio.to_thread(self.relatorio_automatico)
+                    if self.demo and time.time() - getattr(self, "_limpou", 0) > 3600:
+                        self._limpou = time.time()
+                        await asyncio.to_thread(self.limpar_demo)
                 if self.clientes:
                     await self.transmitir()
             except Exception as erro:
                 print("Atendimento: erro no laço:", erro)
             await asyncio.sleep(1)
+
+    # ---------- demonstração pública ----------
+    def limite_demo(self, tel: str, ip: str) -> str | None:
+        """Protege o gasto com IA: por visitante, por IP e por dia. Devolve a mensagem de limite, ou None se pode."""
+        agora = time.time()
+        regras = ((f"tel:{tel}", 3600, 25), (f"ip:{ip}", 3600, 60), ("dia", 86400, int(os.environ.get("ESCRITORIO_DEMO_LIMITE", "400"))))
+        for chave, janela, maximo in regras:
+            lista = [x for x in self.limites.get(chave, []) if agora - x < janela]
+            self.limites[chave] = lista
+            if len(lista) >= maximo:
+                return ("A demonstração chegou ao limite de mensagens por agora 🙂 Volte mais tarde ou fale com a gente para "
+                        "ver o atendimento no seu negócio.")
+        for chave, _, _ in regras:
+            self.limites[chave].append(agora)
+        return None
+
+    def limpar_demo(self):
+        """Apaga o que tiver mais de 24 h (conversas de visitantes, horários e orçamentos de teste)."""
+        if not self.demo:
+            return
+        corte = (self.ag.agora() - timedelta(days=1))
+        c1, c2 = corte.strftime("%Y-%m-%d %H:%M:%S"), corte.strftime("%Y-%m-%d %H:%M")
+        with self.ag.trava:
+            con = self.ag.con
+            con.execute("DELETE FROM mensagens WHERE ts < ?", (c1,))
+            con.execute("DELETE FROM eventos WHERE ts < ?", (c1,))
+            con.execute("DELETE FROM conversas WHERE atualizado_em < ?", (c2,))
+            con.execute("DELETE FROM agendamentos WHERE criado_em < ?", (c2,))
+            if hasattr(self.ag, "para_cobrar"):
+                con.execute("DELETE FROM orcamentos WHERE criado_em < ?", (c2,))
+            con.commit()
+        vivos = {r[0] for r in self.ag.con.execute("SELECT DISTINCT telefone FROM mensagens")}
+        for tel in [k for k in self.chat_sim if k not in vivos]:
+            self.chat_sim.pop(tel, None)
 
     # ---------- WhatsApp: assinatura da Meta ----------
     def assinatura_ok(self, corpo: bytes, assinatura: str) -> bool:
@@ -419,8 +460,13 @@ def pagina_orcamento(s: "Servico", o: dict) -> str:
         total=moeda(o["total"]), peso=f"{o['peso_kg']:g}")
 
 
-def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str = "atendimento") -> Servico:
-    s = Servico(pasta_dados, autorizado, base, slug)
+_TODOS: list = []           # todos os negócios registrados (a página do orçamento procura em todas as lojas)
+
+
+def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str = "atendimento", demo: bool = False) -> Servico:
+    s = Servico(pasta_dados, (lambda cookies: True) if demo else autorizado, base, slug, demo=demo)
+    primeiro = not _TODOS
+    _TODOS.append(s)
 
     @app.websocket(f"/ws/{slug}")
     async def ws_atendimento(ws: WebSocket):
@@ -439,17 +485,31 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
     @app.post(f"/api/{slug}/simulador")
     async def simulador(request: Request):
         d = await request.json()
-        tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:20]
-        texto = str(d.get("texto", "")).strip()[:1000]
+        tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:24]
+        texto = str(d.get("texto", "")).strip()[:300 if s.demo else 1000]
         if not texto:
             return JSONResponse({"erro": "mensagem vazia"}, status_code=400)
+        if s.demo:
+            ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+            aviso = s.limite_demo(tel, ip)
+            if aviso:
+                return {"resposta": aviso, "limite": True}
         resp = await asyncio.to_thread(s.receber, tel, str(d.get("nome", ""))[:40], texto)
         await s.transmitir()
         return {"resposta": resp}
 
+    if demo:
+        @app.get(f"/api/{slug}/simulador-chat")
+        async def simulador_chat(telefone: str):
+            """Só a conversa deste visitante (o código dele é longo e aleatório)."""
+            tel = "sim-" + "".join(ch for ch in telefone if ch.isalnum())[:24]
+            return {"mensagens": s.chat_sim.get(tel, [])[-60:], "esperando": any(p["telefone"] == tel for p in s._pausadas())}
+
     @app.post(f"/api/{slug}/simulador-audio")
     async def simulador_audio(request: Request):
         import base64
+        if s.demo:
+            return JSONResponse({"erro": "áudio desligado na demonstração"}, status_code=403)
         d = await request.json()
         tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:20]
         try:
@@ -485,14 +545,19 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
 
     rota_wa = "/webhook/whatsapp" if slug == "atendimento" else f"/webhook/whatsapp-{slug}"
 
-    if hasattr(s.ag, "orcamento_por_token"):
+    if primeiro:
         @app.get("/orcamento/{token}")
         async def ver_orcamento(token: str):
             from fastapi.responses import HTMLResponse
-            o = s.ag.orcamento_por_token(token)
-            if not o:
-                return PlainTextResponse("Orçamento não encontrado.", status_code=404)
-            return HTMLResponse(pagina_orcamento(s, o))
+            for loja in _TODOS:
+                if hasattr(loja.ag, "orcamento_por_token"):
+                    o = loja.ag.orcamento_por_token(token)
+                    if o:
+                        return HTMLResponse(pagina_orcamento(loja, o))
+            return PlainTextResponse("Orçamento não encontrado.", status_code=404)
+
+    if demo:
+        return s
 
     @app.get(rota_wa)
     async def wa_verificar(request: Request):

@@ -187,7 +187,7 @@ class LojaDados(Agenda):
                  fr["bairro"], fr["prazo_dias"], round(peso, 1), validade, agora.strftime("%Y-%m-%d %H:%M")))
             self.con.commit()
             numero_orc = 1000 + cur.lastrowid
-        base = (self.neg.get("url_publica") or "").rstrip("/")
+        base = (self.neg.get("url_publica") or os.environ.get("ESCRITORIO_URL") or "").rstrip("/")
         return {"numero": numero_orc, "itens": linhas, "subtotal": subtotal, "desconto": desconto, "frete": fr,
                 "total": total, "peso_kg": round(peso, 1), "validade": validade[8:10] + "/" + validade[5:7],
                 "link": f"{base}/orcamento/{token}"}

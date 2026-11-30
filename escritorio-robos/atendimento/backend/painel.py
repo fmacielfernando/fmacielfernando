@@ -354,7 +354,7 @@ def registrar_painel(app: FastAPI, servicos: list):
         if not s:
             return nao_achei()
         c = ler_wa(s)
-        base = s.neg.get("url_publica") or str(request.base_url).rstrip("/")
+        base = s.neg.get("url_publica") or os.environ.get("ESCRITORIO_URL") or str(request.base_url).rstrip("/")
         return {"ligado": bool(s.wa), "phone_number_id": c.get("phone_number_id", ""), "token": _mascara(c.get("token", "")),
                 "app_secret": _mascara(c.get("app_secret", "")), "verify_token": c.get("verify_token", ""),
                 "versao": c.get("versao", "v21.0"), "modelo_cobranca": c.get("modelo_cobranca", ""), "modelo_retorno": c.get("modelo_retorno", ""), "webhook": base.rstrip("/") + rota_webhook(s),

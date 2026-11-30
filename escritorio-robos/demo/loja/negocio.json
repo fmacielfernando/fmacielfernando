@@ -1,0 +1,51 @@
+{
+  "ramo": "loja",
+  "nome": "Casa & Obra Materiais",
+  "tipo": "loja de material de construção",
+  "endereco": "Av. Brasil, 1500 - Centro",
+  "telefone": "(11) 5555-0199",
+  "horario": {
+    "seg": [
+      "07:00",
+      "18:00"
+    ],
+    "ter": [
+      "07:00",
+      "18:00"
+    ],
+    "qua": [
+      "07:00",
+      "18:00"
+    ],
+    "qui": [
+      "07:00",
+      "18:00"
+    ],
+    "sex": [
+      "07:00",
+      "18:00"
+    ],
+    "sab": [
+      "07:00",
+      "13:00"
+    ],
+    "dom": null
+  },
+  "profissionais": [],
+  "servicos": [],
+  "politicas": [
+    "Orçamento válido por 5 dias; o estoque não fica reservado até o pagamento.",
+    "Pagamento: Pix (5% de desconto já é o limite do robô), cartão em até 6x sem juros, boleto para empresas.",
+    "Entrega no térreo ou no portão; descarga de material pesado por conta do cliente.",
+    "Troca em até 7 dias com nota fiscal, produto sem uso."
+  ],
+  "atendente": "Beto",
+  "tom": "prestativo e direto, como um bom vendedor de balcão de material de construção conversando no WhatsApp; frases curtas, no máximo um emoji por mensagem",
+  "desconto_maximo_percentual": 5,
+  "frete_gratis_acima": 1500,
+  "validade_orcamento_dias": 5,
+  "perda_padrao_percentual": 10,
+  "espera_dono_minutos": 2,
+  "url_publica": "",
+  "cobrar_orcamento_horas": 0
+}

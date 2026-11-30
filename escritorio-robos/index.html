@@ -122,6 +122,22 @@ td[colspan]{text-align:left;color:var(--mute)}
 #simErro{margin:0;border-radius:0}
 .ia-erro{margin:0 4px 8px;padding:8px 10px;border-radius:8px;background:#3a1218;color:#ffb3bb;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .badge.erro{background:var(--down);color:#fff}
+@media(min-width:641px){#simPainel{right:calc(max(16px,env(safe-area-inset-right,0px)) + 142px)}}
+#demoBoas{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(4,8,20,.55);padding:16px}
+#demoBoas[hidden]{display:none}
+#demoBoas .caixa{width:min(440px,100%);background:#0d1340;border:1.5px solid #c9a54a;border-radius:18px;padding:22px;color:#eef1ff;font:15px/1.5 Inter,system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#demoBoas h2{margin:0 0 6px;font:700 22px 'Chakra Petch',Inter,system-ui,sans-serif}
+#demoBoas p{margin:0 0 14px;color:#c4cbef}
+#demoBoas .opcoes{display:grid;gap:10px}
+#demoBoas button{min-height:52px;border-radius:12px;border:1.5px solid #25d366;background:#0b2a1c;color:#eafff2;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;text-align:left;padding:8px 14px}
+#demoBoas button.loja{border-color:#ff8c1a;background:#2a1806}
+#demoBoas button small{display:block;font-weight:400;color:#a9b6c9;font-size:12.5px}
+#demoBoas .nota{font-size:12px;color:#8f9bc4;margin:14px 0 0}
+@media(max-width:640px){#demoCta{left:16px!important;transform:none!important;font-size:13px!important;padding:8px 12px!important}}
+#demoCta{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:6;display:none;align-items:center;gap:8px;padding:9px 16px;border-radius:22px;background:#25d366;color:#04210f;font:700 14px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+body.demo #demoCta.on{display:inline-flex}
+body.demo #elevador button[data-andar="1"]{display:none}
+body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:none!important}
 #simEspera{margin:0;padding:8px 12px;background:#0f3d2e;color:#cfe9dc;font-size:12px}
 #leg2Abrir.alerta{border-color:#ffb020;color:#ffb020;box-shadow:0 0 0 3px rgba(255,176,32,.25)}
 .pend.nova{background:rgba(255,176,32,.08);border-radius:8px}
@@ -191,6 +207,17 @@ td[colspan]{text-align:left;color:var(--mute)}
 </section>
 <button id="leg2Abrir" hidden>Atendentes</button>
 <button id="simBtn" hidden>Simular cliente</button>
+<div id="demoBoas" hidden role="dialog" aria-modal="true" aria-labelledby="demoTit"><div class="caixa">
+  <h2 id="demoTit">Converse com os robôs</h2>
+  <p>Esta é uma demonstração ao vivo. Escreva como se fosse um cliente no WhatsApp e veja a equipe de robôs trabalhando:
+  quem atende anda até a mesa, consulta a agenda ou o estoque e responde na hora.</p>
+  <div class="opcoes">
+    <button type="button" data-demo="2">✂️ Salão de beleza<small>Pergunte preços, peça um horário, tire dúvidas</small></button>
+    <button type="button" data-demo="3" class="loja">🧱 Loja de material de construção<small>Peça um orçamento: "piso para uma sala de 4 por 5"</small></button>
+  </div>
+  <p class="nota">Negócios e dados de exemplo. As conversas da demonstração são apagadas em 24 horas.</p>
+</div></div>
+<a id="demoCta" target="_blank" rel="noopener">Quero isso no meu negócio</a>
 <section id="simPainel" hidden aria-label="Simulador de WhatsApp">
   <header><b id="simTitulo">WhatsApp</b><input id="simNome" placeholder="Seu nome" aria-label="Nome do cliente"><button id="simNovo" type="button">Nova conversa</button><button id="simFechar" aria-label="Fechar">×</button></header>
   <p id="simErro" class="ia-erro" hidden></p>
@@ -385,9 +412,11 @@ function iniciarWS(url) {
   };
   ws.onclose = () => setTimeout(() => iniciarWS(url), 3000);
 }
+const DEMO = location.pathname.replace(/\/+$/, '') === '/demo';      // demonstração pública (servidor com /demo)
 let wsURL = new URLSearchParams(location.search).get('ws');
-if (wsURL === 'auto') wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
-if (wsURL) {
+if (wsURL === 'auto' || DEMO) wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+if (DEMO) document.body.classList.add('demo');
+if (wsURL && !DEMO) {
   const b = $('#modo'); b.textContent = 'Ao vivo · ' + wsURL.replace(/^wss?:\/\//, ''); b.classList.add('live');
   $('#fNota').textContent = 'Dados do servidor de estado. O histórico fica no banco SQLite do servidor.';
   $('#fApagar').hidden = true;
@@ -1117,6 +1146,7 @@ const ANDARES = {
        ] },
 };
 const LISTA_ANDARES = [ANDARES[2], ANDARES[3]];
+if (DEMO) { ANDARES[2].slug = 'demo-salao'; ANDARES[3].slug = 'demo-loja'; LISTA_ANDARES.forEach(A => { A.chatDemo = []; }); }
 function estadoVazio(A) {
   const robos = {}; A.defs.forEach(d => robos[d.id] = { status: 'livre', cliente: null, ultima: '', hoje: 0 });
   return { modo: 'exemplo', negocio: { nome: A.nomeExemplo }, robos, hud: [], tv: { titulo: '', linhas: [], rodape: '' }, painel: { titulo: '', grande: '', sub: '' }, eventos: [], pendencias: [], chat_sim: {} };
@@ -1299,6 +1329,7 @@ function montarLegenda(A, n) {
   $('#pendLista').dataset.chave = '';
 }
 function atualizarPendencias(alvo, A) {
+  if (DEMO) { if (alvo.dataset.chave !== 'demo') { alvo.dataset.chave = 'demo'; alvo.textContent = ''; const v = document.createElement('p'); v.className = 'nota'; v.textContent = 'Aqui o dono do negócio responde quem pediu uma pessoa. Na demonstração, o robô volta sozinho em 2 minutos.'; alvo.append(v); } return; }
   const p = A.estado.pendencias || [];
   const chave = A.slug + JSON.stringify(p.map(x => [x.telefone, x.ultima]));
   if (alvo.dataset.chave === chave) return;          // não reconstrói enquanto você digita
@@ -1346,6 +1377,7 @@ function atualizarAtend() {
   atualizarPendencias($('#pendLista'), A);
   const pend = e.pendencias || [];
   $('#simEspera').hidden = !pend.some(x => x.telefone === 'sim-' + simTel(A));
+  if (DEMO && e.contato && !$('#demoCta').classList.contains('on')) { $('#demoCta').href = e.contato; $('#demoCta').classList.add('on'); }
   $('#leg2Abrir').textContent = pend.length ? `${A.defs.length} robôs · ${pend.length} esperando` : 'Robôs deste andar';
   $('#leg2Abrir').classList.toggle('alerta', pend.length > 0);
   if (pend.length > pendAntes && innerWidth > 640 && $('#legenda2').hidden) { $('#legenda2').hidden = false; $('#leg2Abrir').hidden = true; }
@@ -1374,6 +1406,10 @@ function preencherFicha2() {
 // ----- simulador de WhatsApp (uma conversa por andar) -----
 const simTels = {};
 function simTel(A) {
+  if (DEMO && !simTels[A.slug]) {           // código longo e aleatório: ninguém adivinha a conversa de outro visitante
+    try { simTels[A.slug] = sessionStorage.getItem('simTel-' + A.slug); } catch (_) {}
+    if (!simTels[A.slug]) { const b = new Uint8Array(12); crypto.getRandomValues(b); simTels[A.slug] = 'd' + [...b].map(x => x.toString(16).padStart(2, '0')).join(''); try { sessionStorage.setItem('simTel-' + A.slug, simTels[A.slug]); } catch (_) {} }
+  }
   if (!simTels[A.slug]) { try { simTels[A.slug] = localStorage.getItem('simTel-' + A.slug); } catch (_) {} }
   if (!simTels[A.slug]) { simTels[A.slug] = String(Math.floor(Math.random() * 1e6)); try { localStorage.setItem('simTel-' + A.slug, simTels[A.slug]); } catch (_) {} }
   return simTels[A.slug];
@@ -1388,7 +1424,7 @@ function textoComLinks(el, texto) {        // transforma "/orcamento/xxxx" em li
 }
 function desenharChat() {
   const A = andarDe(andarAtual); if (!A) return;
-  const box = $('#simMsgs'), msgs = (A.estado.chat_sim || {})['sim-' + simTel(A)] || [];
+  const box = $('#simMsgs'), msgs = DEMO ? A.chatDemo : ((A.estado.chat_sim || {})['sim-' + simTel(A)] || []);
   const chave = A.slug + ':' + msgs.length;
   if (box.dataset.n === chave) return;
   box.dataset.n = chave; box.textContent = '';
@@ -1404,12 +1440,13 @@ $('#simForm').addEventListener('submit', async e => {
   if (!wsURL) { $('#simAviso').hidden = false; return; }
   inp.value = ''; $('#simEnviar').disabled = true;
   const chave = 'sim-' + simTel(A);
-  const lista = (A.estado.chat_sim[chave] = A.estado.chat_sim[chave] || []);
+  const lista = DEMO ? A.chatDemo : (A.estado.chat_sim[chave] = A.estado.chat_sim[chave] || []);
   lista.push({ de: 'cliente', texto, hora: new Date().toTimeString().slice(0, 5) }); desenharChat();
-  await chamarAPI(A, '/simulador', { telefone: simTel(A), nome: $('#simNome').value.trim(), texto });
+  const r = await chamarAPI(A, '/simulador', { telefone: simTel(A), nome: $('#simNome').value.trim() || (DEMO ? 'Visitante' : ''), texto });
+  if (DEMO) { if (r && r.limite) { A.chatDemo.push({ de: 'loja', texto: r.resposta, hora: '' }); desenharChat(); } else lerChatDemo(A); }
   $('#simEnviar').disabled = false; inp.focus();
 });
-$('#simNovo').addEventListener('click', () => { const A = andarDe(andarAtual); if (!A) return; simTels[A.slug] = String(Math.floor(Math.random() * 1e6)); try { localStorage.setItem('simTel-' + A.slug, simTels[A.slug]); } catch (_) {} $('#simMsgs').dataset.n = ''; desenharChat(); });
+$('#simNovo').addEventListener('click', () => { const A = andarDe(andarAtual); if (!A) return; if (DEMO) { simTels[A.slug] = null; try { sessionStorage.removeItem('simTel-' + A.slug); } catch (_) {} A.chatDemo = []; simTel(A); $('#simMsgs').dataset.n = ''; desenharChat(); return; } simTels[A.slug] = String(Math.floor(Math.random() * 1e6)); try { localStorage.setItem('simTel-' + A.slug, simTels[A.slug]); } catch (_) {} $('#simMsgs').dataset.n = ''; desenharChat(); });
 $('#simBtn').addEventListener('click', () => { const p = $('#simPainel'); p.hidden = !p.hidden; if (!p.hidden) { if (innerWidth <= 640) { $('#ficha2').hidden = true; $('#legenda2').hidden = true; } desenharChat(); $('#simTexto').focus(); } });
 $('#simFechar').addEventListener('click', () => { $('#simPainel').hidden = true; });
 $('#leg2Fechar').addEventListener('click', () => { $('#legenda2').hidden = true; $('#leg2Abrir').hidden = false; });
@@ -1549,6 +1586,24 @@ function loop() {
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { desenharPainel(); monitores.forEach((_, i) => desenharMonitor(i)); LISTA_ANDARES.forEach(A => A.placas.forEach((_, i) => desenharPlacaAtend(A, i))); });
 if (andarDoHash() !== 1) irAoAndar(andarDoHash(), true);
+// ----- demonstração pública -----
+async function lerChatDemo(A) {
+  try {
+    const r = await (await fetch('/api/' + A.slug + '/simulador-chat?telefone=' + encodeURIComponent(simTel(A)))).json();
+    if (r.mensagens.length >= A.chatDemo.length || r.mensagens.length) A.chatDemo = r.mensagens;
+    $('#simEspera').hidden = !r.esperando; if (A === andarDe(andarAtual)) desenharChat();
+  } catch (_) {}
+}
+if (DEMO) {
+  $('#simEspera').textContent = '⏳ O robô chamou uma pessoa da equipe. Na demonstração ninguém responde: em 2 minutos ele volta sozinho.';
+  $('#simNome').placeholder = 'Seu nome (opcional)';
+  $('#simAviso').textContent = '';
+  setInterval(() => { const A = andarDe(andarAtual); if (A && !$('#simPainel').hidden) lerChatDemo(A); }, 4000);
+  const abrirDemo = n => { $('#demoBoas').hidden = true; irAoAndar(n); setTimeout(() => { if ($('#simPainel').hidden) $('#simBtn').click(); }, 1600); };
+  document.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => abrirDemo(+b.dataset.demo)));
+  if (andarDoHash() === 1) irAoAndar(2, true);
+  $('#demoBoas').hidden = false;
+}
 loop();
 // carrega o modelo 3D embutido e cria os robôs
 try {

@@ -1,0 +1,65 @@
+sku;nome;categoria;unidade;preco;estoque;peso_kg;rendimento_m2;sinonimos
+CIM-CP2-50;Cimento CP II 50 kg;Básicos;saco;38,90;420;50;;cimento, cimento comum, cp2, saco de cimento
+CIM-CP3-50;Cimento CP III 50 kg;Básicos;saco;36,50;180;50;;cimento cp3, cimento resistente
+CAL-HID-20;Cal hidratada 20 kg;Básicos;saco;16,90;150;20;;cal, cal hidratada, cal ch3
+ARE-MED-M3;Areia média (m³);Básicos;m³;145,00;60;1500;;areia, areia media, areia lavada
+ARE-FIN-M3;Areia fina (m³);Básicos;m³;150,00;40;1500;;areia fina, areia de reboco
+BRI-1-M3;Brita 1 (m³);Básicos;m³;160,00;35;1600;;brita, pedra brita, pedra 1
+PED-AR-20;Pedrisco (saco 20 kg);Básicos;saco;9,90;200;20;;pedrisco, brita 0
+TIJ-6F;Tijolo cerâmico 6 furos 9x14x19 cm;Alvenaria;unidade;1,15;9000;2,4;0,04;tijolo, tijolo baiano, bloco ceramico, tijolo 6 furos
+TIJ-8F;Tijolo cerâmico 8 furos 9x19x19 cm;Alvenaria;unidade;1,45;6000;3;0,0278;tijolo 8 furos, bloco 8 furos
+BLO-CON-14;Bloco de concreto 14x19x39 cm;Alvenaria;unidade;3,90;2500;10;0,0769;bloco de concreto, bloco estrutural, bloquete
+ARG-ASS-20;Argamassa de assentamento 20 kg;Alvenaria;saco;19,90;300;20;2;argamassa de assentamento, massa pronta para tijolo
+VER-38-12;Vergalhão CA-50 3/8 (10 mm) barra 12 m;Ferragens;barra;48,90;400;7,4;;ferro 3/8, vergalhao 10mm, ferro 10, barra de ferro
+VER-516-12;Vergalhão CA-50 5/16 (8 mm) barra 12 m;Ferragens;barra;32,90;500;4,7;;ferro 5/16, vergalhao 8mm, ferro 8
+VER-14-12;Vergalhão CA-60 1/4 (5 mm) barra 12 m;Ferragens;barra;14,90;600;1,9;;ferro 1/4, ferro 5mm, estribo
+ARA-REC-1;Arame recozido nº 18 (1 kg);Ferragens;kg;24,90;80;1;;arame, arame recozido, arame de amarrar
+TEL-SOL-15;Tela soldada Q-92 2x3 m;Ferragens;unidade;79,90;90;9;6;tela, tela soldada, malha de ferro
+PRE-17-27;Prego 17x27 com cabeça (1 kg);Ferragens;kg;21,90;120;1;;prego, prego 17x27
+POR-6060-BG;Porcelanato acetinado bege 60x60 cm (cx 1,44 m²);Pisos e revestimentos;caixa;86,26;60;31;1,44;porcelanato, porcelanato bege, piso 60x60, piso bege
+POR-6060-CZ;Porcelanato polido cinza 60x60 cm (cx 1,44 m²);Pisos e revestimentos;caixa;99,07;45;31;1,44;porcelanato cinza, porcelanato polido, piso cinza
+POR-60120-MD;Porcelanato madeira 20x120 cm (cx 1,20 m²);Pisos e revestimentos;caixa;107,88;30;27;1,2;porcelanato madeira, piso amadeirado, piso imita madeira
+PIS-CER-4545;Piso cerâmico 45x45 cm PEI 4 (cx 2,02 m²);Pisos e revestimentos;caixa;60,40;120;30;2,02;piso ceramico, ceramica, piso barato, piso 45x45
+REV-3060-BR;Revestimento branco brilhante 30x60 cm (cx 2,16 m²);Pisos e revestimentos;caixa;73,22;80;29;2,16;azulejo, revestimento branco, revestimento parede, azulejo banheiro
+ARG-AC1-20;Argamassa colante AC-I 20 kg;Pisos e revestimentos;saco;17,90;350;20;4;argamassa ac1, cola de piso, argamassa interna
+ARG-AC2-20;Argamassa colante AC-II 20 kg;Pisos e revestimentos;saco;27,90;250;20;4;argamassa ac2, argamassa externa
+ARG-AC3-20;Argamassa colante AC-III 20 kg (porcelanato);Pisos e revestimentos;saco;39,90;200;20;4;argamassa ac3, argamassa porcelanato, cola porcelanato
+REJ-CIN-1;Rejunte flexível cinza 1 kg;Pisos e revestimentos;pacote;9,90;300;1;5;rejunte, rejunte cinza
+REJ-BEG-1;Rejunte flexível bege 1 kg;Pisos e revestimentos;pacote;9,90;250;1;5;rejunte bege
+NIV-ESP-100;Espaçador nivelador para piso (100 un);Pisos e revestimentos;pacote;34,90;70;0,5;;nivelador de piso, espacador, cunha
+TIN-ACR-BR-18;Tinta acrílica fosca branca 18 L;Tintas;lata;289,90;40;24;100;tinta, tinta branca, tinta parede, latao de tinta, suvinil, tinta acrilica
+TIN-ACR-BR-36;Tinta acrílica fosca branca 3,6 L;Tintas;galão;79,90;70;5;20;tinta galao, galao de tinta branca
+TIN-LAT-BR-18;Tinta látex PVA branca 18 L (econômica);Tintas;lata;149,90;35;24;80;tinta pva, tinta latex, tinta economica
+TIN-ESM-BR-36;Esmalte sintético branco 3,6 L;Tintas;galão;119,90;30;5;30;esmalte, tinta de porta, tinta oleo, tinta para madeira
+MAS-COR-25;Massa corrida PVA 25 kg;Tintas;balde;79,90;50;25;30;massa corrida, massa pva
+MAS-ACR-25;Massa acrílica 25 kg;Tintas;balde;119,90;30;25;30;massa acrilica, massa externa
+SEL-ACR-18;Selador acrílico 18 L;Tintas;lata;139,90;25;20;100;selador, fundo preparador
+ROL-LA-23;Rolo de lã 23 cm com cabo;Tintas;unidade;24,90;100;0,4;;rolo, rolo de pintura
+LIX-180;Lixa para parede grão 180;Tintas;unidade;1,90;500;0,02;;lixa, lixa de parede
+TUB-PVC-25;Tubo PVC soldável 25 mm (barra 6 m);Hidráulica;barra;24,90;200;1,2;;cano 25, tubo 25mm, cano de agua, cano pvc
+TUB-PVC-50;Tubo PVC esgoto 50 mm (barra 6 m);Hidráulica;barra;32,90;150;2,3;;cano 50, tubo de esgoto 50, cano esgoto
+TUB-PVC-100;Tubo PVC esgoto 100 mm (barra 6 m);Hidráulica;barra;69,90;80;5;;cano 100, tubo de esgoto 100, cano de esgoto grosso
+JOE-25;Joelho 90° soldável 25 mm;Hidráulica;unidade;1,20;800;0,02;;joelho 25, cotovelo 25
+REG-GAV-34;Registro de gaveta 3/4;Hidráulica;unidade;54,90;60;0,5;;registro, registro de gaveta, registro geral
+CAI-DAG-1000;Caixa d'água polietileno 1.000 L;Hidráulica;unidade;489,90;12;30;;caixa dagua, caixa de agua, reservatorio
+CHU-ELE-55;Chuveiro elétrico 5500 W 220 V;Hidráulica;unidade;89,90;40;1;;chuveiro, ducha
+VAS-SAN-CX;Vaso sanitário com caixa acoplada branco;Louças e metais;unidade;389,90;15;25;;vaso sanitario, privada, bacia com caixa
+CUB-INOX;Cuba de inox para cozinha 47x30 cm;Louças e metais;unidade;159,90;20;3;;cuba, pia de cozinha, cuba inox
+TOR-COZ;Torneira de parede para cozinha;Louças e metais;unidade;69,90;35;0,8;;torneira, torneira cozinha
+FIO-25-100;Fio flexível 2,5 mm² (rolo 100 m);Elétrica;rolo;249,90;40;3;;fio 2,5, cabo 2,5, fio de tomada
+FIO-15-100;Fio flexível 1,5 mm² (rolo 100 m);Elétrica;rolo;159,90;50;2;;fio 1,5, cabo 1,5, fio de luz
+FIO-60-100;Fio flexível 6 mm² (rolo 100 m);Elétrica;rolo;589,90;10;7;;fio 6mm, cabo 6, fio chuveiro
+TOM-2P-10;Tomada 2P+T 10 A com placa;Elétrica;unidade;12,90;400;0,1;;tomada, tomada 10a
+INT-SIM;Interruptor simples com placa;Elétrica;unidade;10,90;300;0,1;;interruptor, tecla de luz
+DIS-20A;Disjuntor monopolar 20 A;Elétrica;unidade;19,90;150;0,1;;disjuntor, disjuntor 20
+ELE-COR-25;Eletroduto corrugado 25 mm (rolo 50 m);Elétrica;rolo;69,90;60;2,5;;conduite, eletroduto, mangueira de luz
+LAM-LED-9;Lâmpada LED 9 W bivolt;Elétrica;unidade;7,90;600;0,05;;lampada, lampada led
+TEL-FIB-244;Telha de fibrocimento 2,44x1,10 m 6 mm;Telhado;unidade;64,90;150;18;2,2;telha, telha eternit, telha fibrocimento, telha amianto
+TEL-CER-PL;Telha cerâmica portuguesa;Telhado;unidade;2,90;5000;2,6;0,06;telha ceramica, telha portuguesa, telha de barro
+CUM-FIB;Cumeeira de fibrocimento;Telhado;unidade;39,90;60;6;;cumeeira
+MAN-ASF-10;Manta asfáltica 10 m² 3 mm;Impermeabilização;rolo;289,90;20;35;10;manta asfaltica, impermeabilizante laje
+IMP-ARG-18;Impermeabilizante cimentício 18 kg;Impermeabilização;balde;119,90;30;18;6;impermeabilizante, viaplus, impermeabilizante de parede
+CAR-MAO-PNE;Carrinho de mão pneu com câmara;Ferramentas;unidade;229,90;15;14;;carrinho de mao, carriola
+PA-BIC;Pá de bico com cabo;Ferramentas;unidade;49,90;30;2;;pa, pa de pedreiro
+COL-PED-8;Colher de pedreiro 8";Ferramentas;unidade;24,90;40;0,4;;colher de pedreiro
+NIV-ALU-40;Nível de alumínio 40 cm;Ferramentas;unidade;34,90;25;0,5;;nivel, nivel de bolha

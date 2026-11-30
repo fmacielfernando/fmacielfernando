@@ -144,7 +144,8 @@ def pista_da_chave(chave: str) -> str:
     return ""
 
 
-ARQUIVO_IA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ia.json")
+ARQUIVO_IA = (os.path.join(os.environ["ESCRITORIO_DADOS"], "ia.json") if os.environ.get("ESCRITORIO_DADOS")    # servidor na nuvem
+              else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ia.json"))
 
 
 def ler_config_ia() -> dict:
