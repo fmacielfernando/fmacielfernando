@@ -63,6 +63,12 @@ Cada robô testa uma hipótese ao vivo. A escalação fica em `backend/robos.py`
 | Lyra | Tendência rápida: média de 50 dias + Nasdaq | SOL |
 | Sírius | Consenso: 4 votos (médias de 50, 100, 200 e Nasdaq); comprado com 3 ou mais | ETH |
 
+Cada robô tem uma cor (Órion azul, Vega rosa, Atlas laranja, Lyra verde, Sírius roxo), usada no corpo, na plaquinha
+com o nome e na faixa da mesa. A **legenda** (canto esquerdo; no celular, botão "Legenda dos robôs") mostra a cor, a estratégia,
+o placar ao vivo e o resultado do teste desde 2017. Na ficha, a seção **Histórico da estratégia** explica em palavras os acertos
+e erros do teste (quanto ganha quando acerta, quanto perde quando erra, melhor e pior ano) e mostra ano a ano contra "segurar".
+O servidor calcula esse histórico em segundo plano ao iniciar e guarda por 24 h em `backend/historico_estrategias.json`.
+
 A ficha de cada robô mostra a estratégia, as regras e a **situação** em palavras
 ("Esperando o preço descer até o suporte de 58.200", "2 de 4 sinais a favor. Fora do mercado.").
 Os robôs de tendência usam a banca toda; o de suporte e resistência entra com metade e depois a outra metade.

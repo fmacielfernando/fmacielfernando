@@ -30,6 +30,7 @@ def travado(f):
 
 class Banco:
     def __init__(self, caminho: str):
+        self.caminho = caminho
         self.trava = threading.RLock()
         self.con = sqlite3.connect(caminho, check_same_thread=False)
         self.con.row_factory = sqlite3.Row
@@ -142,3 +143,11 @@ class Banco:
     @travado
     def posicoes(self) -> dict:
         return {r[0]: json.loads(r[1]) for r in self.con.execute("SELECT robo, dados FROM posicoes")}
+
+    @travado
+    def resumo_geral(self, robo: str) -> dict:
+        """Placar ao vivo do robô desde a primeira operação gravada."""
+        pnls = [r[0] for r in self.con.execute("SELECT pnl FROM operacoes WHERE robo = ? ORDER BY fechada_em", (robo,))]
+        primeira = self.con.execute("SELECT MIN(fechada_em) FROM operacoes WHERE robo = ?", (robo,)).fetchone()[0]
+        return {"ops": len(pnls), "acertos": sum(p > 0 for p in pnls), "erros": sum(p <= 0 for p in pnls),
+                "total": round(sum(pnls), 2), "desde": datetime.fromtimestamp(primeira).strftime("%d/%m/%Y") if primeira else None}

@@ -5,3 +5,4 @@ node_modules/
 *.db-wal
 *.db-shm
 .venv/
+historico_estrategias.json

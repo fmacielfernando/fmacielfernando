@@ -32,6 +32,7 @@ class Resultado:
     velas_posicionado: int = 0
     total_velas: int = 0
     comprar_e_segurar: float = 0.0
+    marcacao: list = field(default_factory=list)          # (horário, valor da banca no fechamento de cada vela)
 
     @property
     def n(self): return len(self.operacoes)
@@ -100,6 +101,10 @@ def simular(est: Estrategia, velas: list[Vela], taxa: float = TAXA, deslize: flo
                 pendente = "sair"
         elif est.pode_entrar(ind, i) and i + 1 < len(velas):
             pendente = "entrar"
+        valor = capital
+        if entrada is not None:
+            valor = capital * (v.c * (1 - deslize) * (1 - taxa)) / (entrada * (1 + deslize) / (1 - taxa))
+        res.marcacao.append((v.t, valor))
 
     if entrada is not None:  # posição aberta no fim do período: fecha no último preço
         fechar(velas[-1].c, "fim")

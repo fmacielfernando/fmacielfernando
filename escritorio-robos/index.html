@@ -17,13 +17,16 @@
 :root{color-scheme:dark;--bg:#0a0f3a;--panel:rgba(9,12,36,.84);--edge:#c9a54a;--ink:#eef1ff;--mute:#aab1d8;--up:#3ef08f;--down:#ff5d6c;--gold:#e8c35a}
 html,body{height:100%;margin:0}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#legenda,#ficha{z-index:5}
+#tvBtn,#legAbrir,#tvPainel{z-index:3}
 body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #scene{position:fixed;inset:0}
 #scene canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.tag{position:absolute;left:0;top:0;white-space:nowrap;background:rgba(8,10,28,.86);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:3px 10px 3px 8px;font:600 13px/1.3 'Chakra Petch',system-ui,sans-serif;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;will-change:transform}
-.tag i{width:7px;height:7px;border-radius:50%;background:#7c84b8}
-.tag.on i{background:var(--gold);box-shadow:0 0 6px var(--gold)}
+.tag{--c:#7c84b8;border-left:4px solid var(--c)!important;position:absolute;left:0;top:0;white-space:nowrap;background:rgba(8,10,28,.86);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:3px 10px 3px 8px;font:600 13px/1.3 'Chakra Petch',system-ui,sans-serif;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;will-change:transform}
+.tag i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.tag.on{border-color:var(--gold);box-shadow:0 0 8px rgba(232,195,90,.55)}
 .tag b{color:var(--up);font-weight:600}
 .tag b.neg{color:var(--down)}
 #hud{position:fixed;top:0;left:0;right:0;display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none;max-width:980px}
@@ -78,6 +81,24 @@ td[colspan]{text-align:left;color:var(--mute)}
 .linha button{padding:0 12px;border-color:var(--gold);color:var(--gold)}
 #somBtn{width:100%;margin-top:12px}
 #somBtn:disabled{opacity:.4;cursor:default}
+#legenda{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 122px);width:320px;max-height:calc(100% - 200px);overflow:auto;background:var(--panel);border:1.5px solid var(--edge);border-radius:14px;padding:10px 10px 6px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#legenda header{display:flex;justify-content:space-between;align-items:center;padding:0 4px 6px}
+#legenda h3{margin:0;font:700 16px 'Chakra Petch',system-ui,sans-serif}
+#legFechar{width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+.leg{display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 10px;width:100%;padding:9px 6px;border:0;border-top:1px solid rgba(255,255,255,.08);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px}
+.leg:hover{background:rgba(255,255,255,.06)}
+.leg .bola{width:16px;height:16px;border-radius:50%;margin-top:2px;grid-row:span 4}
+.leg b{font:600 15px 'Chakra Petch',system-ui,sans-serif}
+.leg b small{font:500 12px Inter,system-ui,sans-serif;color:var(--mute);margin-left:6px}
+.leg .estr{font-size:13px;line-height:1.35}
+.leg .rec{font-size:12px;color:var(--mute);line-height:1.35}
+#legAbrir{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 52px);height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+#fTesteTexto{font-size:13px;line-height:1.5;margin-top:6px!important;color:var(--ink)!important}
+#fAoVivo{margin-top:2px!important}
+@media(max-width:640px){
+#legenda{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62%;border-radius:18px 18px 0 0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+#legAbrir{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
+}
 @media(max-width:640px){
 #hud{grid-template-columns:1fr 1fr;gap:8px}
 .card{padding:7px 10px;border-radius:12px}
@@ -100,6 +121,11 @@ td[colspan]{text-align:left;color:var(--mute)}
 </header>
 <div id="hint">Arraste para girar · role para zoom · clique num robô para ver a ficha</div>
 <div id="tip" hidden></div>
+<section id="legenda" aria-label="Legenda dos robôs">
+  <header><h3>Robôs e estratégias</h3><button id="legFechar" aria-label="Fechar legenda">×</button></header>
+  <div id="legLista"></div>
+</section>
+<button id="legAbrir" hidden>Legenda dos robôs</button>
 <button id="tvBtn" aria-expanded="false" aria-controls="tvPainel">Canal da TV</button>
 <section id="tvPainel" hidden>
   <h3>Canal da TV</h3>
@@ -133,6 +159,12 @@ td[colspan]{text-align:left;color:var(--mute)}
   <table><thead><tr><th>Hora</th><th>Lado</th><th>Resultado</th></tr></thead><tbody id="fHist"></tbody></table>
   <h3>Resultado por dia</h3>
   <table><thead><tr><th>Dia</th><th>Operações</th><th>Resultado</th></tr></thead><tbody id="fDias"></tbody></table>
+  <div id="fHistEstr" hidden>
+    <h3>Histórico da estratégia</h3>
+    <p class="nota" id="fAoVivo"></p>
+    <p id="fTesteTexto"></p>
+    <table><thead><tr><th>Ano</th><th>Estratégia</th><th>Segurar</th></tr></thead><tbody id="fAnos"></tbody></table>
+  </div>
   <button id="fSeguir">Seguir com a câmera</button>
   <p class="nota" id="fNota">Simulação: resultados aleatórios, com média zero. O histórico fica salvo neste navegador e volta quando você recarrega a página.</p>
   <button type="button" id="fApagar">Apagar histórico salvo neste navegador</button>
@@ -158,12 +190,13 @@ const FONTE = "'Chakra Petch', system-ui, sans-serif";
 
 // ================= dados (simulação ou WebSocket) =================
 // Os ids precisam ser iguais aos do backend (backend/servidor.py) quando usar ?ws=
+const corCSS = n => '#' + n.toString(16).padStart(6, '0');
 const ROBOS = [
-  { id: 'orion', nome: 'Órion', conta: 'Demo · BTCUSD', cor: 0x4fb3ff, saldo: 10000 },
-  { id: 'vega', nome: 'Vega', conta: 'Demo · XAUUSD', cor: 0xff7ad9, saldo: 5000 },
-  { id: 'atlas', nome: 'Atlas', conta: 'Demo · EURUSD', cor: 0xffb347, saldo: 25000 },
-  { id: 'lyra', nome: 'Lyra', conta: 'Demo · US500', cor: 0x7dffb0, saldo: 10000 },
-  { id: 'sirius', nome: 'Sírius', conta: 'Demo · ETHUSD', cor: 0xb59cff, saldo: 50000 },
+  { id: 'orion', nome: 'Órion', conta: 'Demo · BTCUSD', cor: 0x2f8fff, corNome: 'azul', saldo: 10000 },
+  { id: 'vega', nome: 'Vega', conta: 'Demo · XAUUSD', cor: 0xff3d9a, corNome: 'rosa', saldo: 5000 },
+  { id: 'atlas', nome: 'Atlas', conta: 'Demo · EURUSD', cor: 0xff9512, corNome: 'laranja', saldo: 25000 },
+  { id: 'lyra', nome: 'Lyra', conta: 'Demo · US500', cor: 0x22d160, corNome: 'verde', saldo: 10000 },
+  { id: 'sirius', nome: 'Sírius', conta: 'Demo · ETHUSD', cor: 0x9a55ff, corNome: 'roxo', saldo: 50000 },
 ];
 const estado = {};
 ROBOS.forEach(r => estado[r.id] = { saldo: r.saldo, pnlDia: 0, opsDia: 0, aberto: null, hist: [], dias: [] });
@@ -370,10 +403,11 @@ function desenharPlaca(i) {
   const { g, t } = placas[i];
   g.fillStyle = '#3a1f12'; g.fillRect(0, 0, 512, 96);
   g.strokeStyle = '#d8b25a'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
+  g.fillStyle = corCSS(ROBOS[i].cor); g.fillRect(16, 16, 22, 64);       // faixa com a cor do robô
   g.fillStyle = '#f1d27a'; g.textAlign = 'center';
   let tam = 38; const txt = ROBOS[i].nome + ' · ' + ROBOS[i].conta;
-  do { g.font = `700 ${tam}px ${FONTE}`; tam -= 2; } while (g.measureText(txt).width > 480 && tam > 18);
-  g.fillText(txt, 256, 62);
+  do { g.font = `700 ${tam}px ${FONTE}`; tam -= 2; } while (g.measureText(txt).width > 440 && tam > 18);
+  g.fillText(txt, 270, 62);
   t.needsUpdate = true;
 }
 const MESA_X = [-14.4, -11.2, -8, -4.8, -1.6];
@@ -692,6 +726,7 @@ function criarRotulos() {
   const el = document.createElement('div'); el.className = 'tag';
   const dot = document.createElement('i'), nome = document.createElement('span'), val = document.createElement('b');
   nome.textContent = r.def.nome; el.append(dot, nome, val);
+  el.style.setProperty('--c', corCSS(r.def.cor));
   el.addEventListener('click', () => abrirFicha(r.i));
   camadaRotulos.appendChild(el);
   return { el, val };
@@ -717,11 +752,52 @@ function atualizarHUD() {
     rotulos[i].el.classList.toggle('on', !!e.aberto);
   });
   desenharSpark();
+  atualizarLegenda();
   if (fichaAberta !== null) preencherFicha();
 }
+// ----- legenda: cor, estratégia e placar de cada robô -----
+const pctTxt = x => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(0) + '%';
+const legLinhas = ROBOS.map((d, i) => {
+  const b = document.createElement('button'); b.className = 'leg'; b.type = 'button';
+  const bola = document.createElement('span'); bola.className = 'bola'; bola.style.background = corCSS(d.cor);
+  const nome = document.createElement('b'); nome.textContent = d.nome;
+  const cor = document.createElement('small'); cor.textContent = d.corNome; nome.append(cor);
+  const estr = document.createElement('span'); estr.className = 'estr';
+  const vivo = document.createElement('span'); vivo.className = 'rec';
+  const teste = document.createElement('span'); teste.className = 'rec';
+  b.append(bola, nome, estr, vivo, teste);
+  b.addEventListener('click', () => abrirFicha(i));
+  $('#legLista').append(b);
+  return { estr, vivo, teste };
+});
+function placarVivo(e) {
+  const v = e.aoVivo;
+  if (v) return v.ops ? `Ao vivo: ${v.acertos} acerto${v.acertos === 1 ? '' : 's'} · ${v.erros} erro${v.erros === 1 ? '' : 's'} · ${usd(v.total)}` : 'Ao vivo: nenhuma operação fechada ainda';
+  const hoje = e.hist || [], ac = hoje.filter(h => h.pnl > 0).length, er = hoje.length - ac;
+  return `Hoje: ${ac} acerto${ac === 1 ? '' : 's'} · ${er} erro${er === 1 ? '' : 's'} · ${usd(e.pnlDia)}`;
+}
+function atualizarLegenda() {
+  ROBOS.forEach((d, i) => {
+    const e = estado[d.id], L = legLinhas[i];
+    L.estr.textContent = e.estrategia || 'Simulação: resultados aleatórios';
+    L.vivo.textContent = placarVivo(e);
+    const t = e.teste;
+    L.teste.textContent = t ? `Teste desde ${t.desde}: ${Math.round(t.taxa_acerto * 100)}% de acerto · ${pctTxt(t.resultado)} (segurar ${pctTxt(t.segurar)})`
+      : (e.estrategia ? 'Teste no histórico: calculando…' : '');
+  });
+}
+function mostrarLegenda(sim) {
+  $('#legenda').hidden = !sim; $('#legAbrir').hidden = sim;
+  try { localStorage.setItem('legenda', sim ? '1' : '0'); } catch (_) {}
+}
+$('#legFechar').addEventListener('click', () => mostrarLegenda(false));
+$('#legAbrir').addEventListener('click', () => { mostrarLegenda(true); if (innerWidth <= 640) { $('#ficha').hidden = true; fichaAberta = null; } });
+{ let pref = null; try { pref = localStorage.getItem('legenda'); } catch (_) {}
+  mostrarLegenda(pref === null ? innerWidth > 640 : pref === '1'); }
+
 const statusTxt = e => e.aberto ? `Operando (${e.aberto.lado.toLowerCase()})` : 'Aguardando';
 let fichaAberta = null, seguindo = null;
-function abrirFicha(i) { fichaAberta = i; $('#ficha').hidden = false; preencherFicha(); }
+function abrirFicha(i) { fichaAberta = i; $('#ficha').hidden = false; if (innerWidth <= 640 && !$('#legenda').hidden) mostrarLegenda(false); preencherFicha(); }
 function preencherFicha() {
   const d = ROBOS[fichaAberta], e = estado[d.id];
   $('#fNome').textContent = d.nome; $('#fConta').textContent = d.conta;
@@ -742,6 +818,14 @@ function preencherFicha() {
   linhaDia('Hoje', e.opsDia || 0, e.pnlDia);
   (e.dias || []).slice(0, 7).forEach(d => linhaDia(String(d.data).split('-').reverse().slice(0, 2).join('/'), d.ops | 0, +d.pnl || 0));
   if (!(e.dias || []).length) { const tr = td.insertRow(); const c = tr.insertCell(); c.colSpan = 3; c.className = 'nota'; c.textContent = 'Os dias anteriores aparecem aqui conforme o histórico for sendo guardado.'; }
+  const t = e.teste;
+  $('#fHistEstr').hidden = !t && !e.aoVivo;
+  $('#fAoVivo').textContent = e.aoVivo ? (e.aoVivo.ops ? `Ao vivo desde ${e.aoVivo.desde}: ${e.aoVivo.ops} operações, ${e.aoVivo.acertos} acertos e ${e.aoVivo.erros} erros · resultado ${usd(e.aoVivo.total)}.` : 'Ao vivo: nenhuma operação fechada ainda. Os acertos e erros aparecem aqui conforme o robô opera.') : '';
+  $('#fTesteTexto').textContent = t ? t.texto : (e.estrategia ? 'Calculando o teste no histórico…' : '');
+  const ta = $('#fAnos'); ta.textContent = '';
+  (t ? t.por_ano : []).forEach(a => { const tr = ta.insertRow(); tr.insertCell().textContent = a.ano;
+    for (const v of [a.estrategia, a.segurar]) { const c = tr.insertCell(); c.textContent = pctTxt(v); c.className = v >= 0 ? 'up' : 'down'; } });
+  ta.parentElement.hidden = !t;
   $('#fSeguir').textContent = seguindo === fichaAberta ? 'Parar de seguir' : 'Seguir com a câmera';
 }
 $('#fechar').addEventListener('click', () => { $('#ficha').hidden = true; fichaAberta = null; seguindo = null; });

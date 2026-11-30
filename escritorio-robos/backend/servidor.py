@@ -225,6 +225,15 @@ class FonteBinance:
             hist = [{k: o[k] for k in ("hora", "lado", "pnl")} for o in banco.operacoes(rid, inicio_do_dia(), 10)]
             self.e[rid] = {"pnlDia": pnl, "opsDia": ops, "hist": hist}
         self.dia = inicio_do_dia()
+        # histórico de acertos e erros de cada estratégia (teste desde 2017), calculado em segundo plano
+        self.teste: dict = {}
+        import os
+        import threading
+        import historico_estrategias
+
+        def calcular():
+            self.teste = historico_estrategias.carregar_ou_calcular(self.cfg, os.path.dirname(os.path.abspath(banco.caminho)))
+        threading.Thread(target=calcular, daemon=True).start()
 
     def _velas(self, est):
         chave = (est.simbolo, est.intervalo)
@@ -381,7 +390,8 @@ class FonteBinance:
             estado[rid] = {**e, "saldo": round(saldo, 2), "aberto": aberto, "aviso": self.erro_conexao or self.aviso.get(rid),
                            "conta": f"{self.ex.nome} · {est.simbolo} {est.intervalo}",
                            "capital": round(cfg.get("capital", self.CAPITAL_PAPEL), 2),
-                           "estrategia": est.resumo(), "regras": est.regras(), "situacao": self.situacao.get(rid, "")}
+                           "estrategia": est.resumo(), "regras": est.regras(), "situacao": self.situacao.get(rid, ""),
+                           "teste": self.teste.get(rid), "aoVivo": self.banco.resumo_geral(rid)}
         return estado, fechados
 
 
