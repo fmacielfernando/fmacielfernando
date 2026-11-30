@@ -4,7 +4,10 @@ Um terraço 3D no navegador onde robôs de trading trabalham e descansam:
 
 - **posição aberta** → o robô vai para a mesa dele e "digita"; o monitor mostra o resultado;
 - **fechou a operação** → comemora (lucro) ou abaixa a cabeça (prejuízo);
-- **aguardando** → vai para o sofá ver TV, para o fliperama ou para a espreguiçadeira da piscina.
+- **aguardando** → vai para o sofá ver TV, para o fliperama (onde aperta botões) ou para a espreguiçadeira da piscina.
+
+Os robôs são modelos 3D animados (RobotExpressive, CC0) com 14 animações e expressões faciais:
+anda até a mesa, senta, dança quando ganha bem, faz joinha num lucro pequeno, balança a cabeça e fica triste ou bravo no prejuízo.
 
 Clique em um robô (ou na plaquinha dele) para abrir a **ficha**: saldo, realizado do dia, posição aberta e últimas operações.
 
@@ -18,6 +21,7 @@ Sem parâmetros ele usa **dados simulados** (aleatórios, média zero).
 ```
 escritorio-robos/
 ├── index.html           # cena 3D + HUD (Three.js)
+├── modelos/             # modelo 3D dos robôs (.glb e versão embutida em .js)
 └── backend/
     ├── servidor.py      # servidor de estado (FastAPI + WebSocket)
     └── requirements.txt
@@ -48,7 +52,6 @@ Qualquer outra fonte (prop firm de futuros, corretora de cripto) pode alimentar 
 
 ## Próximos passos
 
-- Trocar os robôs feitos de primitivas por modelos `.glb` animados (Blender / Mixamo / Quaternius).
 - Pôr um vídeo de verdade na TV (`THREE.VideoTexture`).
 - Guardar o histórico num banco para o gráfico sobreviver a recarregar a página.
 
