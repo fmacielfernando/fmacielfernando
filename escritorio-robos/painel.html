@@ -170,6 +170,23 @@ ol.guia b{color:var(--ink)}
 .tempo span{min-width:0;overflow-wrap:anywhere}
 .tempo b{font-weight:600}
 @media(max-width:380px){.kpi b{font-size:18px}.ava{width:48px;height:48px}.ava svg{width:34px;height:34px}}
+.semana{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.sem{background:var(--bg);border-radius:14px;padding:10px 12px;min-width:0}
+.sem small{display:block;color:var(--mute);font-size:12px}
+.sem b{display:block;font-size:20px;font-weight:800;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sem i{font-style:normal;font-size:12px;font-weight:700;color:var(--mute)}
+.sem i.sobe{color:#12884c}.sem i.desce{color:var(--erro)}
+.sem.destaque{grid-column:1/-1;background:var(--cor-fundo);display:flex;align-items:center;gap:12px}
+.sem.destaque span{font-size:28px}
+.sem.destaque b{color:var(--cor)}
+.periodo{display:inline-flex;background:var(--bg);border-radius:10px;padding:3px;gap:2px}
+.periodo button{border:0;background:transparent;color:var(--mute);font-weight:600;font-size:13px;padding:6px 10px;border-radius:8px;cursor:pointer}
+.periodo button.sel{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mic{flex:0 0 46px;min-height:46px;border-radius:50%;border:1.5px solid var(--cor);background:transparent;color:var(--cor);cursor:pointer;display:grid;place-items:center}
+.mic svg{width:22px;height:22px}
+.mic.gravando{background:#e53935;border-color:#e53935;color:#fff;animation:pulso-mic 1s infinite}
+@keyframes pulso-mic{50%{box-shadow:0 0 0 6px rgba(229,57,53,.25)}}
 .salvar-fixo{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:3;display:flex;justify-content:flex-end;pointer-events:none}
 .salvar-fixo .btn{pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--linha);display:flex;justify-content:center;padding:0 0 env(safe-area-inset-bottom,0px)}
@@ -217,6 +234,13 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <div class="agora-faz" id="agoraFaz" hidden></div>
       <div class="linha-btn"><a class="btn peq" id="ver3d" href="index.html?ws=auto">Ver o escritório 3D</a><button class="btn sec peq" type="button" id="irTeste">Testar como cliente</button></div>
     </div>
+    <div class="card" id="cardSemana">
+      <div class="cab"><h2>Resultado</h2><div class="periodo" role="tablist" aria-label="Período"><button data-dias="7" class="sel">7 dias</button><button data-dias="30">30 dias</button></div></div>
+      <p class="ajuda" id="semanaDe" style="margin:2px 0 0"></p>
+      <div class="semana" id="semana"></div>
+      <div class="linha-btn" id="semanaTg" hidden><button class="btn sec peq" type="button" id="semanaEnviar">Mandar no Telegram</button></div>
+      <div id="semanaMsg"></div>
+    </div>
     <div class="card" id="cardPend" hidden>
       <h2>Esperando você</h2>
       <p class="ajuda">Clientes que pediram uma pessoa. Responda aqui: a mensagem vai pelo WhatsApp da empresa.</p>
@@ -232,7 +256,8 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <h2>Testar como cliente</h2>
       <p class="ajuda">Escreva como se fosse um cliente no WhatsApp. Serve para conferir o que você mudou no cérebro.</p>
       <div class="chat" id="chat" aria-live="polite"></div>
-      <form class="form-chat" id="formChat"><input id="txtChat" placeholder="Ex.: quanto custa?" autocomplete="off" aria-label="Mensagem de teste"><button class="btn">Enviar</button></form>
+      <form class="form-chat" id="formChat"><input id="txtChat" placeholder="Ex.: quanto custa?" autocomplete="off" aria-label="Mensagem de teste"><button class="mic" type="button" id="mic" title="Gravar um áudio de teste" aria-label="Gravar áudio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn">Enviar</button></form>
+      <p class="ajuda" id="micAviso" hidden style="margin-top:6px"></p>
       <div class="linha-btn"><button class="btn sec peq" id="novaConversa" type="button">Começar outra conversa</button></div>
     </div>
     <div class="card">
@@ -283,6 +308,15 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <div class="cab-serv"><span>Serviço</span><span>Preço (R$)</span><span>Minutos</span><span></span></div>
       <div id="cServicos"></div>
       <button class="btn sec peq" id="addServico" type="button">+ Adicionar serviço</button>
+    </div>
+    <div class="card" id="cardRetorno" hidden>
+      <h2>Chamar clientes de volta</h2>
+      <p class="ajuda">Quem não vem há um tempo recebe um convite simpático para marcar de novo, de preferência com o mesmo profissional.
+      Só no horário do salão, sem repetir, e nunca para quem já tem horário marcado.</p>
+      <div class="duas">
+        <div><label for="cRetorno">Chamar quem não vem há <small>(dias; 0 = não chamar)</small></label><input id="cRetorno" type="number" min="0" max="365" inputmode="numeric"></div>
+        <div><label for="cRetornoDia">No máximo, por dia</label><input id="cRetornoDia" type="number" min="1" max="200" inputmode="numeric"></div>
+      </div>
     </div>
     <div class="card" id="cardRegrasLoja" hidden>
       <h2>Regras de venda</h2>
@@ -371,10 +405,14 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       <input id="waSecret" type="password" autocomplete="off">
       <label for="waUrl">Endereço público do servidor <small>(quando tiver, ex.: https://minhaloja.com.br)</small></label>
       <input id="waUrl" inputmode="url" placeholder="https://..." autocomplete="off">
-      <div id="waModeloBox"><label for="waModelo">Modelo para cobrar orçamento <small>(opcional: só se a cobrança for depois de 24 h)</small></label>
+      <div id="waModeloBox" data-loja><label for="waModelo">Modelo para cobrar orçamento <small>(opcional: só se a cobrança for depois de 24 h)</small></label>
       <input id="waModelo" autocomplete="off" placeholder="ex.: acompanhamento_orcamento">
       <p class="ajuda" style="margin-top:6px">Crie na Meta (Gerenciador do WhatsApp › Modelos de mensagem), categoria Utilidade, com 3 variáveis:
       {{1}} nome do cliente, {{2}} número do orçamento, {{3}} valor total. Ex.: "Oi {{1}}! Ficou alguma dúvida no orçamento nº {{2}} ({{3}})? Responda esta mensagem que eu te ajudo."</p></div>
+      <div id="waRetornoBox"><label for="waRetorno">Modelo para chamar clientes de volta <small>(necessário no WhatsApp de verdade)</small></label>
+      <input id="waRetorno" autocomplete="off" placeholder="ex.: convite_retorno">
+      <p class="ajuda" style="margin-top:6px">Como o cliente não fala com o salão há semanas, a Meta exige um modelo aprovado (categoria Marketing), com 2 variáveis:
+      {{1}} nome do cliente e {{2}} serviço. Ex.: "Oi {{1}}! Faz um tempinho do seu {{2}} 😊 Quer que eu veja um horário para você esta semana?"</p></div>
       <div class="linha-btn"><button class="btn" id="waSalvar" type="button">Salvar</button><button class="btn sec" id="waTestar" type="button">Testar</button></div>
       <div id="waMsg"></div>
     </div>
@@ -410,6 +448,17 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
       </div>
       <div class="linha-btn"><button class="btn" id="iaSalvar" type="button">Salvar e testar</button></div>
       <div id="iaMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Áudios dos clientes <span class="selo" id="audioSelo">desligado</span></h2>
+      <p class="ajuda" id="audioAgora"></p>
+      <p class="ajuda">Muita gente prefere mandar áudio. O robô transforma o áudio em texto e responde por escrito. Duas formas:</p>
+      <ol class="guia">
+        <li><b>Com o Qwen</b>: liga sozinho quando a IA for o Qwen (usa a mesma chave, modelo de transcrição do Qwen).</li>
+        <li><b>Grátis, no próprio computador</b>: no Terminal, na pasta do escritório, rode <b>.venv/bin/pip install faster-whisper</b> e reinicie.
+          Na primeira vez ele baixa uns 500 MB; depois funciona sem internet.</li>
+      </ol>
+      <p class="ajuda">Teste na aba Robôs: toque no microfone do "Testar como cliente" e fale.</p>
     </div>
   </section>
 </main>
@@ -480,7 +529,7 @@ async function escolher(slug) {
   $('#convBusca').value = '';
   if (abaAtual === 'conversas') { fecharConversa(); carregarConversas(); }
   conectar();
-  await Promise.all([carregarCerebro(), carregarWA(), carregarIA()]);
+  await Promise.all([carregarCerebro(), carregarWA(), carregarIA(), carregarSemana(), carregarAudio()]);
   desenharPassos();
 }
 
@@ -607,6 +656,61 @@ $('#formChat').addEventListener('submit', async e => {
 $('#irTeste').addEventListener('click', () => { $('#txtChat').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => $('#txtChat').focus(), 350); });
 $('#novaConversa').addEventListener('click', () => { guardar('painelTel-' + atual, 'p' + Math.floor(Math.random() * 1e8)); $('#chat').dataset.n = ''; desenharChat(); });
 
+// ---------------- resultado da semana ----------------
+let diasRel = 7;
+const fmtBRL = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+async function carregarSemana() {
+  let r; try { r = await api(`/api/painel/${atual}/relatorio?dias=${diasRel}`); } catch (_) { return; }
+  const a = r.atual, p = r.anterior, box = $('#semana'); box.textContent = '';
+  $('#semanaDe').textContent = `De ${r.de} a ${r.ate}, comparado com os ${diasRel} dias anteriores`;
+  const delta = (k, dinheiro) => { const d = a[k] - p[k]; if (!a[k] && !p[k]) return el('i'); return el('i', { className: d > 0 ? 'sobe' : d < 0 ? 'desce' : '', textContent: d > 0 ? `▲ ${dinheiro ? fmtBRL(d) : d}` : d < 0 ? `▼ ${dinheiro ? fmtBRL(-d) : -d}` : '= igual' }); };
+  const tile = (rot, val, k, dinheiro) => box.append(el('div', { className: 'sem' }, el('small', { textContent: rot }), el('b', { textContent: val }), k ? delta(k, dinheiro) : el('i')));
+  const horas = a.minutos_economizados / 60;
+  box.append(el('div', { className: 'sem destaque' }, el('span', { textContent: '⏱️' }), el('div', {}, el('b', { textContent: horas >= 1 ? `${horas.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} horas poupadas` : `${a.minutos_economizados} minutos poupados` }),
+    el('small', { textContent: `${a.respostas} respostas dos robôs · ${a.fora_do_horario} fora do horário` }))));
+  tile('Clientes atendidos', a.clientes, 'clientes');
+  if (r.ramo === 'loja') {
+    tile('Orçamentos', a.orcamentos, 'orcamentos'); tile('Valor orçado', fmtBRL(a.valor_orcado), 'valor_orcado', true);
+    tile('Vendidos', `${a.vendidos} · ${fmtBRL(a.valor_vendido)}`, 'vendidos');
+    tile('Recuperados', `${a.recuperados} de ${a.acompanhamentos}`, 'recuperados'); tile('Precisaram de você', a.chamou_voce, '');
+  } else {
+    tile('Horários marcados', a.horarios, 'horarios'); tile('Receita marcada', fmtBRL(a.receita), 'receita', true);
+    tile('Chamados de volta', a.convites_retorno, 'convites_retorno'); tile('Voltaram e marcaram', a.voltaram, 'voltaram');
+    tile('Precisaram de você', a.chamou_voce, '');
+  }
+  if (a.audios) tile('Áudios entendidos', a.audios, 'audios');
+  $('#semanaTg').hidden = !r.telegram;
+}
+$$('.periodo button').forEach(b => b.addEventListener('click', () => { diasRel = +b.dataset.dias; $$('.periodo button').forEach(x => x.classList.toggle('sel', x === b)); carregarSemana(); }));
+$('#semanaEnviar').addEventListener('click', async () => { const r = await api(`/api/painel/${atual}/relatorio`, {}); mensagem($('#semanaMsg'), r.ok ? 'ok' : 'erro', r.mensagem); });
+setInterval(() => { if (abaAtual === 'robos' && atual) carregarSemana(); }, 60000);
+
+// ---------------- áudio de teste (microfone) ----------------
+let gravador = null, pedacos = [];
+$('#mic').addEventListener('click', async () => {
+  const aviso = $('#micAviso');
+  if (gravador && gravador.state === 'recording') { gravador.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { aviso.hidden = false; aviso.textContent = 'Este navegador não grava áudio aqui. Abra pelo computador (localhost) ou por um endereço https.'; return; }
+  let fluxo; try { fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { aviso.hidden = false; aviso.textContent = 'Permita o uso do microfone para testar o áudio.'; return; }
+  pedacos = []; gravador = new MediaRecorder(fluxo);
+  gravador.ondataavailable = e => e.data.size && pedacos.push(e.data);
+  gravador.onstop = async () => {
+    fluxo.getTracks().forEach(t => t.stop()); $('#mic').classList.remove('gravando'); aviso.hidden = false; aviso.textContent = 'Ouvindo o áudio...';
+    const blob = new Blob(pedacos, { type: gravador.mimeType || 'audio/webm' });
+    const b64 = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+    try { await api(`/api/${atual}/simulador-audio`, { telefone: simTel(), nome: 'Teste', audio: b64, mime: blob.type }); aviso.hidden = true; guardar('testou-' + atual, '1'); desenharPassos(); }
+    catch (e) { aviso.textContent = 'Não consegui enviar o áudio: ' + e.message; }
+  };
+  gravador.start(); $('#mic').classList.add('gravando'); aviso.hidden = false; aviso.textContent = 'Gravando... toque de novo no microfone para enviar.';
+});
+async function carregarAudio() {
+  try {
+    const r = await api('/api/painel/audio'), ok = r.opcoes.length > 0;
+    $('#audioSelo').textContent = ok ? 'ligado' : 'desligado'; $('#audioSelo').classList.toggle('on', ok);
+    $('#audioAgora').textContent = ok ? 'Agora: ' + r.opcoes.join(' → ') : 'Agora: o robô pede para o cliente escrever quando recebe um áudio.';
+  } catch (_) {}
+}
+
 // ---------------- conversas ----------------
 let convAberta = null, convN = -1, convBuscaTimer = null;
 const horaCurta = ts => { const d = ts.slice(0, 10), hoje = new Date().toISOString().slice(0, 10); return d === hoje ? ts.slice(11, 16) : ts.slice(8, 10) + '/' + ts.slice(5, 7); };
@@ -704,9 +808,9 @@ async function carregarCerebro() {
     h.lastChild.dataset.dia = k;
   });
   const loja = c.ramo === 'loja';
-  $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja;
+  $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja; $('#cardRetorno').hidden = loja;
   if (loja) { $('#cDesconto').value = c.desconto_maximo_percentual; $('#cFreteGratis').value = c.frete_gratis_acima; $('#cValidade').value = c.validade_orcamento_dias; $('#cPerda').value = c.perda_padrao_percentual; $('#cCobrar').value = c.cobrar_orcamento_horas; }
-  else { $('#cServicos').textContent = ''; (c.servicos || []).forEach(linhaServico); }
+  else { $('#cServicos').textContent = ''; (c.servicos || []).forEach(linhaServico); $('#cRetorno').value = c.retorno_dias; $('#cRetornoDia').value = c.retorno_por_dia; }
   mensagem($('#msgCerebro'));
 }
 function linhaServico(s = {}) {
@@ -725,7 +829,7 @@ $('#salvarCerebro').addEventListener('click', async () => {
   const corpo = { nome: $('#cNome').value, atendente: $('#cAtendente').value, telefone: $('#cTelefone').value, endereco: $('#cEndereco').value,
     tom: $('#cTom').value, politicas: $('#cPoliticas').value.split('\n'), espera_dono_minutos: $('#cEspera').value, horario, conhecimento: $('#cConhecimento').value };
   if (cerebro.ramo === 'loja') Object.assign(corpo, { desconto_maximo_percentual: $('#cDesconto').value, frete_gratis_acima: $('#cFreteGratis').value, validade_orcamento_dias: $('#cValidade').value, perda_padrao_percentual: $('#cPerda').value, cobrar_orcamento_horas: $('#cCobrar').value });
-  else corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
+  else corpo.retorno_dias = $('#cRetorno').value, corpo.retorno_por_dia = $('#cRetornoDia').value, corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
   try {
     const r = await api(`/api/painel/${atual}/cerebro`, corpo);
     guardar('cerebro-' + atual, '1');
@@ -771,14 +875,14 @@ $$('[data-planilha]').forEach(card => {
 async function carregarWA() {
   wa = await api(`/api/painel/${atual}/whatsapp`);
   $('#waSelo').textContent = wa.ligado ? 'configurado' : 'desligado'; $('#waSelo').classList.toggle('on', wa.ligado);
-  $('#waId').value = wa.phone_number_id; $('#waToken').value = ''; $('#waSecret').value = ''; $('#waUrl').value = wa.url_publica || ''; $('#waModelo').value = wa.modelo_cobranca || ''; $('#waModeloBox').hidden = negAtual().ramo !== 'loja';
+  $('#waId').value = wa.phone_number_id; $('#waToken').value = ''; $('#waSecret').value = ''; $('#waUrl').value = wa.url_publica || ''; $('#waModelo').value = wa.modelo_cobranca || ''; $('#waModeloBox').hidden = negAtual().ramo !== 'loja'; $('#waRetorno').value = wa.modelo_retorno || ''; $('#waRetornoBox').hidden = negAtual().ramo === 'loja';
   $('#waTokenAtual').textContent = wa.token ? `(salvo: ${wa.token}. Deixe vazio para manter)` : '';
   $('#waSecret').placeholder = wa.app_secret ? `salva: ${wa.app_secret}. Deixe vazio para manter` : '';
   $('#waWebhook').value = wa.webhook; $('#waVerify').value = wa.verify_token;
   $('#waAvisoLocal').hidden = wa.publico; mensagem($('#waMsg'));
 }
 $('#waSalvar').addEventListener('click', async () => {
-  try { const r = await api(`/api/painel/${atual}/whatsapp`, { phone_number_id: $('#waId').value, token: $('#waToken').value, app_secret: $('#waSecret').value, url_publica: $('#waUrl').value, modelo_cobranca: $('#waModelo').value });
+  try { const r = await api(`/api/painel/${atual}/whatsapp`, { phone_number_id: $('#waId').value, token: $('#waToken').value, app_secret: $('#waSecret').value, url_publica: $('#waUrl').value, modelo_cobranca: $('#waModelo').value, modelo_retorno: $('#waRetorno').value });
     await carregarWA(); mensagem($('#waMsg'), 'ok', r.mensagem); desenharPassos(); }
   catch (e) { mensagem($('#waMsg'), 'erro', e.message); }
 });
@@ -817,7 +921,7 @@ $('#iaSalvar').addEventListener('click', async () => {
   const b = $('#iaSalvar'); b.disabled = true; mensagem($('#iaMsg'), 'aviso', prov === 'nenhuma' ? 'Desligando...' : 'Testando a chave (pode levar uns 20 segundos)...');
   try {
     const r = await api('/api/painel/ia', { provedor: prov, chave: $('#iaChave').value, modelo: $('#iaModelo').value });
-    await carregarIA(); mensagem($('#iaMsg'), r.ok ? 'ok' : 'erro', r.mensagem, r.detalhes); desenharPassos();
+    await carregarIA(); carregarAudio(); mensagem($('#iaMsg'), r.ok ? 'ok' : 'erro', r.mensagem, r.detalhes); desenharPassos();
   } catch (e) { mensagem($('#iaMsg'), 'erro', e.message); }
   b.disabled = false;
 });

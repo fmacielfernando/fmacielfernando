@@ -248,6 +248,20 @@ class LojaDados(Agenda):
             raise ErroAgenda("Orçamento não encontrado.")
         return {"numero": int(numero), "status": status}
 
+    def relatorio(self, ini, fim) -> dict:
+        r = super().relatorio(ini, fim)
+        a, b = ini.strftime("%Y-%m-%d %H:%M"), fim.strftime("%Y-%m-%d %H:%M:%S")
+        with self.trava:
+            q = lambda sql, *args: self.con.execute(sql, args).fetchone()
+            orc = q("SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orcamentos WHERE criado_em >= ? AND criado_em < ?", a, b)
+            ven = q("SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orcamentos WHERE status = 'fechado' AND criado_em >= ? AND criado_em < ?", a, b)
+            cob = q("SELECT COUNT(*) FROM orcamentos WHERE cobrado_em >= ? AND cobrado_em < ? AND cobrado_em NOT LIKE '%sem envio%'", a, b)[0]
+            rec = q("SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orcamentos WHERE status = 'fechado' AND cobrado_em IS NOT NULL "
+                    "AND cobrado_em NOT LIKE '%sem envio%' AND criado_em >= ? AND criado_em < ?", a, b)
+        r.update({"orcamentos": orc[0], "valor_orcado": round(orc[1], 2), "vendidos": ven[0], "valor_vendido": round(ven[1], 2),
+                  "acompanhamentos": cob, "recuperados": rec[0], "valor_recuperado": round(rec[1], 2)})
+        return r
+
     def orcamentos_do_telefone(self, telefone: str) -> list[dict]:
         with self.trava:
             rows = self.con.execute("SELECT id, total, validade, status, criado_em, token, cobrado_em FROM orcamentos "

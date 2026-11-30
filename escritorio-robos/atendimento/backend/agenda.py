@@ -49,6 +49,10 @@ class Agenda:
                 nome TEXT, de TEXT NOT NULL, texto TEXT NOT NULL      -- de: cliente | robo | dono | sistema
             );
             CREATE INDEX IF NOT EXISTS ix_msg_tel ON mensagens (telefone, id);
+            CREATE TABLE IF NOT EXISTS retornos (                  -- convites "faz tempo que você não vem"
+                id INTEGER PRIMARY KEY AUTOINCREMENT, telefone TEXT NOT NULL, enviado_em TEXT NOT NULL, como TEXT
+            );
+            CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT);
             """
         )
 
@@ -293,6 +297,92 @@ class Agenda:
             r = self.con.execute("SELECT ts FROM mensagens WHERE telefone = ? AND de = 'cliente' ORDER BY id DESC LIMIT 1",
                                  (telefone,)).fetchone()
         return datetime.strptime(r[0], "%Y-%m-%d %H:%M:%S") if r else None
+
+    # ---------- ajustes simples (ex.: semana do último relatório enviado) ----------
+    def ajuste(self, chave: str, valor: str | None = None) -> str | None:
+        with self.trava:
+            if valor is not None:
+                self.con.execute("INSERT OR REPLACE INTO ajustes (chave, valor) VALUES (?, ?)", (chave, valor))
+                self.con.commit()
+                return valor
+            r = self.con.execute("SELECT valor FROM ajustes WHERE chave = ?", (chave,)).fetchone()
+        return r[0] if r else None
+
+    # ---------- trazer cliente de volta (salão) ----------
+    def para_retorno(self, dias: int, por_dia: int = 10) -> list[dict]:
+        """Clientes cujo último atendimento foi há pelo menos N dias, sem horário futuro, que não receberam convite
+        nos últimos N dias e não conversaram na última semana. No máximo `por_dia` convites por dia."""
+        if not dias or dias <= 0:
+            return []
+        agora = self.agora()
+        corte = (agora - timedelta(days=dias)).strftime(FMT)
+        hoje = agora.strftime("%Y-%m-%d")
+        with self.trava:
+            ja_hoje = self.con.execute("SELECT COUNT(*) FROM retornos WHERE enviado_em LIKE ?", (f"{hoje}%",)).fetchone()[0]
+            vagas = max(0, por_dia - ja_hoje)
+            if not vagas:
+                return []
+            rows = self.con.execute(
+                """SELECT a.* FROM agendamentos a
+                   JOIN (SELECT telefone, MAX(inicio) AS ultimo FROM agendamentos
+                         WHERE status != 'cancelado' AND inicio < ? GROUP BY telefone) u
+                     ON a.telefone = u.telefone AND a.inicio = u.ultimo AND a.status != 'cancelado'
+                   WHERE u.ultimo <= ?
+                     AND NOT EXISTS (SELECT 1 FROM agendamentos f WHERE f.telefone = a.telefone AND f.status != 'cancelado' AND f.inicio >= ?)
+                     AND NOT EXISTS (SELECT 1 FROM retornos r WHERE r.telefone = a.telefone AND r.enviado_em >= ?)
+                   ORDER BY u.ultimo""", (agora.strftime(FMT), corte, agora.strftime(FMT), corte)).fetchall()
+        out = []
+        for r in rows:
+            ultima = self.ultima_do_cliente(r["telefone"])
+            if ultima and agora - ultima < timedelta(days=7):
+                continue
+            d = dict(r)
+            try:
+                d["servico_nome"] = self.servico(d["servico"])["nome"]
+            except ErroAgenda:
+                d["servico_nome"] = ""
+            d["dias"] = (agora - datetime.strptime(d["inicio"], FMT)).days
+            out.append(d)
+            if len(out) >= vagas:
+                break
+        return out
+
+    def marcar_retorno(self, telefone: str, como: str = ""):
+        with self.trava:
+            self.con.execute("INSERT INTO retornos (telefone, enviado_em, como) VALUES (?,?,?)",
+                             (telefone, self.agora().strftime(FMT), como))
+            self.con.commit()
+
+    # ---------- relatório da semana ----------
+    def relatorio(self, ini: datetime, fim: datetime) -> dict:
+        """Números de um período (comuns a todos os ramos + os do salão). A loja acrescenta os dela."""
+        a, b = ini.strftime("%Y-%m-%d %H:%M:%S"), fim.strftime("%Y-%m-%d %H:%M:%S")
+        a2, b2 = ini.strftime(FMT), fim.strftime("%Y-%m-%d %H:%M:%S")   # criado_em tem só minutos
+        with self.trava:
+            q = lambda sql, *args: self.con.execute(sql, args).fetchone()
+            clientes = q("SELECT COUNT(DISTINCT telefone) FROM mensagens WHERE de = 'cliente' AND ts >= ? AND ts < ?", a, b)[0]
+            recebidas = q("SELECT COUNT(*) FROM mensagens WHERE de = 'cliente' AND ts >= ? AND ts < ?", a, b)[0]
+            respostas = q("SELECT COUNT(*) FROM mensagens WHERE de = 'robo' AND ts >= ? AND ts < ?", a, b)[0]
+            audios = q("SELECT COUNT(*) FROM mensagens WHERE de = 'cliente' AND texto LIKE '🎤%' AND ts >= ? AND ts < ?", a, b)[0]
+            chamou = q("SELECT COUNT(*) FROM eventos WHERE tipo = 'chamou_humano' AND ts >= ? AND ts < ?", a, b)[0]
+            horas_msgs = [r[0] for r in self.con.execute(
+                "SELECT ts FROM mensagens WHERE de = 'cliente' AND ts >= ? AND ts < ?", (a, b))]
+            marc = q("SELECT COUNT(*), COALESCE(SUM(preco), 0) FROM agendamentos WHERE status != 'cancelado' AND criado_em >= ? AND criado_em < ?", a2, b2)
+            canc = q("SELECT COUNT(*) FROM agendamentos WHERE status = 'cancelado' AND criado_em >= ? AND criado_em < ?", a2, b2)[0]
+            convites = q("SELECT COUNT(*) FROM retornos WHERE enviado_em >= ? AND enviado_em < ? AND (como IS NULL OR como = '')", a2, b2)[0]
+            voltaram = q("""SELECT COUNT(DISTINCT r.telefone) FROM retornos r JOIN agendamentos g ON g.telefone = r.telefone
+                            AND g.criado_em > r.enviado_em AND g.status != 'cancelado'
+                            WHERE r.enviado_em >= ? AND r.enviado_em < ?""", a2, b2)[0]
+        fora = 0
+        for ts in horas_msgs:
+            dt = datetime.strptime(ts, "%Y-%m-%d %H:%M:%S")
+            e = self.expediente(dt)
+            if not e or not (e[0] <= dt <= e[1]):
+                fora += 1
+        return {"clientes": clientes, "mensagens": recebidas, "respostas": respostas, "audios": audios,
+                "chamou_voce": chamou, "fora_do_horario": fora, "minutos_economizados": respostas * 2,
+                "horarios": marc[0], "receita": round(marc[1], 2), "cancelados": canc,
+                "convites_retorno": convites, "voltaram": voltaram}
 
     def aberto_agora(self) -> bool:
         agora = self.agora()

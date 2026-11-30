@@ -13,6 +13,9 @@ Painel do Dono (/painel): o dono do negócio configura tudo pelo celular, sem me
   GET  /api/painel/{slug}/conversa       ?telefone= : todas as mensagens + orçamentos/horários do cliente
   POST /api/painel/{slug}/ensinar        {pergunta, resposta}: acrescenta ao conhecimento.md (o robô aprende)
   POST /api/painel/{slug}/orcamento      {numero, status}: vendido (fechado), não fechou (perdido) ou aberto
+  GET  /api/painel/{slug}/relatorio      números da semana (?dias=7) comparados com a semana anterior
+  POST /api/painel/{slug}/relatorio      manda o relatório agora no Telegram
+  GET  /api/painel/audio                 como os áudios dos clientes estão sendo transcritos
   GET  /api/painel/ia                    qual IA está ligada (sem mostrar a chave)
   POST /api/painel/ia                    {provedor, chave, modelo}: testa, salva no ia.json e religa a IA
 
@@ -236,6 +239,8 @@ def registrar_painel(app: FastAPI, servicos: list):
                                                    ("cobrar_orcamento_horas", 20))})
         else:
             d["servicos"] = [{"id": x["id"], "nome": x["nome"], "preco": x["preco"], "duracao": x["duracao"]} for x in n.get("servicos", [])]
+            d["retorno_dias"] = n.get("retorno_dias", 35)
+            d["retorno_por_dia"] = n.get("retorno_por_dia", 10)
         return d
 
     @app.post("/api/painel/{slug}/cerebro")
@@ -269,7 +274,11 @@ def registrar_painel(app: FastAPI, servicos: list):
                 if k in d:
                     v = _num(d[k], n.get(k, 0), lo, hi)
                     novo[k] = int(v) if float(v).is_integer() else v
-        elif isinstance(d.get("servicos"), list):
+        else:
+            for k, lo, hi in (("retorno_dias", 0, 365), ("retorno_por_dia", 1, 200)):
+                if k in d:
+                    novo[k] = int(_num(d[k], n.get(k, 0), lo, hi))
+        if n.get("ramo") != "loja" and isinstance(d.get("servicos"), list):
             antigos = {x["id"]: x for x in n.get("servicos", [])}
             lista, usados = [], set()
             for x in d["servicos"][:60]:
@@ -348,7 +357,7 @@ def registrar_painel(app: FastAPI, servicos: list):
         base = s.neg.get("url_publica") or str(request.base_url).rstrip("/")
         return {"ligado": bool(s.wa), "phone_number_id": c.get("phone_number_id", ""), "token": _mascara(c.get("token", "")),
                 "app_secret": _mascara(c.get("app_secret", "")), "verify_token": c.get("verify_token", ""),
-                "versao": c.get("versao", "v21.0"), "modelo_cobranca": c.get("modelo_cobranca", ""), "webhook": base.rstrip("/") + rota_webhook(s),
+                "versao": c.get("versao", "v21.0"), "modelo_cobranca": c.get("modelo_cobranca", ""), "modelo_retorno": c.get("modelo_retorno", ""), "webhook": base.rstrip("/") + rota_webhook(s),
                 "publico": base.startswith("https://"), "url_publica": s.neg.get("url_publica", "")}
 
     @app.post("/api/painel/{slug}/whatsapp")
@@ -370,8 +379,9 @@ def registrar_painel(app: FastAPI, servicos: list):
             v = re.sub(r"\s+", "", str(d.get(k, "")))
             if v:
                 c[k] = v[:600]
-        if "modelo_cobranca" in d:
-            c["modelo_cobranca"] = re.sub(r"[^a-z0-9_]", "", str(d["modelo_cobranca"]).strip().lower())[:60]
+        for k in ("modelo_cobranca", "modelo_retorno"):
+            if k in d:
+                c[k] = re.sub(r"[^a-z0-9_]", "", str(d[k]).strip().lower())[:60]
         if not c.get("verify_token"):
             c["verify_token"] = "robos-" + secrets.token_urlsafe(9)
         c.setdefault("versao", "v21.0")
@@ -484,6 +494,34 @@ def registrar_painel(app: FastAPI, servicos: list):
             return JSONResponse({"erro": str(erro)}, status_code=400)
         await avisar(s)
         return {"ok": True, **r}
+
+    # ---------------- relatório ----------------
+    @app.get("/api/painel/{slug}/relatorio")
+    async def relatorio(slug: str, dias: int = 7):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        r = await asyncio.to_thread(s.relatorio, max(1, min(int(dias), 90)))
+        r["telegram"] = bool(s.telegram and s.telegram.ativo)
+        r["texto"] = s.texto_relatorio(r)
+        return r
+
+    @app.post("/api/painel/{slug}/relatorio")
+    async def relatorio_telegram(slug: str, request: Request):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        if not (s.telegram and s.telegram.ativo):
+            return {"ok": False, "mensagem": "O Telegram não está configurado (veja \"Avisos no Telegram\" no README)."}
+        await asyncio.to_thread(s.telegram.enviar, s.texto_relatorio(s.relatorio(7)))
+        return {"ok": True, "mensagem": "Enviado para o seu Telegram."}
+
+    @app.get("/api/painel/audio")
+    async def audio_situacao():
+        import audio
+        return {"opcoes": audio.opcoes()}
 
     # ---------------- IA ----------------
     @app.get("/api/painel/ia")

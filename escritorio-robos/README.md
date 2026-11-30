@@ -75,6 +75,18 @@ para o celular, onde o dono do negócio configura tudo sem mexer em arquivos:
   orçamento, e nunca se o cliente já voltou a falar. Pelo WhatsApp, a Meta só deixa mandar texto livre até 24 h depois da
   última mensagem do cliente; para cobrar depois disso, crie um modelo de mensagem (categoria Utilidade, variáveis
   {{1}} nome, {{2}} número, {{3}} total) e coloque o nome dele na aba WhatsApp. Sem modelo, o painel avisa na conversa.
+- **Resultado** (aba Robôs): números dos últimos 7 ou 30 dias comparados com o período anterior: clientes atendidos,
+  horas de atendimento poupadas, mensagens respondidas fora do horário, horários e receita (salão) ou orçamentos, vendas e
+  orçamentos recuperados (loja). Toda segunda-feira, a partir das 8h, o relatório vai sozinho para o Telegram.
+- **Chamar clientes de volta** (salão): quem não vem há 35 dias (muda no Cérebro; 0 desliga) recebe "já faz umas 5 semanas
+  do seu corte com a Carla, quer que eu veja um horário?". No máximo 10 por dia, só no horário do salão, nunca para quem já
+  tem horário marcado e no máximo um convite a cada 35 dias. No WhatsApp de verdade precisa de um modelo de mensagem aprovado
+  pela Meta (categoria Marketing, variáveis {{1}} nome e {{2}} serviço), configurado na aba WhatsApp.
+- **Áudios**: o cliente manda áudio e o robô entende e responde por escrito. Com o Qwen, usa a mesma chave (modelo
+  qwen3-asr-flash). Sem Qwen, dá para usar grátis no próprio computador: `.venv/bin/pip install faster-whisper` (baixa
+  ~500 MB na primeira vez). Também aceita um serviço no formato Whisper da OpenAI (OpenAI, Groq) em `atendimento/ia.json`:
+  `"transcricao": {"tipo": "openai", "base_url": "...", "chave": "...", "modelo": "whisper-large-v3"}`.
+  No "Testar como cliente" do painel há um microfone para testar.
 - **Planilha** (loja): baixa a planilha atual, você edita no Excel e manda o CSV de volta. O painel confere antes de
   colocar no ar: colunas que faltam, linhas sem código, preço que não é número, códigos repetidos, produtos sem estoque.
   Aceita nomes de coluna comuns (Código, Produto, Preço, Estoque) e arquivos salvos pelo Excel do Windows.
