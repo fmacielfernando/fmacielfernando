@@ -70,6 +70,68 @@ def registrar(app: FastAPI, pasta: Path, raiz: Path, eh_admin):
     async def pagina():
         return FileResponse(raiz / "radar.html", media_type="text/html")
 
+    # ---------- a versão do Radar para o dono (só administrador) ----------
+    import asyncio
+    import radar_analise
+    motor = radar_analise.Radar(pasta / "radar_moedas.json")
+
+    def negar(request):
+        return None if eh_admin(request) else JSONResponse({"erro": "só o administrador"}, status_code=403)
+
+    @app.get("/radar/app")
+    async def app_pagina(request: Request):
+        return negar(request) or FileResponse(raiz / "radar-app.html", media_type="text/html")
+
+    @app.get("/api/radar/visao")
+    async def visao(request: Request, tf: str = "1d"):
+        if tf not in radar_analise.TEMPOS:
+            tf = "1d"
+        return negar(request) or await asyncio.to_thread(motor.visao_geral, tf)
+
+    @app.get("/api/radar/moeda/{moeda}")
+    async def moeda(request: Request, moeda: str, tf: str = "1d"):
+        if negar(request):
+            return negar(request)
+        moeda = re.sub(r"[^A-Z0-9]", "", moeda.upper())[:12]
+        if tf not in radar_analise.TEMPOS:
+            tf = "1d"
+        try:
+            return await asyncio.to_thread(motor.detalhe, moeda, tf)
+        except Exception as e:
+            return JSONResponse({"erro": f"Não consegui os dados de {moeda} na Binance ({str(e)[:100]})."}, status_code=502)
+
+    @app.get("/api/radar/moedas")
+    async def ver_moedas(request: Request):
+        return negar(request) or {"moedas": motor.moedas(), "padrao": radar_analise.MOEDAS_PADRAO}
+
+    @app.post("/api/radar/moedas")
+    async def salvar_moedas(request: Request):
+        if negar(request):
+            return negar(request)
+        d = await request.json()
+        lista = [re.sub(r"[^A-Z0-9]", "", str(x).upper())[:12] for x in (d.get("moedas") or [])]
+        lista = [x for i, x in enumerate(lista) if x and x not in lista[:i]][:30]
+        if not lista:
+            lista = radar_analise.MOEDAS_PADRAO
+        def conferir():
+            import mercado
+            try:
+                ok = mercado.precos([m + "USDT" for m in lista])
+                return [m for m in lista if m + "USDT" not in ok]
+            except Exception:                       # a Binance recusa a lista inteira se um código não existir: confere um por um
+                faltam = []
+                for m in lista:
+                    try:
+                        mercado.precos([m + "USDT"])
+                    except Exception:
+                        faltam.append(m)
+                return faltam
+        faltam = await asyncio.to_thread(conferir)
+        if faltam:
+            return JSONResponse({"erro": "A Binance não tem par com USDT para: " + ", ".join(faltam)}, status_code=400)
+        motor.salvar_moedas(lista)
+        return {"ok": True, "moedas": lista}
+
     @app.get("/api/radar/contagem")
     async def contagem():
         return {"total": lista.total()}

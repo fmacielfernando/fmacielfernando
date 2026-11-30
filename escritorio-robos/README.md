@@ -168,6 +168,22 @@ Cada visitante só vê a própria conversa. Para não gastar demais a IA: até 2
 por hora, e 400 por dia no total (`ESCRITORIO_DEMO_LIMITE`). O botão "Quero isso no meu negócio" aparece quando
 `ESCRITORIO_DEMO_CONTATO` tem um link (ex.: o seu WhatsApp). Para desligar: `--sem-demo`.
 
+## Radar Cripto: a sua versão (/radar/app)
+
+Só para o administrador (atalho na página inicial e em Admin › Resumo). Com os preços públicos da Binance, sem chave:
+
+- **20 moedas** (BTC, ETH, XRP, BNB, SOL... editáveis no botão "Moedas"), no **diário, semanal e mensal**;
+- **suportes e resistências**: topos e fundos (pivôs) agrupados em zonas, com o número de toques e a distância do preço;
+- **linhas de tendência** (fundos subindo e topos caindo que o preço respeitou) e **médias** de 20, 50 e 200 velas;
+- **padrões**: triângulos (ascendente, descendente, simétrico), topo e fundo duplo, topos e fundos subindo ou caindo,
+  lateralização, testes de suporte e resistência, rompimentos e perdas de nível;
+- filtros (perto de suporte, perto de resistência, rompimentos, com padrão) e o **resumo do dia**;
+- para conteúdo: **copiar o texto do post** e **baixar a imagem** 1080×1350 (Instagram) de cada moeda e do resumo,
+  já com o aviso "conteúdo informativo, não é recomendação de investimento" e o link da lista de espera.
+
+Tudo é descrito como fato ("o preço está testando o suporte"), sem compra, venda, nota ou ranking.
+Teste rápido no Terminal: `python backend/radar_analise.py BTCUSDT 1d`.
+
 ## Lista de espera do Radar Cripto (/radar)
 
 Página pública para medir o interesse antes de construir o produto de cripto: `https://SEU-DOMINIO/radar`.

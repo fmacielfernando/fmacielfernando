@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radar Cripto · painel</title>
+<meta name="theme-color" content="#070b17">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b17;--card:#0f1830;--card2:#0b1224;--linha:rgba(148,173,214,.16);--ink:#e8eefc;--mute:#97a6c4;--ciano:#22d3ee;--verde:#34d399;--vermelho:#f87171;--ambar:#fbbf24;--roxo:#a78bfa}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.miolo{max-width:1280px;margin:0 auto;padding:0 18px 60px}
+header.topo{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 14px) 0 10px;flex-wrap:wrap}
+header.topo b{font:700 19px 'Space Grotesk',sans-serif}
+header.topo small{color:var(--mute)}
+header.topo nav{margin-left:auto;display:flex;gap:8px}
+header.topo nav a{color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;border:1px solid var(--linha);border-radius:10px;padding:6px 10px}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}
+.abas{display:inline-flex;background:var(--card2);border:1px solid var(--linha);border-radius:12px;padding:3px}
+.abas button{border:0;background:none;padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:600;color:var(--mute)}
+.abas button.sel{background:var(--ciano);color:#03222a}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--linha);background:var(--card2);border-radius:20px;padding:6px 12px;cursor:pointer;font-size:13px;color:#c9d4ea}
+.chips button.sel{border-color:var(--ciano);background:rgba(34,211,238,.12);color:var(--ink)}
+.direita{margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--mute);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--linha);background:var(--card2);cursor:pointer;font-weight:600;font-size:13px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--ciano);border-color:var(--ciano);color:#03222a}
+.btn:disabled{opacity:.5;cursor:wait}
+.resumo{background:linear-gradient(135deg,rgba(34,211,238,.08),rgba(52,211,153,.05));border:1px solid rgba(34,211,238,.3);border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.resumo h2{margin:0 0 8px;font:700 18px 'Space Grotesk',sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.resumo h2 .btn:first-of-type{margin-left:auto}
+.resumo ul{margin:0;padding-left:18px;color:#d6deef}
+.resumo li{margin:3px 0}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.moeda{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:14px;cursor:pointer;text-align:left;transition:border-color .12s,transform .12s;display:flex;flex-direction:column;gap:8px}
+.moeda:hover{border-color:rgba(34,211,238,.5);transform:translateY(-1px)}
+.moeda .l1{display:flex;align-items:baseline;gap:8px}
+.moeda .l1 b{font:700 18px 'Space Grotesk',sans-serif}
+.moeda .l1 .p{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.var{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.var.up{color:var(--verde)}.var.dn{color:var(--vermelho)}
+.faixa{position:relative;height:8px;border-radius:6px;background:linear-gradient(90deg,rgba(52,211,153,.5),rgba(148,173,214,.15) 50%,rgba(248,113,113,.5));margin-top:4px}
+.faixa i{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px;background:#fff;box-shadow:0 0 6px rgba(255,255,255,.6)}
+.faixaTxt{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tags{display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:8px;background:rgba(148,173,214,.12);color:#c9d4ea}
+.tag.sup{background:rgba(52,211,153,.14);color:var(--verde)}.tag.res{background:rgba(248,113,113,.14);color:var(--vermelho)}
+.tag.rom{background:rgba(251,191,36,.15);color:var(--ambar)}.tag.pad{background:rgba(167,139,250,.15);color:var(--roxo)}
+.vazio{color:var(--mute);padding:30px;text-align:center;grid-column:1/-1}
+.carregando{color:var(--mute);padding:40px;text-align:center}
+/* detalhe */
+#det{position:fixed;inset:0;background:rgba(3,6,14,.75);backdrop-filter:blur(3px);z-index:10;display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 14px}
+.det{background:var(--card2);border:1px solid var(--linha);border-radius:18px;width:min(1180px,100%);padding:16px}
+.det .cab{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.det .cab b{font:700 24px 'Space Grotesk',sans-serif}
+.det .cab .x{margin-left:auto;width:38px;height:38px;border-radius:10px;border:1px solid var(--linha);background:none;cursor:pointer;font-size:20px}
+.det .corpo{display:grid;grid-template-columns:1fr 320px;gap:14px}
+@media(max-width:900px){.det .corpo{grid-template-columns:1fr}}
+.graf{position:relative;background:#0a1022;border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+#cv{display:block;width:100%;height:min(520px,60vh)}
+.liga{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 2px}
+.liga label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.lado h3{margin:12px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.lado h3:first-child{margin-top:0}
+.nivel{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--linha);font-variant-numeric:tabular-nums;font-size:14px}
+.nivel small{color:var(--mute)}
+.frase{font-size:14px;color:#d6deef;margin:4px 0}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.aviso{font-size:12px;color:#7d8cab;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b2a1f;border:1px solid rgba(52,211,153,.5);color:var(--ink);padding:10px 16px;border-radius:12px;z-index:20;font-weight:600}
+dialog{background:var(--card2);color:var(--ink);border:1px solid var(--linha);border-radius:16px;width:min(520px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog textarea{width:100%;min-height:90px;background:#0a1122;color:var(--ink);border:1px solid var(--linha);border-radius:10px;padding:10px;font:14px Inter,sans-serif}
+</style>
+</head>
+<body>
+<div class="miolo">
+  <header class="topo">
+    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="#22d3ee" stroke-width="2" opacity=".5"/><circle cx="16" cy="16" r="8" fill="none" stroke="#22d3ee" stroke-width="2" opacity=".8"/><path d="M16 16 L27 9" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/><circle cx="16" cy="16" r="2.5" fill="#22d3ee"/></svg>
+    <b>Radar Cripto</b><small>sua versão · conteúdo informativo</small>
+    <nav><a href="/radar" target="_blank" rel="noopener">Página da lista</a><a href="/admin">Admin</a></nav>
+  </header>
+
+  <div class="barra">
+    <div class="abas" id="abasTf"><button data-tf="1d" class="sel">Diário</button><button data-tf="1w">Semanal</button><button data-tf="1M">Mensal</button></div>
+    <div class="chips" id="filtros">
+      <button data-f="todas" class="sel">Todas</button><button data-f="sup">Perto de suporte</button><button data-f="res">Perto de resistência</button>
+      <button data-f="rom">Rompimentos</button><button data-f="pad">Com padrão</button>
+    </div>
+    <div class="direita"><span id="hora"></span><button class="btn" id="atualizar" type="button">Atualizar</button><button class="btn" id="cfgMoedas" type="button" title="Escolher as moedas">Moedas</button></div>
+  </div>
+
+  <div class="resumo" id="resumo" hidden>
+    <h2><span id="resumoTit">Resumo do dia</span><button class="btn" id="copiarResumo" type="button">Copiar texto</button><button class="btn pri" id="imgResumo" type="button">Baixar imagem</button></h2>
+    <ul id="resumoLista"></ul>
+  </div>
+  <div class="grade" id="grade"><div class="carregando">Buscando os preços na Binance e calculando os níveis... (a primeira vez leva uns segundos)</div></div>
+</div>
+
+<div id="det" hidden><div class="det" role="dialog" aria-modal="true" aria-labelledby="detNome">
+  <div class="cab"><b id="detNome"></b><span id="detPreco"></span>
+    <div class="abas" id="abasDet"><button data-tf="1d">Diário</button><button data-tf="1w">Semanal</button><button data-tf="1M">Mensal</button></div>
+    <button class="x" id="fechar" type="button" aria-label="Fechar">×</button></div>
+  <div class="corpo">
+    <div>
+      <div class="graf"><canvas id="cv"></canvas></div>
+      <div class="liga"><label><input type="checkbox" id="vNiveis" checked> Suportes e resistências</label><label><input type="checkbox" id="vLinhas" checked> Linhas de tendência</label>
+        <label><input type="checkbox" id="vMedias" checked> Médias (20, 50, 200)</label></div>
+    </div>
+    <div class="lado">
+      <h3>O que o gráfico mostra</h3><div id="frases"></div>
+      <h3>Resistências</h3><div id="lRes"></div>
+      <h3>Suportes</h3><div id="lSup"></div>
+      <div class="acoes"><button class="btn" id="copiarPost" type="button">Copiar texto do post</button><button class="btn pri" id="baixarImg" type="button">Baixar imagem (1080×1350)</button></div>
+      <p class="aviso">Níveis: topos e fundos (pivôs) do tempo gráfico agrupados em zonas; toques = quantas vezes o preço virou ali. Linhas: ligam os dois últimos fundos subindo ou topos caindo que o preço respeitou. Conteúdo informativo, não é recomendação de investimento.</p>
+    </div>
+  </div>
+</div></div>
+
+<dialog id="dlgMoedas"><h3 style="margin-top:0">Moedas do Radar</h3>
+  <p style="color:var(--mute);font-size:14px">Códigos da Binance (par com USDT), separados por vírgula. Até 30.</p>
+  <textarea id="txtMoedas"></textarea><p id="msgMoedas" style="color:var(--vermelho);font-size:14px"></p>
+  <div class="acoes"><button class="btn" id="moedasPadrao" type="button">Voltar às 20 padrão</button><button class="btn" type="button" onclick="dlgMoedas.close()">Cancelar</button><button class="btn pri" id="salvarMoedas" type="button">Salvar</button></div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const el = (t, p = {}, ...f) => { const e = document.createElement(t); Object.assign(e, p); e.append(...f.filter(x => x != null)); return e; };
+const NOME_TF = { '1d': 'Diário', '1w': 'Semanal', '1M': 'Mensal' }, NOME_TF2 = { '1d': 'gráfico diário', '1w': 'gráfico semanal', '1M': 'gráfico mensal' };
+let tf = '1d', filtro = 'todas', dados = null, det = null, detTf = '1d', detMoeda = '';
+const fmt = v => { if (v == null) return '—'; const c = v >= 100 ? 2 : v >= 1 ? 3 : v >= .01 ? 4 : 8; let s = v.toLocaleString('pt-BR', { minimumFractionDigits: c >= 3 ? 0 : 2, maximumFractionDigits: c }); return s; };
+const pct = v => v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '%';
+const hoje = () => new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const LINK = location.origin + '/radar?origem=post';
+function toast(t) { const d = el('div', { className: 'toast', textContent: t }); document.body.append(d); setTimeout(() => d.remove(), 2200); }
+async function api(u, corpo) { const r = await fetch(u, corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) } : {}); if (r.status === 401) { location.href = '/entrar'; throw new Error('senha'); } const d = await r.json(); if (!r.ok) throw new Error(d.erro || 'erro ' + r.status); return d; }
+async function copiar(t) { try { await navigator.clipboard.writeText(t); toast('Texto copiado!'); } catch (_) { prompt('Copie o texto:', t); } }
+
+// ---------------- visão geral ----------------
+async function carregar() {
+  $('#atualizar').disabled = true; $('#hora').textContent = 'atualizando...';
+  try { dados = await api('/api/radar/visao?tf=' + tf); desenharGrade(); desenharResumo(); $('#hora').textContent = `${NOME_TF[tf]} · atualizado às ${dados.atualizado}`; }
+  catch (e) { $('#grade').textContent = ''; $('#grade').append(el('div', { className: 'vazio', textContent: 'Não consegui calcular: ' + e.message })); $('#hora').textContent = ''; }
+  $('#atualizar').disabled = false;
+}
+const tagsDe = m => {
+  const t = [];
+  (m.padroes || []).forEach(p => {
+    const cls = p.id.startsWith('testando_sup') ? 'sup' : p.id.startsWith('testando_res') ? 'res' : (p.id === 'rompeu_res' || p.id === 'perdeu_sup') ? 'rom' : 'pad';
+    t.push([cls, p.nome]);
+  });
+  return t;
+};
+const passa = m => filtro === 'todas' || tagsDe(m).some(([c]) => c === filtro);
+function desenharGrade() {
+  const g = $('#grade'); g.textContent = '';
+  const lista = dados.moedas.filter(m => !m.erro && passa(m));
+  dados.moedas.filter(m => m.erro).forEach(m => console.warn(m.moeda, m.erro));
+  if (!lista.length) { g.append(el('div', { className: 'vazio', textContent: 'Nenhuma moeda com esse filtro agora.' })); return; }
+  lista.forEach(m => {
+    const s = (m.suportes || [])[0], r = (m.resistencias || [])[0];
+    const card = el('button', { className: 'moeda', type: 'button', onclick: () => abrir(m.moeda) });
+    const v = (x, rot) => el('span', { className: 'var ' + (x > 0 ? 'up' : x < 0 ? 'dn' : ''), textContent: `${rot} ${pct(x)}` });
+    card.append(el('div', { className: 'l1' }, el('b', { textContent: m.moeda }), el('span', { className: 'p', textContent: 'US$ ' + fmt(m.preco) })),
+      el('div', { style: 'display:flex;gap:10px' }, v(m.var24h, '24h'), v(m.var7d, '7d'), v(m.var30d, '30d')));
+    if (s || r) {
+      const lo = s ? s.preco : m.preco * .9, hi = r ? r.preco : m.preco * 1.1, pos = Math.max(0, Math.min(100, (m.preco - lo) / (hi - lo) * 100));
+      const fx = el('div', { className: 'faixa' }); fx.append(el('i', { style: `left:calc(${pos}% - 1px)` }));
+      card.append(fx, el('div', { className: 'faixaTxt' }, el('span', { textContent: s ? `S ${fmt(s.preco)} (${pct(s.dist)})` : 'sem suporte abaixo' }), el('span', { textContent: r ? `R ${fmt(r.preco)} (${pct(r.dist)})` : 'sem resistência acima' })));
+    }
+    const tg = tagsDe(m); if (tg.length) card.append(el('div', { className: 'tags' }, ...tg.slice(0, 4).map(([c, n]) => el('span', { className: 'tag ' + c, textContent: n }))));
+    g.append(card);
+  });
+}
+function linhasResumo() {
+  const grupo = (cond, f) => dados.moedas.filter(m => !m.erro && (m.padroes || []).some(cond)).map(f);
+  const nivel = (m, id) => { const p = m.padroes.find(x => x.id === id); return `${m.moeda} (${(p.texto.match(/zona de ([\d.,]+)/) || [])[1] || ''})`; };
+  const out = [];
+  const ts = grupo(p => p.id === 'testando_sup', m => nivel(m, 'testando_sup')); if (ts.length) out.push(['Testando suporte', ts.join(', ')]);
+  const tr = grupo(p => p.id === 'testando_res', m => nivel(m, 'testando_res')); if (tr.length) out.push(['Testando resistência', tr.join(', ')]);
+  const ro = grupo(p => p.id === 'rompeu_res', m => m.moeda); if (ro.length) out.push(['Fecharam acima de uma resistência', ro.join(', ')]);
+  const pe = grupo(p => p.id === 'perdeu_sup', m => m.moeda); if (pe.length) out.push(['Fecharam abaixo de um suporte', pe.join(', ')]);
+  const nomes = {}; dados.moedas.forEach(m => (m.padroes || []).filter(p => !/^(testando|rompeu|perdeu)/.test(p.id)).forEach(p => (nomes[p.nome] = nomes[p.nome] || []).push(m.moeda)));
+  Object.entries(nomes).forEach(([n, l]) => out.push([n, l.join(', ')]));
+  const alta = dados.moedas.filter(m => m.acima_media && m.acima_media['200']).length, comMedia = dados.moedas.filter(m => m.acima_media && '200' in m.acima_media).length;
+  if (comMedia) out.push(['Acima da média de 200 velas', `${alta} de ${comMedia} moedas`]);
+  return out;
+}
+function desenharResumo() {
+  const l = linhasResumo(), ul = $('#resumoLista'); ul.textContent = '';
+  $('#resumoTit').textContent = `Resumo · ${NOME_TF2[tf]} · ${hoje()}`;
+  l.forEach(([a, b]) => ul.append(el('li', {}, el('b', { textContent: a + ': ' }), b)));
+  $('#resumo').hidden = !l.length;
+}
+$('#copiarResumo').onclick = () => {
+  const l = linhasResumo();
+  copiar(`📡 Radar das top ${dados.moedas.length} criptos · ${NOME_TF2[tf]} · ${hoje()}\n\n` + l.map(([a, b]) => `• ${a}: ${b}`).join('\n') +
+    `\n\nNíveis calculados automaticamente a partir dos topos e fundos do gráfico.\nConteúdo informativo, não é recomendação de investimento.\n🔎 Radar Cripto: ${LINK}`);
+};
+$$('#abasTf button').forEach(b => b.onclick = () => { tf = b.dataset.tf; $$('#abasTf button').forEach(x => x.classList.toggle('sel', x === b)); carregar(); });
+$$('#filtros button').forEach(b => b.onclick = () => { filtro = b.dataset.f; $$('#filtros button').forEach(x => x.classList.toggle('sel', x === b)); if (dados) desenharGrade(); });
+$('#atualizar').onclick = carregar;
+
+// ---------------- detalhe ----------------
+async function abrir(moeda, t) {
+  detMoeda = moeda; detTf = t || tf; $('#det').hidden = false; document.body.style.overflow = 'hidden';
+  $('#detNome').textContent = moeda; $('#detPreco').textContent = 'carregando...';
+  $$('#abasDet button').forEach(x => x.classList.toggle('sel', x.dataset.tf === detTf));
+  try { det = await api(`/api/radar/moeda/${moeda}?tf=${detTf}`); }
+  catch (e) { $('#detPreco').textContent = e.message; return; }
+  $('#detPreco').textContent = `US$ ${fmt(det.preco)} · ${NOME_TF[detTf]}`;
+  $('#frases').textContent = ''; det.frases.forEach(f => $('#frases').append(el('p', { className: 'frase', textContent: f })));
+  const lista = (box, zs) => { box.textContent = ''; if (!zs.length) box.append(el('p', { className: 'frase', textContent: 'nenhum nível próximo' }));
+    zs.forEach(z => box.append(el('div', { className: 'nivel' }, el('span', { textContent: 'US$ ' + fmt(z.preco) }), el('small', { textContent: `${z.toques} toques · ${pct(z.dist)}` })))); };
+  lista($('#lRes'), det.resistencias.slice().reverse()); lista($('#lSup'), det.suportes);
+  desenhar($('#cv'));
+}
+$$('#abasDet button').forEach(b => b.onclick = () => abrir(detMoeda, b.dataset.tf));
+const fecharDet = () => { $('#det').hidden = true; document.body.style.overflow = ''; };
+$('#fechar').onclick = fecharDet; $('#det').addEventListener('click', e => { if (e.target.id === 'det') fecharDet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#det').hidden) fecharDet(); });
+['#vNiveis', '#vLinhas', '#vMedias'].forEach(q => $(q).onchange = () => det && desenhar($('#cv')));
+addEventListener('resize', () => { if (det && !$('#det').hidden) desenhar($('#cv')); });
+
+// desenha o gráfico num canvas (na tela ou na imagem do post)
+function grafico(ctx, X, Y, W, H, d, op = {}) {
+  const fonte = op.fonte || 12, dir = op.eixo ? Math.round(fonte * 6.6) : 0;
+  const cabe = Math.max(40, Math.floor((W - dir) / 4.2)), ini = Math.max(0, d.velas.length - cabe);   // tela estreita: menos velas, mais legíveis
+  const v = d.velas.slice(ini), n = v.length; if (!n) return;
+  const series = Object.fromEntries(Object.entries(d.medias_serie || {}).map(([k, s]) => [k, s.slice(ini)]));
+  const linhas = (d.linhas || []).map(L => ({ ...L, de: [L.de[0] - ini, L.de[1]], ate: [L.ate[0] - ini, L.ate[1]] }));
+  const visto = [...v.map(x => x[2]), ...v.map(x => x[3])];
+  let lo = Math.min(...visto), hi = Math.max(...visto);
+  const niv = [...d.suportes, ...d.resistencias].filter(z => z.preco > lo * .85 && z.preco < hi * 1.15);
+  if (op.niveis !== false) niv.forEach(z => { lo = Math.min(lo, z.de); hi = Math.max(hi, z.ate); });
+  const pad = (hi - lo) * .06; lo -= pad; hi += pad;
+  const w = W - dir, y = p => Y + H - (p - lo) / (hi - lo) * H, dx = w / n, x = i => X + i * dx + dx / 2;
+  ctx.save(); ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip();
+  ctx.strokeStyle = 'rgba(148,173,214,.08)'; ctx.lineWidth = 1;
+  for (let k = 1; k < 6; k++) { const yy = Y + H * k / 6; ctx.beginPath(); ctx.moveTo(X, yy); ctx.lineTo(X + w, yy); ctx.stroke(); }
+  if (op.niveis !== false) {
+    d.suportes.concat(d.resistencias).forEach(z => {
+      const sup = d.suportes.includes(z), cor = sup ? '52,211,153' : '248,113,113';
+      const y1 = y(z.ate), y2 = y(z.de), alt = Math.max(3, y2 - y1);
+      ctx.fillStyle = `rgba(${cor},.13)`; ctx.fillRect(X, y1 - (alt < 4 ? 2 : 0), w, alt);
+      ctx.strokeStyle = `rgba(${cor},.8)`; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(X, y(z.preco)); ctx.lineTo(X + w, y(z.preco)); ctx.stroke(); ctx.setLineDash([]);
+    });
+  }
+  if (op.medias !== false) {
+    const cores = { 20: '#22d3ee', 50: '#a78bfa', 200: '#fbbf24' };
+    Object.entries(series).forEach(([k, s]) => { ctx.strokeStyle = cores[k]; ctx.globalAlpha = .75; ctx.lineWidth = k === '200' ? 2 : 1.3; ctx.beginPath(); let ini = false;
+      s.forEach((p, i) => { if (p == null) return; ini ? ctx.lineTo(x(i), y(p)) : ctx.moveTo(x(i), y(p)); ini = true; }); ctx.stroke(); ctx.globalAlpha = 1; });
+  }
+  v.forEach((c, i) => {
+    const [, o, h, l, cl] = c, cor = cl >= o ? '#34d399' : '#f87171';
+    ctx.strokeStyle = cor; ctx.lineWidth = Math.max(1, dx * .12); ctx.beginPath(); ctx.moveTo(x(i), y(h)); ctx.lineTo(x(i), y(l)); ctx.stroke();
+    ctx.fillStyle = cor; const t = y(Math.max(o, cl)), b = y(Math.min(o, cl)); ctx.fillRect(x(i) - dx * .33, t, dx * .66, Math.max(1, b - t));
+  });
+  if (op.linhas !== false) linhas.forEach(L => {
+    ctx.strokeStyle = L.tipo === 'alta' ? '#22d3ee' : '#f472b6'; ctx.lineWidth = 2; ctx.beginPath();
+    const [i1, p1] = L.de, [i2, p2] = L.ate; ctx.moveTo(x(Math.max(0, i1)), y(p1 + (p2 - p1) * (Math.max(0, i1) - i1) / (i2 - i1))); ctx.lineTo(x(i2), y(p2)); ctx.stroke();
+  });
+  if (op.niveis !== false) {
+    // etiquetas dos níveis do lado esquerdo (velas antigas), sem uma em cima da outra
+    let ultimaY = -1e9;
+    d.resistencias.concat([]).sort((a, b) => b.preco - a.preco).concat(d.suportes.slice().sort((a, b) => b.preco - a.preco)).forEach(z => {
+      const yy = y(z.preco); if (yy < Y + fonte || yy > Y + H - 4 || yy - ultimaY < fonte * 1.5) return; ultimaY = yy;
+      const sup = d.suportes.includes(z), t = `${sup ? 'S' : 'R'} ${fmt(z.preco)} · ${z.toques}x`;
+      ctx.font = `600 ${fonte}px Inter,sans-serif`; const tw = ctx.measureText(t).width;
+      ctx.fillStyle = 'rgba(10,16,34,.85)'; ctx.fillRect(X + 4, yy - fonte * .75, tw + 10, fonte * 1.5);
+      ctx.fillStyle = sup ? '#34d399' : '#f87171'; ctx.textAlign = 'left'; ctx.fillText(t, X + 9, yy + fonte * .35);
+    });
+  }
+  // preço atual
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(X, y(d.preco)); ctx.lineTo(X + w, y(d.preco)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+  if (op.eixo) {
+    ctx.font = `500 ${fonte - 1}px Inter,sans-serif`; ctx.fillStyle = '#97a6c4'; ctx.textAlign = 'left';
+    for (let k = 0; k <= 6; k++) { const p = lo + (hi - lo) * k / 6; ctx.fillText(fmt(p), X + w + 6, y(p) + 4); }
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(X + w + 2, y(d.preco) - fonte * .8, dir - 2, fonte * 1.6); ctx.fillStyle = '#0a1022'; ctx.font = `700 ${fonte - 1}px Inter,sans-serif`; ctx.fillText(fmt(d.preco), X + w + 6, y(d.preco) + 4);
+  }
+}
+function desenhar(cv) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.fillStyle = '#0a1022'; ctx.fillRect(0, 0, r.width, r.height);
+  grafico(ctx, 8, 10, r.width - 12, r.height - 20, det, { niveis: $('#vNiveis').checked, linhas: $('#vLinhas').checked, medias: $('#vMedias').checked, eixo: true });
+}
+function textoPost() {
+  return `📊 ${det.moeda} · ${NOME_TF2[detTf]} · ${hoje()}\nPreço: US$ ${fmt(det.preco)}\n\n` + det.frases.map(f => '• ' + f).join('\n') +
+    `\n\nNíveis calculados automaticamente a partir dos topos e fundos do gráfico.\nConteúdo informativo, não é recomendação de investimento.\n🔎 Radar Cripto: ${LINK}`;
+}
+$('#copiarPost').onclick = () => copiar(textoPost());
+
+// imagens para post (1080 × 1350)
+function baseImagem(titulo, sub) {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 1350); gr.addColorStop(0, '#0a1330'); gr.addColorStop(1, '#060914'); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1350);
+  g.strokeStyle = 'rgba(34,211,238,.6)'; g.lineWidth = 3; g.beginPath(); g.arc(78, 78, 26, 0, 7); g.stroke(); g.beginPath(); g.arc(78, 78, 13, 0, 7); g.stroke();
+  g.strokeStyle = '#34d399'; g.lineWidth = 4; g.beginPath(); g.moveTo(78, 78); g.lineTo(98, 66); g.stroke();
+  g.fillStyle = '#e8eefc'; g.font = "700 34px 'Space Grotesk',sans-serif"; g.textAlign = 'left'; g.fillText('Radar Cripto', 122, 90);
+  g.fillStyle = '#97a6c4'; g.font = '500 26px Inter,sans-serif'; g.textAlign = 'right'; g.fillText(sub, 1020, 90);
+  g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = "700 64px 'Space Grotesk',sans-serif"; g.fillText(titulo, 60, 200);
+  g.fillStyle = 'rgba(148,173,214,.18)'; g.fillRect(60, 1240, 960, 2);
+  g.fillStyle = '#7d8cab'; g.font = '500 22px Inter,sans-serif'; g.fillText('Conteúdo informativo, não é recomendação de investimento.', 60, 1282);
+  g.fillText('Níveis calculados automaticamente a partir dos topos e fundos do gráfico.', 60, 1312);
+  return [c, g];
+}
+function quebrar(g, t, x, y, larg, alt) { const ps = t.split(' '); let l = ''; for (const p of ps) { if (g.measureText(l + p).width > larg && l) { g.fillText(l.trim(), x, y); y += alt; l = ''; } l += p + ' '; } g.fillText(l.trim(), x, y); return y + alt; }
+function baixar(c, nome) { c.toBlob(b => { const a = el('a', { href: URL.createObjectURL(b), download: nome }); document.body.append(a); a.click(); a.remove(); }, 'image/png'); }
+$('#baixarImg').onclick = () => {
+  const [c, g] = baseImagem(`${det.moeda}  US$ ${fmt(det.preco)}`, `${NOME_TF2[detTf]} · ${hoje()}`);
+  g.fillStyle = '#0a1022'; g.fillRect(60, 240, 960, 640); g.strokeStyle = 'rgba(148,173,214,.2)'; g.strokeRect(60, 240, 960, 640);
+  grafico(g, 66, 250, 948, 620, det, { niveis: $('#vNiveis').checked, linhas: $('#vLinhas').checked, medias: $('#vMedias').checked, eixo: true, fonte: 18 });
+  let y = 940; g.font = '500 28px Inter,sans-serif';
+  det.frases.slice(0, 6).forEach(f => { g.fillStyle = '#22d3ee'; g.fillText('•', 60, y); g.fillStyle = '#d6deef'; y = quebrar(g, f, 90, y, 930, 36) + 6; if (y > 1225) return; });
+  baixar(c, `radar-${det.moeda}-${detTf}.png`);
+};
+$('#imgResumo').onclick = () => {
+  const [c, g] = baseImagem(`Top ${dados.moedas.length} criptos`, `${NOME_TF2[tf]} · ${hoje()}`);
+  let y = 290; const l = linhasResumo();
+  l.forEach(([a, b]) => { if (y > 1200) return; g.fillStyle = '#22d3ee'; g.font = "700 32px 'Space Grotesk',sans-serif"; g.fillText(a, 60, y); y += 44; g.fillStyle = '#d6deef'; g.font = '500 28px Inter,sans-serif'; y = quebrar(g, b, 60, y, 960, 38) + 22; });
+  baixar(c, `radar-resumo-${tf}.png`);
+};
+
+// ---------------- moedas ----------------
+$('#cfgMoedas').onclick = async () => { const d = await api('/api/radar/moedas'); $('#txtMoedas').value = d.moedas.join(', '); $('#txtMoedas').dataset.padrao = d.padrao.join(', '); $('#msgMoedas').textContent = ''; dlgMoedas.showModal(); };
+$('#moedasPadrao').onclick = () => { $('#txtMoedas').value = $('#txtMoedas').dataset.padrao; };
+$('#salvarMoedas').onclick = async () => {
+  try { await api('/api/radar/moedas', { moedas: $('#txtMoedas').value.split(/[\s,;]+/).filter(Boolean) }); dlgMoedas.close(); toast('Moedas salvas'); carregar(); }
+  catch (e) { $('#msgMoedas').textContent = e.message; }
+};
+carregar();
+</script>
+</body>
+</html>
