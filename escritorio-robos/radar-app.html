@@ -74,6 +74,24 @@ header.topo nav a{color:var(--ink);text-decoration:none;font-size:13px;font-weig
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b2a1f;border:1px solid rgba(52,211,153,.5);color:var(--ink);padding:10px 16px;border-radius:12px;z-index:20;font-weight:600}
 dialog{background:var(--card2);color:var(--ink);border:1px solid var(--linha);border-radius:16px;width:min(520px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog.largo{width:min(760px,94vw);max-height:90vh;overflow:auto}
+.dcab{display:flex;align-items:center;justify-content:space-between}.dcab h3{margin:0}
+.x{width:36px;height:36px;border-radius:10px;border:1px solid var(--linha);background:none;cursor:pointer;font-size:20px;color:var(--ink)}
+.bloco{border-top:1px solid var(--linha);padding:14px 0}
+.bloco h4{margin:0 0 10px;font-size:15px}.bloco h4 small{font-weight:400;color:var(--mute)}
+.selo{font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;margin-left:6px;background:rgba(148,173,214,.15);color:var(--mute)}
+.selo.on{background:rgba(52,211,153,.15);color:var(--verde)}
+.passos{margin:0 0 10px;padding-left:20px;color:#d6deef;font-size:14px}.passos li{margin:4px 0}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.linha input,.linha select,dialog select{min-height:38px;border-radius:10px;border:1px solid var(--linha);background:#0a1122;color:var(--ink);padding:0 10px;font:14px Inter,sans-serif}
+.linha input{flex:1;min-width:120px}
+.linha input[type=checkbox],.chk input{flex:none;min-width:0;min-height:0;width:18px;height:18px;padding:0;accent-color:var(--ciano);margin:0}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+.mute{color:var(--mute);font-size:13px}
+.msg{font-size:14px;margin:6px 0 0;min-height:1em}.msg.ok{color:var(--verde)}.msg.erro{color:var(--vermelho)}
+.al{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linha);font-size:14px;flex-wrap:wrap}
+.al b{min-width:52px}.al small{color:var(--mute)}.al .x{width:30px;height:30px;font-size:16px;margin-left:auto}
+.sino{border:0;background:none;cursor:pointer;font-size:15px;padding:0 0 0 6px;opacity:.75}.sino:hover{opacity:1}
 dialog textarea{width:100%;min-height:90px;background:#0a1122;color:var(--ink);border:1px solid var(--linha);border-radius:10px;padding:10px;font:14px Inter,sans-serif}
 </style>
 </head>
@@ -91,7 +109,7 @@ dialog textarea{width:100%;min-height:90px;background:#0a1122;color:var(--ink);b
       <button data-f="todas" class="sel">Todas</button><button data-f="sup">Perto de suporte</button><button data-f="res">Perto de resistência</button>
       <button data-f="rom">Rompimentos</button><button data-f="pad">Com padrão</button>
     </div>
-    <div class="direita"><span id="hora"></span><button class="btn" id="atualizar" type="button">Atualizar</button><button class="btn" id="cfgMoedas" type="button" title="Escolher as moedas">Moedas</button></div>
+    <div class="direita"><span id="hora"></span><button class="btn" id="atualizar" type="button">Atualizar</button><button class="btn" id="cfgMoedas" type="button" title="Escolher as moedas">Moedas</button><button class="btn pri" id="abrirAlertas" type="button">🔔 Alertas</button></div>
   </div>
 
   <div class="resumo" id="resumo" hidden>
@@ -120,6 +138,45 @@ dialog textarea{width:100%;min-height:90px;background:#0a1122;color:var(--ink);b
     </div>
   </div>
 </div></div>
+
+<dialog id="dlgAlertas" class="largo"><div class="dcab"><h3>🔔 Alertas no Telegram</h3><button class="x" type="button" onclick="dlgAlertas.close()" aria-label="Fechar">×</button></div>
+  <section class="bloco" id="tgBloco">
+    <h4>Telegram <span class="selo" id="tgSelo"></span></h4>
+    <div id="tgConectar">
+      <ol class="passos">
+        <li>No Telegram, abra o <b>@BotFather</b>, mande <code>/newbot</code> e escolha um nome (ex.: Meu Radar). Ele responde com um <b>token</b>.</li>
+        <li>Abra o bot que você criou e mande um <b>oi</b> para ele.</li>
+        <li>Cole o token aqui e toque em Conectar.</li>
+      </ol>
+      <div class="linha"><input id="tgToken" type="password" placeholder="123456789:AAH..." autocomplete="off"><button class="btn pri" id="tgBtn" type="button">Conectar</button></div>
+    </div>
+    <div id="tgOk" hidden class="linha"><span>Os alertas chegam no seu Telegram.</span><button class="btn" id="tgTestar" type="button">Mandar teste</button><button class="btn" id="tgTrocar" type="button">Trocar bot</button></div>
+    <p class="msg" id="tgMsg"></p>
+  </section>
+  <section class="bloco">
+    <h4>Resumo do dia</h4>
+    <label class="chk"><input type="checkbox" id="rsLigado"> Mandar todo dia às <select id="rsHora"></select></label>
+    <div class="linha"><label class="chk"><input type="checkbox" data-rstf="1d"> Diário</label><label class="chk"><input type="checkbox" data-rstf="1w"> Semanal</label>
+      <button class="btn" id="rsAgora" type="button">Mandar agora</button></div>
+  </section>
+  <section class="bloco">
+    <h4>Avisos automáticos <small>(confere a cada 15 minutos; o mesmo aviso não se repete por 3 dias)</small></h4>
+    <label class="chk"><input type="checkbox" id="evLigado"> Avisar quando acontecer nas moedas do Radar:</label>
+    <div class="linha"><label class="chk"><input type="checkbox" data-evtipo="testando"> Testando suporte ou resistência</label>
+      <label class="chk"><input type="checkbox" data-evtipo="rompimento"> Rompimentos e perdas de nível</label><label class="chk"><input type="checkbox" data-evtipo="padrao"> Padrões novos</label></div>
+    <div class="linha"><span class="mute">No gráfico:</span><label class="chk"><input type="checkbox" data-evtf="1d"> Diário</label><label class="chk"><input type="checkbox" data-evtf="1w"> Semanal</label>
+      <button class="btn" id="evAgora" type="button">Conferir agora</button></div>
+    <div class="linha"><button class="btn pri" id="cfgSalvar" type="button">Salvar resumo e avisos</button></div>
+  </section>
+  <section class="bloco">
+    <h4>Alertas de preço</h4>
+    <p class="mute" style="margin:0 0 8px">Dica: no gráfico de cada moeda, toque no 🔔 ao lado de um suporte ou resistência.</p>
+    <div class="linha"><select id="alMoeda"></select><input id="alPreco" inputmode="decimal" placeholder="preço em US$"><input id="alNota" placeholder="nota (opcional)">
+      <label class="chk"><input type="checkbox" id="alRepetir"> repetir</label><button class="btn pri" id="alCriar" type="button">Criar</button></div>
+    <div id="alLista"></div>
+  </section>
+  <p class="msg" id="alMsg"></p>
+</dialog>
 
 <dialog id="dlgMoedas"><h3 style="margin-top:0">Moedas do Radar</h3>
   <p style="color:var(--mute);font-size:14px">Códigos da Binance (par com USDT), separados por vírgula. Até 30.</p>
@@ -215,7 +272,10 @@ async function abrir(moeda, t) {
   $('#detPreco').textContent = `US$ ${fmt(det.preco)} · ${NOME_TF[detTf]}`;
   $('#frases').textContent = ''; det.frases.forEach(f => $('#frases').append(el('p', { className: 'frase', textContent: f })));
   const lista = (box, zs) => { box.textContent = ''; if (!zs.length) box.append(el('p', { className: 'frase', textContent: 'nenhum nível próximo' }));
-    zs.forEach(z => box.append(el('div', { className: 'nivel' }, el('span', { textContent: 'US$ ' + fmt(z.preco) }), el('small', { textContent: `${z.toques} toques · ${pct(z.dist)}` })))); };
+    zs.forEach(z => { const sup = det.suportes.includes(z);
+      const sino = el('button', { className: 'sino', type: 'button', title: 'Avisar no Telegram quando chegar aqui', textContent: '🔔',
+        onclick: () => criarAlerta(det.moeda, z.preco, `${sup ? 'suporte' : 'resistência'} ${NOME_TF[detTf].toLowerCase()} · ${z.toques} toques`) });
+      box.append(el('div', { className: 'nivel' }, el('span', { textContent: 'US$ ' + fmt(z.preco) }), el('small', { textContent: `${z.toques} toques · ${pct(z.dist)}` }, sino))); }); };
   lista($('#lRes'), det.resistencias.slice().reverse()); lista($('#lSup'), det.suportes);
   desenhar($('#cv'));
 }
@@ -325,6 +385,60 @@ $('#imgResumo').onclick = () => {
   let y = 290; const l = linhasResumo();
   l.forEach(([a, b]) => { if (y > 1200) return; g.fillStyle = '#22d3ee'; g.font = "700 32px 'Space Grotesk',sans-serif"; g.fillText(a, 60, y); y += 44; g.fillStyle = '#d6deef'; g.font = '500 28px Inter,sans-serif'; y = quebrar(g, b, 60, y, 960, 38) + 22; });
   baixar(c, `radar-resumo-${tf}.png`);
+};
+
+// ---------------- alertas ----------------
+let AL = null;
+const msgA = (q, tipo, t) => { const m = $(q); m.className = 'msg ' + (tipo || ''); m.textContent = t || ''; };
+async function carregarAlertas() {
+  AL = await api('/api/radar/alertas');
+  $('#tgSelo').textContent = AL.telegram ? 'conectado' : 'desligado'; $('#tgSelo').className = 'selo' + (AL.telegram ? ' on' : '');
+  $('#tgConectar').hidden = AL.telegram; $('#tgOk').hidden = !AL.telegram;
+  $('#rsLigado').checked = AL.resumo.ligado; $('#rsHora').value = AL.resumo.hora;
+  $$('[data-rstf]').forEach(c => c.checked = AL.resumo.tfs.includes(c.dataset.rstf));
+  $('#evLigado').checked = AL.eventos.ligado;
+  $$('[data-evtipo]').forEach(c => c.checked = AL.eventos.tipos.includes(c.dataset.evtipo));
+  $$('[data-evtf]').forEach(c => c.checked = AL.eventos.tfs.includes(c.dataset.evtf));
+  const box = $('#alLista'); box.textContent = '';
+  if (!AL.precos.length) box.append(el('p', { className: 'mute', textContent: 'Nenhum alerta de preço ainda.' }));
+  AL.precos.slice().reverse().forEach(a => box.append(el('div', { className: 'al' },
+    el('b', { textContent: a.moeda }), el('span', { textContent: `${a.direcao === 'acima' ? 'subir até' : 'descer até'} US$ ${fmt(a.preco)}` }),
+    el('small', { textContent: [a.nota, a.repetir ? 'repete' : '', a.armado ? 'aguardando' : `disparou ${a.ultimo.slice(8, 10)}/${a.ultimo.slice(5, 7)} ${a.ultimo.slice(11)}`].filter(Boolean).join(' · ') }),
+    el('button', { className: 'x', type: 'button', title: 'Apagar', textContent: '×', onclick: async () => { await api('/api/radar/alertas', { acao: 'apagar', id: a.id }); carregarAlertas(); } }))));
+}
+for (let h = 0; h < 24; h++) $('#rsHora').append(el('option', { value: h, textContent: String(h).padStart(2, '0') + 'h' }));
+$('#abrirAlertas').onclick = async () => {
+  const sel = $('#alMoeda'); sel.textContent = ''; (dados ? dados.moedas.map(m => m.moeda) : []).forEach(m => sel.append(el('option', { value: m, textContent: m })));
+  msgA('#tgMsg'); msgA('#alMsg'); dlgAlertas.showModal(); try { await carregarAlertas(); } catch (e) { msgA('#alMsg', 'erro', e.message); }
+};
+$('#tgBtn').onclick = async () => {
+  msgA('#tgMsg', '', 'Conectando...'); $('#tgBtn').disabled = true;
+  try { const r = await api('/api/radar/telegram', { token: $('#tgToken').value }); msgA('#tgMsg', r.ok ? 'ok' : 'erro', r.mensagem); if (r.ok) { $('#tgToken').value = ''; carregarAlertas(); } }
+  catch (e) { msgA('#tgMsg', 'erro', e.message); }
+  $('#tgBtn').disabled = false;
+};
+$('#tgTrocar').onclick = () => { $('#tgConectar').hidden = false; $('#tgOk').hidden = true; };
+const acao = (q, corpo, alvo = '#alMsg') => $(q).onclick = async () => { msgA(alvo, '', 'Um momento...'); try { const r = await api('/api/radar/alertas', corpo()); msgA(alvo, r.ok ? 'ok' : 'erro', r.mensagem); } catch (e) { msgA(alvo, 'erro', e.message); } };
+acao('#tgTestar', () => ({ acao: 'testar' }), '#tgMsg');
+acao('#rsAgora', () => ({ acao: 'resumo_agora' }));
+acao('#evAgora', () => ({ acao: 'eventos_agora' }));
+$('#cfgSalvar').onclick = async () => {
+  try {
+    const r = await api('/api/radar/alertas', { acao: 'config',
+      resumo: { ligado: $('#rsLigado').checked, hora: +$('#rsHora').value, tfs: $$('[data-rstf]').filter(c => c.checked).map(c => c.dataset.rstf) },
+      eventos: { ligado: $('#evLigado').checked, tipos: $$('[data-evtipo]').filter(c => c.checked).map(c => c.dataset.evtipo), tfs: $$('[data-evtf]').filter(c => c.checked).map(c => c.dataset.evtf) } });
+    msgA('#alMsg', 'ok', r.mensagem); carregarAlertas();
+  } catch (e) { msgA('#alMsg', 'erro', e.message); }
+};
+const numero = t => { t = String(t).trim().replace(/\s/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); };
+async function criarAlerta(moeda, preco, nota, repetir = false) {
+  try { const r = await api('/api/radar/alertas', { acao: 'novo', moeda, preco, nota, repetir }); toast(r.mensagem.replace(' Conecte o Telegram para receber.', '') + (r.telegram ? '' : ' Conecte o Telegram em 🔔 Alertas.')); if (dlgAlertas.open) carregarAlertas(); return r; }
+  catch (e) { toast(e.message); }
+}
+$('#alCriar').onclick = async () => {
+  const p = numero($('#alPreco').value); if (!(p > 0)) { msgA('#alMsg', 'erro', 'Escreva o preço (ex.: 64200 ou 0,8745).'); return; }
+  const r = await criarAlerta($('#alMoeda').value, p, $('#alNota').value, $('#alRepetir').checked);
+  if (r) { $('#alPreco').value = ''; $('#alNota').value = ''; msgA('#alMsg', 'ok', r.mensagem); }
 };
 
 // ---------------- moedas ----------------

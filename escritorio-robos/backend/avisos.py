@@ -23,7 +23,7 @@ import urllib.request
 
 ARQUIVO = (os.path.join(os.environ["ESCRITORIO_DADOS"], "telegram.json") if os.environ.get("ESCRITORIO_DADOS")
            else os.path.join(os.path.dirname(os.path.abspath(__file__)), "telegram.json"))
-API = "https://api.telegram.org"
+API = os.environ.get("ESCRITORIO_TELEGRAM_URL") or "https://api.telegram.org"   # (troca só em teste)
 EMOJI = {"orion": "🔵", "vega": "🩷", "atlas": "🟠", "lyra": "🟢", "sirius": "🟣"}
 NOMES = {"orion": "Órion", "vega": "Vega", "atlas": "Atlas", "lyra": "Lyra", "sirius": "Sírius"}
 

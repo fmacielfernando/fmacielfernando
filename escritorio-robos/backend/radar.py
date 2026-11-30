@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import re
 import sqlite3
 import threading
@@ -99,6 +100,83 @@ def registrar(app: FastAPI, pasta: Path, raiz: Path, eh_admin):
             return await asyncio.to_thread(motor.detalhe, moeda, tf)
         except Exception as e:
             return JSONResponse({"erro": f"Não consegui os dados de {moeda} na Binance ({str(e)[:100]})."}, status_code=502)
+
+    # ---------- alertas no Telegram ----------
+    import radar_alertas
+    alertas = radar_alertas.Alertas(pasta, motor)
+    if os.environ.get("RADAR_SEM_LACO") != "1":
+        alertas.iniciar()
+
+    def estado_alertas() -> dict:
+        c = alertas.ler()
+        tg = alertas.telegram()
+        return {"telegram": bool(tg), "precos": c["precos"], "eventos": c["eventos"], "resumo": c["resumo"],
+                "ultimo_resumo": c.get("ultimo_resumo", ""), "erro": alertas.erro}
+
+    @app.get("/api/radar/alertas")
+    async def ver_alertas(request: Request):
+        return negar(request) or estado_alertas()
+
+    @app.post("/api/radar/alertas")
+    async def mexer_alertas(request: Request):
+        if negar(request):
+            return negar(request)
+        d = await request.json()
+        acao = d.get("acao")
+        try:
+            if acao == "novo":
+                moeda = re.sub(r"[^A-Z0-9]", "", str(d.get("moeda", "")).upper())[:12]
+                try:
+                    preco = float(str(d.get("preco", "")).replace(".", "").replace(",", ".") if "," in str(d.get("preco", "")) else d.get("preco"))
+                except (TypeError, ValueError):
+                    return JSONResponse({"erro": "Preço inválido."}, status_code=400)
+                if not moeda or preco <= 0:
+                    return JSONResponse({"erro": "Escolha a moeda e o preço."}, status_code=400)
+                try:
+                    a = await asyncio.to_thread(alertas.novo_preco, moeda, preco, str(d.get("nota", "")), bool(d.get("repetir")))
+                except Exception:
+                    return JSONResponse({"erro": f"A Binance não tem {moeda} com USDT."}, status_code=400)
+                msg = f"Alerta criado: aviso quando {moeda} {'subir até' if a['direcao'] == 'acima' else 'descer até'} US$ {radar_analise.formatar(preco)}."
+                if not alertas.telegram():
+                    msg += " Conecte o Telegram para receber."
+                return {"ok": True, "mensagem": msg, **estado_alertas()}
+            if acao == "apagar":
+                alertas.apagar(str(d.get("id", "")))
+                return {"ok": True, **estado_alertas()}
+            if acao == "config":
+                with alertas.trava:
+                    c = alertas.ler()
+                    ev, rs = d.get("eventos") or {}, d.get("resumo") or {}
+                    tfs_ok = lambda l: [x for x in (l or []) if x in ("1d", "1w", "1M")] or ["1d"]
+                    c["eventos"] = {"ligado": bool(ev.get("ligado")), "tfs": tfs_ok(ev.get("tfs")),
+                                    "tipos": [x for x in (ev.get("tipos") or []) if x in ("testando", "rompimento", "padrao")]}
+                    c["resumo"] = {"ligado": bool(rs.get("ligado")), "hora": max(0, min(23, int(rs.get("hora", 8)))), "tfs": tfs_ok(rs.get("tfs"))}
+                    novos = [tf for tf in c["eventos"]["tfs"] if tf not in c["base"]]
+                    alertas.salvar(c)
+                if novos:                                   # tempo gráfico novo: marca o que já existe sem avisar
+                    asyncio.get_running_loop().run_in_executor(None, alertas.checar_eventos)
+                return {"ok": True, "mensagem": "Salvo!", **estado_alertas()}
+            if acao == "testar":
+                erro = await asyncio.to_thread(alertas.enviar, "📡 Radar Cripto: teste de alerta. Está funcionando!")
+                return {"ok": not erro, "mensagem": erro or "Mandamos uma mensagem de teste para o seu Telegram."}
+            if acao == "resumo_agora":
+                erro = await asyncio.to_thread(alertas.mandar_resumo)
+                return {"ok": not erro, "mensagem": erro or "Resumo enviado para o seu Telegram."}
+            if acao == "eventos_agora":
+                n = await asyncio.to_thread(alertas.checar_eventos)
+                return {"ok": True, "mensagem": f"{n} aviso(s) novo(s) enviado(s)." if n else "Nada novo desde a última conferência."}
+        except Exception as e:
+            return JSONResponse({"erro": f"Não deu certo: {str(e)[:150]}"}, status_code=500)
+        return JSONResponse({"erro": "ação desconhecida"}, status_code=400)
+
+    @app.post("/api/radar/telegram")
+    async def conectar_tg(request: Request):
+        if negar(request):
+            return negar(request)
+        token = re.sub(r"\s+", "", str((await request.json()).get("token", "")))
+        if not re.fullmatch(r"\d{5,}:[\w-]{20,}", token):
+            return JSONResponse({"erro": "Esse não parece o token do @BotFather (números, dois pontos e um código comprido)."}, status_code=400)
+        return await asyncio.to_thread(alertas.conectar_telegram, token)
 
     @app.get("/api/radar/moedas")
     async def ver_moedas(request: Request):

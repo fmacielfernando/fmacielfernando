@@ -182,6 +182,15 @@ Só para o administrador (atalho na página inicial e em Admin › Resumo). Com 
   já com o aviso "conteúdo informativo, não é recomendação de investimento" e o link da lista de espera.
 
 Tudo é descrito como fato ("o preço está testando o suporte"), sem compra, venda, nota ou ranking.
+
+**Alertas no Telegram** (botão 🔔 Alertas): conecte o seu bot pela própria tela (crie no @BotFather, mande "oi" para
+ele e cole o token). Depois:
+- **resumo do dia** no horário escolhido (diário e/ou semanal), pronto para postar;
+- **avisos automáticos** a cada 15 minutos quando uma moeda começa a testar um suporte ou resistência, rompe ou perde
+  um nível, ou forma um padrão novo (o mesmo aviso não se repete por 3 dias);
+- **alertas de preço**: toque no 🔔 ao lado de um nível no gráfico, ou crie à mão (com "repetir", ele volta a valer
+  quando o preço se afasta 1,5%).
+O Telegram é o mesmo dos outros avisos do sistema (`telegram.json`); os alertas ficam em `radar_alertas.json`.
 Teste rápido no Terminal: `python backend/radar_analise.py BTCUSDT 1d`.
 
 ## Lista de espera do Radar Cripto (/radar)
