@@ -238,6 +238,25 @@ No celular: no Android (Chrome) aparece "Instalar app"; no iPhone (Safari) use C
 A instalação como app exige o endereço com https (servidor na nuvem); pela rede de casa (http) funciona como página.
 Com `--senha`, o painel pede a mesma senha do escritório. As chaves e tokens nunca voltam para a página (só os 4 últimos caracteres).
 
+## Como cada andar se parece
+
+Cada andar tem a cara do negócio, e cada mesa tem os objetos da função do robô:
+
+| Andar | O ambiente | Pela janela |
+|---|---|---|
+| Salão | piso quadriculado de barbearia, 3 bancadas com espelho e luminária, lavatórios, poste de barbeiro girando, expositor de produtos | rua comercial com lojinhas, árvores e carros |
+| Loja | piso de cimento, gôndolas de tintas e de pisos com placas, caixa, doca de ENTREGAS com portão, carrinho de mão e paletes | pátio com galpão, areia, brita, tijolos e o caminhão de entrega |
+| Consultório | porcelanato claro, sala de atendimento com divisória de vidro, raio-X na parede, esterilizador, aquário com peixes na sala de espera | parque com árvores e bancos |
+
+Nas mesas: fone e campainha (recepção), calendário com a data de hoje (agenda), tabela de preços, impressora soltando
+o orçamento ou arcada dentária (orçamentos), telefone, despertador e bilhetes (lembretes), estante e leitor de código
+de barras (estoque), mapa com a rota e caminhãozinho (entregas), caneca e plaquinha "VOCÊ" (a mesa do dono).
+A paisagem segue a hora de verdade: dia, entardecer e noite com as luzes acesas.
+
+Para o cliente acompanhar: um balão em cima do robô mostra a conversa que ele está atendendo agora, o robô acena com a
+cabeça a cada mensagem nova, a etiqueta pisca em laranja quando ele precisa de você, o robô brilha quando o mouse passa
+por cima, e clicar no robô ou na mesa dele aproxima a câmera e abre a ficha.
+
 ## 2º andar: atendimento de WhatsApp para pequenos negócios
 
 O prédio tem um elevador (botões à direita, ou o endereço com `#atendimento`): no terraço ficam os robôs das
