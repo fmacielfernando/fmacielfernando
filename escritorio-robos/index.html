@@ -108,7 +108,7 @@ td[colspan]{text-align:left;color:var(--mute)}
   <form id="ytForm" hidden>
     <label for="ytLink">Link de um vídeo ou live do YouTube</label>
     <div class="linha"><input id="ytLink" placeholder="youtube.com/watch?v=…" autocomplete="off" inputmode="url"><button type="submit">Assistir</button></div>
-    <p class="nota">Também aceita youtube.com/channel/UC… (mostra a live atual do canal). O YouTube só abre com a página servida por http, como explica o README. Onde ele for bloqueado, use "Vídeo do aparelho".</p>
+    <p class="nota">Para uma live, o mais garantido é abrir a transmissão no YouTube e copiar o link dela (watch?v=… ou /live/…). Link de canal (youtube.com/@nome ou /channel/UC…) mostra a live que estiver no ar; o formato @nome precisa do servidor rodando. No link do Claude o YouTube é bloqueado: lá, use "Vídeo do aparelho".</p>
   </form>
   <input type="file" id="arquivo" accept="video/*" hidden>
   <button type="button" id="somBtn" disabled>Ligar som</button>
@@ -787,13 +787,46 @@ function urlYouTube(txt) {
 function ytComando(func, args = []) {
   if (ytFrame.contentWindow) ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
 }
-ytFrame.addEventListener('load', () => { if (ytFrame.contentWindow) ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'tv' }), '*'); });
+ytFrame.addEventListener('load', () => { if (ytFrame.contentWindow && ytFrame.getAttribute('src')) ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'tv', channel: 'widget' }), '*'); });
+// diagnóstico: o player do YouTube responde por postMessage; se não responder ou mandar erro, explicamos o motivo
+const ERROS_YT = {
+  2: 'o link tem um ID de vídeo inválido.',
+  5: 'o player do YouTube falhou neste navegador.',
+  100: 'o vídeo não existe ou é privado, ou o canal não está ao vivo agora.',
+  101: 'o dono do vídeo não permite que ele toque fora do YouTube. Tente outro vídeo ou canal.',
+  150: 'o dono do vídeo não permite que ele toque fora do YouTube. Tente outro vídeo ou canal.',
+  153: 'o YouTube exige a página aberta por um endereço http. Rode o servidor e abra http://localhost:8000.',
+};
+let ytRespondeu = false, ytTimer = null;
+function falhaYT(motivo, voltarParaSimulacao) {
+  if (voltarParaSimulacao) definirTV('sim');
+  tvStatus.textContent = 'O YouTube não abriu: ' + motivo;
+  $('#tvPainel').hidden = false; $('#tvBtn').setAttribute('aria-expanded', 'true');
+}
+addEventListener('message', ev => {
+  if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(ev.origin) || tvModo !== 'yt') return;
+  let d; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch (_) { return; }
+  if (!d || typeof d !== 'object') return;
+  if (!ytRespondeu) { ytRespondeu = true; clearTimeout(ytTimer); }
+  if (d.event === 'onError') falhaYT(ERROS_YT[d.info] || 'o YouTube devolveu o erro ' + String(d.info) + '.', false);
+});
+const ehCanalPorNome = t => /youtube\.com\/(@|c\/|user\/)|^@[\w.-]+$/i.test((t || '').trim());
 function definirTV(modo, opts = {}) {
   tvModo = modo; somLigado = false;
   if (modo !== 'yt') { ytObj.visible = false; ytFrame.removeAttribute('src'); }
   if (modo !== 'arquivo' && video) { video.pause(); URL.revokeObjectURL(video.src); video = null; }
   if (modo === 'sim') { tvTela.material = tvMatSim; tvStatus.textContent = 'Passando: notícias simuladas.'; }
-  if (modo === 'yt') { ytFrame.src = opts.url; ytObj.visible = true; tvTela.material = tvMatFuro; tvStatus.textContent = 'Passando: YouTube (sem som até você ligar).'; }
+  clearTimeout(ytTimer);
+  if (modo === 'yt') {
+    ytFrame.src = opts.url; ytObj.visible = true; tvTela.material = tvMatFuro; tvStatus.textContent = 'Passando: YouTube (sem som até você ligar).';
+    ytRespondeu = false;
+    ytTimer = setTimeout(() => {
+      if (ytRespondeu || tvModo !== 'yt') return;
+      falhaYT(location.protocol === 'file:'
+        ? 'a página foi aberta direto do arquivo. O YouTube exige um endereço http: rode python backend/servidor.py e abra http://localhost:8000.'
+        : 'ele não respondeu. Visualizadores como o link do Claude bloqueiam vídeos de outros sites. Abra a página pelo servidor no computador (python backend/servidor.py) ou use "Vídeo do aparelho".', true);
+    }, 9000);
+  }
   if (modo === 'arquivo') { tvTela.material = new THREE.MeshBasicMaterial({ map: opts.tex, toneMapped: false }); tvStatus.textContent = 'Passando: ' + opts.nome; }
   document.querySelectorAll('.tvModos button').forEach(b => b.classList.toggle('sel', b.dataset.modo === modo));
   somBtn.disabled = modo === 'sim'; somBtn.textContent = 'Ligar som';
@@ -804,12 +837,22 @@ document.querySelectorAll('.tvModos button').forEach(b => b.addEventListener('cl
   $('#ytForm').hidden = m !== 'yt';
   if (m === 'sim') definirTV('sim');
   if (m === 'arquivo') $('#arquivo').click();
+  if (m === 'yt' && location.protocol === 'file:') tvStatus.textContent = 'Atenção: a página foi aberta direto do arquivo e o YouTube não toca assim. Rode python backend/servidor.py e abra http://localhost:8000.';
   if (m === 'yt') { try { $('#ytLink').value = $('#ytLink').value || localStorage.getItem('tvYoutube') || ''; } catch (_) {} $('#ytLink').focus(); }
 }));
-$('#ytForm').addEventListener('submit', e => {
+$('#ytForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const v = $('#ytLink').value, url = urlYouTube(v);
-  if (!url) { tvStatus.textContent = 'Não reconheci esse link. Cole o endereço de um vídeo, de uma live ou de um canal (channel/UC…).'; return; }
+  const v = $('#ytLink').value;
+  let url = urlYouTube(v);
+  if (!url && ehCanalPorNome(v)) { // youtube.com/@nome: o servidor descobre o ID do canal
+    tvStatus.textContent = 'Procurando o canal…';
+    try {
+      const r = await fetch('/api/youtube-canal?u=' + encodeURIComponent(v.trim()));
+      if (r.ok) { const j = await r.json(); url = urlYouTube(j && j.canal); }
+    } catch (_) {}
+    if (!url) { tvStatus.textContent = 'Não consegui descobrir o canal por esse link (isso precisa do servidor rodando). Abra a live no YouTube e cole o link dela, ou cole o ID do canal (no canal: Sobre → Compartilhar canal → Copiar ID do canal).'; return; }
+  }
+  if (!url) { tvStatus.textContent = 'Não reconheci esse link. Cole o endereço de um vídeo, de uma live (watch?v=… ou /live/…) ou de um canal (@nome ou channel/UC…).'; return; }
   try { localStorage.setItem('tvYoutube', v); } catch (_) {}
   definirTV('yt', { url });
 });

@@ -22,7 +22,11 @@ No botão **Canal da TV** (canto inferior direito):
 
 - **Notícias simuladas**: o padrão, desenhado pela própria página.
 - **YouTube**: cole o link de um vídeo ou de uma live (`watch?v=…`, `youtu.be/…`, `/live/…`).
-  Um link `youtube.com/channel/UC…` mostra a live que estiver no ar naquele canal.
+  Para uma live, o mais garantido é abrir a transmissão no YouTube e copiar o link dela.
+  Link de canal (`youtube.com/@nome`, `/@nome/live` ou `/channel/UC…`) mostra a live que estiver no ar naquele canal.
+  O formato `@nome` é convertido no ID do canal pelo servidor (`GET /api/youtube-canal?u=…`), então só funciona com ele rodando.
+  Se o vídeo não abrir, o painel explica o motivo: YouTube bloqueado pelo visualizador, página aberta como arquivo,
+  incorporação proibida pelo dono do vídeo (erro 101/150), vídeo privado ou canal fora do ar (erro 100).
   O vídeo começa sem som (regra dos navegadores para autoplay); use **Ligar som**.
   Dá para abrir já sintonizado: `http://localhost:8000/?tv=LINK_DO_YOUTUBE`.
 - **Vídeo do aparelho**: escolhe um vídeo do computador ou da galeria do celular. Funciona em qualquer lugar.

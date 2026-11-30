@@ -26,12 +26,15 @@ import argparse
 import asyncio
 import json
 import random
+import re
+import urllib.request
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
@@ -97,6 +100,38 @@ def historico() -> dict:
 async def api_operacoes(robo: str | None = None, dias: int = 7, limite: int = 500):
     desde = inicio_do_dia() - (dias - 1) * 86400
     return banco.operacoes(robo, desde, limite)
+
+
+def id_do_canal(html: str) -> str | None:
+    for padrao in (
+        r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"',
+        r'"externalId":"(UC[\w-]{22})"',
+        r'"channelId":"(UC[\w-]{22})"',
+    ):
+        m = re.search(padrao, html)
+        if m:
+            return m.group(1)
+    return None
+
+
+@app.get("/api/youtube-canal")
+async def api_youtube_canal(u: str):
+    """Converte youtube.com/@nome (ou /c/, /user/) no ID do canal (UC…), que é o que o player embutido aceita."""
+    m = re.search(r"youtube\.com/(@[\w.\-]+|c/[\w.\-]+|user/[\w.\-]+)", u) or re.fullmatch(r"\s*(@[\w.\-]+)\s*", u)
+    if not m:
+        return JSONResponse({"erro": "link de canal não reconhecido"}, status_code=400)
+    req = urllib.request.Request(
+        f"https://www.youtube.com/{m.group(1)}",
+        headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "pt-BR,pt;q=0.9", "Cookie": "SOCS=CAI"},  # SOCS pula a tela de consentimento
+    )
+    try:
+        html = await asyncio.to_thread(lambda: urllib.request.urlopen(req, timeout=10).read().decode("utf-8", "ignore"))
+    except Exception as erro:
+        return JSONResponse({"erro": f"não consegui abrir o YouTube: {erro}"}, status_code=502)
+    canal = id_do_canal(html)
+    if not canal:
+        return JSONResponse({"erro": "ID do canal não encontrado na página"}, status_code=404)
+    return {"canal": canal}
 
 
 @app.get("/api/dias")
