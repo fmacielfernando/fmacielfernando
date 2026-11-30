@@ -26,6 +26,22 @@ Para desligar: `Ctrl + C` no Terminal. Para ligar de novo, repita o passo 2.
 Se o Mac pedir para instalar as "ferramentas de linha de comando", aceite: é o que traz o `python3`.
 Funciona com o Python que vem no Mac (3.9) ou mais novo.
 
+## Avisos no Telegram
+
+O servidor avisa no celular quando um robô compra ou vende (com o resultado), quando um stop é acionado,
+quando perde a conexão com a Binance (no máximo 1 vez por hora) e manda um **resumo diário às 21h**
+(horário do computador): preços, quem está comprado, banca e placar de cada robô.
+
+Configurar uma vez:
+1. No Telegram, abra uma conversa com **@BotFather**, mande `/newbot` e siga as perguntas. Ele devolve um código (o *token*).
+2. Abra a conversa com o bot que você criou e mande "oi".
+3. Na pasta `escritorio-robos`, no Terminal: `.venv/bin/python backend/avisos.py --configurar` e cole o token.
+   O programa descobre o seu chat sozinho e manda uma mensagem de teste.
+4. Reinicie o servidor. No Terminal aparece "Avisos no Telegram: ligados".
+
+O token fica em `backend/telegram.json`, que não vai para o GitHub. Teste a qualquer hora com `backend/avisos.py --teste`.
+As mensagens saem por uma fila em segundo plano: se o Telegram estiver fora do ar, os robôs não param.
+
 ## TV com vídeo de verdade
 
 No botão **Canal da TV** (canto inferior direito):
@@ -197,6 +213,7 @@ escritorio-robos/
 ├── modelos/             # modelo 3D dos robôs (.glb e versão embutida em .js)
 └── backend/
     ├── servidor.py      # servidor de estado (FastAPI + WebSocket) e API do histórico
+    ├── avisos.py        # avisos no Telegram
     ├── banco.py         # histórico em SQLite
     └── requirements.txt
 ```

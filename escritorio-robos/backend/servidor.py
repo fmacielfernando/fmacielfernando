@@ -220,6 +220,9 @@ class FonteBinance:
         self.saldo_conta = None
         self.ult_saldo = 0.0
         self.mercado_info = None              # preços reais para a TV e o painel da página
+        import avisos
+        self.avisos = avisos.Avisos()           # Telegram (desligado se não estiver configurado)
+        print("Avisos no Telegram: " + ("ligados" if self.avisos.ativo else "desligados (configure com: backend/avisos.py --configurar)"))
         self.ult_grafico = 0.0
         self.grafico_btc: list = []
         self.e = {}
@@ -257,6 +260,7 @@ class FonteBinance:
             return
         x = self.ex.comprar(est.simbolo, valor, preco)
         p = self.pos.get(rid)
+        self.avisos.compra(rid, est.simbolo, x.usdt, x.preco, segunda=bool(p))
         if p:                    # segunda compra (preço médio)
             p["entrada"] = (p["entrada"] * p["qtd"] + x.preco * x.qtd) / (p["qtd"] + x.qtd)
             p["qtd"] += x.qtd
@@ -313,6 +317,7 @@ class FonteBinance:
         p = self.pos[rid]
         x = self.ex.vender(p["simbolo"], p["qtd"], preco)
         pnl = round(x.usdt - p["custo"], 2)
+        self.avisos.venda(rid, p["simbolo"], x.preco, pnl, motivo)
         lado = f"Compra · {motivo}"
         self.banco.registrar_operacao(f"{self.ex.nome.lower()}-{uuid.uuid4().hex}", rid, time.time(), lado, pnl)
         self.banco.salvar_posicao(rid, None)
@@ -387,6 +392,7 @@ class FonteBinance:
             except Exception as erro:
                 self.aviso[rid] = f"erro: {erro}"[:160]
 
+        self.avisos.conexao(self.erro_conexao)
         simbolos = sorted({c["estrategia"].simbolo for c in self.cfg.values()} | {"BTCUSDT"})
         if "BTCUSDT" not in self.preco and self.grafico_btc:
             self.preco["BTCUSDT"] = self.grafico_btc[-1]
@@ -407,7 +413,22 @@ class FonteBinance:
                            "capital": round(cfg.get("capital", self.CAPITAL_PAPEL), 2),
                            "estrategia": est.resumo(), "regras": est.regras(), "situacao": self.situacao.get(rid, ""),
                            "teste": self.teste.get(rid), "aoVivo": self.banco.resumo_geral(rid)}
+        self.avisos.talvez_resumo(lambda: self._resumo_texto(estado))
         return estado, fechados
+
+    def _resumo_texto(self, estado: dict) -> str:
+        import avisos
+        p, u = avisos.Avisos._p, avisos.Avisos._usd
+        precos = " · ".join(f"{s.replace('USDT', '')} {p(v)}" for s, v in (self.mercado_info or {}).get("precos", {}).items())
+        linhas = [f"📊 Resumo do dia · {self.ex.nome}", precos, ""]
+        for rid, x in estado.items():
+            v = x["aoVivo"]
+            pos = f"comprado ({u(x['aberto']['pnl'])} em aberto)" if x["aberto"] else "fora do mercado"
+            placar = f"{v['acertos']}✅ {v['erros']}❌ {u(v['total'])}" if v["ops"] else "sem operações ainda"
+            linhas.append(f"{avisos.EMOJI.get(rid, '🤖')} {avisos.NOMES.get(rid, rid)}: {pos} · banca US$ {p(x['saldo'])} · {placar}")
+            if x.get("situacao"):
+                linhas.append(f"   {x['situacao']}")
+        return "\n".join(linhas)
 
 
 # ---------------- fonte: MetaTrader 5 ----------------

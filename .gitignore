@@ -6,3 +6,4 @@ node_modules/
 *.db-shm
 .venv/
 historico_estrategias.json
+telegram.json
