@@ -3,17 +3,24 @@
 #
 # Antes (uma vez só): o domínio precisa estar na sua conta da Cloudflare (veja o README: "Colocar no domínio pelo Mac").
 # Uso: no Terminal, digite  bash  (com espaço), arraste este arquivo para a janela e aperte Enter.
-#      Outro domínio:  DOMINIO=meudominio.com.br bash ligar_no_dominio.command
+#      Outro domínio:  DOMINIO=meudominio.com.br OUTROS="" bash ligar_no_dominio.command
+#
+# DOMINIO é o principal: é o que aparece nos links que os robôs mandam no WhatsApp (sem acento fica mais limpo).
+# OUTROS são endereços extras que abrem o mesmo sistema (ex.: o domínio com acento).
 #
 # Na primeira vez: instala o programa da Cloudflare (cloudflared), abre o navegador para você entrar na Cloudflare e
 # escolher o domínio, cria o túnel e pede a senha do administrador. Depois é só rodar de novo para ligar.
 # Enquanto esta janela estiver aberta o sistema fica no ar e o Mac não dorme. Para desligar: Ctrl + C.
 cd "$(dirname "$0")" || exit 1
-DOMINIO="${DOMINIO:-escritóriodosrobôs.com.br}"
+DOMINIO="${DOMINIO:-escritoriodosrobos.app.br}"
+OUTROS="${OUTROS-escritóriodosrobôs.com.br}"
+command -v python3 >/dev/null 2>&1 || { echo "Não encontrei o Python 3. No Mac, rode:  xcode-select --install   e tente de novo."; exit 1; }
 # domínio com acento: a internet usa o nome "traduzido" (xn--...). O navegador mostra com acento normalmente.
+idna() { python3 -c 'import sys, unicodedata; print(unicodedata.normalize("NFC", sys.argv[1]).strip().lower().encode("idna").decode())' "$1"; }
 NOME_BONITO="$DOMINIO"
-DOMINIO="$(python3 -c 'import sys, unicodedata; print(unicodedata.normalize("NFC", sys.argv[1]).strip().lower().encode("idna").decode())' "$DOMINIO")" \
-  || { echo "Nome de domínio inválido: $NOME_BONITO"; exit 1; }
+DOMINIO="$(idna "$DOMINIO")" || { echo "Nome de domínio inválido: $NOME_BONITO"; exit 1; }
+EXTRAS=""
+for d in $OUTROS; do x="$(idna "$d")" || { echo "Nome de domínio inválido: $d"; exit 1; }; EXTRAS="$EXTRAS $x"; done
 TUNEL="escritorio-robos"
 DADOS="$HOME/EscritorioDosRobos-dados"          # clientes, conversas, chaves e backups (fora da pasta do programa)
 PORTA=8000
@@ -50,11 +57,16 @@ if [ -z "$CF" ]; then
 fi
 
 # ---------- 3. Entrar na Cloudflare (abre o navegador na primeira vez) ----------
+# a autorização vale para um domínio só: se antes foi feita com outro, pede de novo para o principal
+if [ -f "$HOME/.cloudflared/cert.pem" ] && [ -f "$DADOS/.login_dominio" ] && [ "$(cat "$DADOS/.login_dominio")" != "$DOMINIO" ]; then
+  mv "$HOME/.cloudflared/cert.pem" "$HOME/.cloudflared/cert-$(cat "$DADOS/.login_dominio").pem"
+fi
 if [ ! -f "$HOME/.cloudflared/cert.pem" ]; then
   echo
   echo "Vai abrir o navegador: entre na sua conta da Cloudflare e clique em $NOME_BONITO para autorizar."
   "$CF" tunnel login || { echo "Não deu para entrar na Cloudflare. Tente de novo."; exit 1; }
 fi
+echo "$DOMINIO" > "$DADOS/.login_dominio"
 
 # ---------- 4. Túnel e endereço ----------
 id_do_tunel() { "$CF" tunnel list --output json 2>/dev/null | python3 -c "
@@ -84,6 +96,7 @@ ingress:
     service: http://localhost:$PORTA
   - hostname: www.$DOMINIO
     service: http://localhost:$PORTA
+$(for x in $EXTRAS; do printf '  - hostname: %s\n    service: http://localhost:%s\n  - hostname: www.%s\n    service: http://localhost:%s\n' "$x" "$PORTA" "$x" "$PORTA"; done)
   - service: http_status:404
 EOF
 
@@ -127,11 +140,19 @@ cat <<EOF
 
   Escritório dos Robôs no ar (enquanto esta janela estiver aberta):
 
-  Página inicial:   https://$NOME_BONITO/   (mesmo que https://$DOMINIO/)
+  Página inicial:   https://$DOMINIO/
   Administração:    https://$DOMINIO/admin     (entre com a senha, e-mail em branco)
   Demonstração:     https://$DOMINIO/demo
   Webhook da Meta:  https://$DOMINIO/webhook/whatsapp  (e -loja, -consultorio)
   Webhook do Asaas: https://$DOMINIO/webhook/asaas
+EOF
+for x in $EXTRAS; do cat <<EOF
+  Também abre por:  https://$x/
+                    (se ainda não abrir: no site da Cloudflare, entre nesse domínio › DNS › Add record › tipo CNAME,
+                     nome @, destino $ID.cfargotunnel.com, Proxied ligado; repita com o nome www)
+EOF
+done
+cat <<EOF
 
   Dados e cópias de segurança: $DADOS
   O Mac não vai dormir enquanto estiver ligado (com a tampa fechada só se estiver na tomada e com monitor externo).

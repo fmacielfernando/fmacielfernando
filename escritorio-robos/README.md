@@ -120,15 +120,20 @@ sudo chown -R escritorio: /var/lib/escritorio-robos && sudo systemctl start escr
 Para colocar o seu domínio no ar rodando no próprio Mac (bom para testar o WhatsApp, o Asaas e mostrar a demonstração;
 para clientes pagantes, prefira uma VPS):
 
-1. **Domínio na Cloudflare (uma vez):** crie uma conta grátis em cloudflare.com › "Adicionar um domínio" ›
-   `escritóriodosrobôs.com.br` (com acento; se a Cloudflare recusar, digite `xn--escritriodosrobs-bvb1a.com.br`, que é o mesmo nome) › plano **Free**. A Cloudflare mostra **dois servidores de nome** (terminam em
+O principal é `escritoriodosrobos.app.br` (sem acento: é o que vai nos links que os robôs mandam no WhatsApp) e o
+`escritóriodosrobôs.com.br` abre o mesmo sistema. Outro domínio: `DOMINIO=meudominio.com.br OUTROS="" bash ligar_no_dominio.command`.
+
+1. **Domínios na Cloudflare (uma vez):** crie uma conta grátis em cloudflare.com › "Adicionar um domínio" ›
+   `escritoriodosrobos.app.br` › plano **Free**. Repita com `escritóriodosrobôs.com.br` (se a Cloudflare recusar o
+   acento, digite `xn--escritriodosrobs-bvb1a.com.br`, que é o mesmo nome). Cada domínio recebe os seus servidores de nome. A Cloudflare mostra **dois servidores de nome** (terminam em
    `ns.cloudflare.com`). No **registro.br**, abra o domínio › **DNS** › **Alterar servidores DNS** e cole os dois.
    Se o domínio for administrado pela HostGator, troque no painel dela (Domínios › Servidores de nome). Em minutos ou
    algumas horas a Cloudflare avisa por e-mail que o domínio está ativo.
 2. **No Mac:** no Terminal, `bash ` + arraste `ligar_no_dominio.command` + Enter. Na primeira vez ele instala o programa
    da Cloudflare, abre o navegador para você entrar e clicar no domínio, cria o túnel, liga o domínio ao Mac e pede a
-   senha do administrador (e, se quiser, o seu WhatsApp para o botão da demonstração).
-3. Pronto: `https://escritóriodosrobôs.com.br` no ar enquanto a janela estiver aberta (o Mac não dorme). Para ligar
+   senha do administrador (e, se quiser, o seu WhatsApp para o botão da demonstração). No navegador, clique no
+   `escritoriodosrobos.app.br`. O domínio com acento se liga com um registro CNAME que o próprio programa mostra na tela.
+3. Pronto: `https://escritoriodosrobos.app.br` (e o com acento) no ar enquanto a janela estiver aberta (o Mac não dorme). Para ligar
    de novo, rode o mesmo arquivo. Os dados ficam em `~/EscritorioDosRobos-dados` (fora da pasta do programa: atualizar
    o programa não apaga nada), com cópia de segurança diária.
 
