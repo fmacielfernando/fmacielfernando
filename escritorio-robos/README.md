@@ -103,6 +103,27 @@ O que os testes mostraram (2 anos, separados em duas metades, num período de qu
 Para criar a sua estratégia: copie uma classe em `estrategias.py`, mude `entrar`/`sair`, troque em `ROBOS_ESTRATEGIA`,
 rode o backtest e só depois deixe rodando em papel. Desconfie de qualquer ajuste que só melhore o passado.
 
+### Suporte e resistência com preço médio
+
+`backend/suporte_resistencia.py` testa a ideia: comprar metade da banca num suporte forte (níveis de 4h, diário e semanal);
+se romper, comprar a outra metade no suporte de baixo e vender tudo quando o preço voltar ao suporte rompido.
+
+```
+.venv/bin/python backend/suporte_resistencia.py      # 6 moedas desde 2017 (leva alguns minutos)
+```
+
+Resultado (6 moedas, 6 a 9 anos, com taxas):
+
+| Versão | Acerto | Problema |
+|---|---|---|
+| A: a regra exata, sem stop | 56% a 79% | ciclos com perda de 50% a 95% e dinheiro preso até 5 anos; perdeu para segurar em 4 de 6 moedas |
+| B: + vende se o 2º suporte romper | 45% a 54% | muitas operações, taxas altas; perdeu dinheiro em 4 de 6 |
+| C: B + só com tendência diária de alta | 48% a 55% | quedas bem menores (−37% a −57%), positiva em 5 de 6, mas abaixo de segurar em 5 de 6 |
+
+E a pergunta principal, se os suportes são respeitados: em ~13 mil toques em suportes fortes, o preço subiu 3% antes de
+cair 3% em **51%** das vezes, contra **49%** em momentos aleatórios. Suportes "muito fortes" (50%) não foram melhores que os fracos (52%).
+Ou seja: do jeito que os níveis foram medidos aqui, a vantagem é menor que o custo das taxas.
+
 ## Histórico
 
 O histórico de operações e a curva do dia ficam guardados e voltam quando você recarrega a página.
