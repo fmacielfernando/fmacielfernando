@@ -330,11 +330,82 @@ class Laboratorio:
         r = limpar_regra(regra)
         r["nome"] = r["nome"] or descrever_regra(r)[:60]
         with self.trava:
+            antiga = next((x for x in self.salvas() if x.get("id") == regra.get("id")), None)
+            if antiga and antiga.get("alerta"):
+                r["alerta"] = antiga["alerta"]
             lista = [x for x in self.salvas() if x.get("id") != regra.get("id")]
             r["id"] = regra.get("id") or uuid.uuid4().hex[:8]
             lista.insert(0, r)
             self.arq.write_text(json.dumps({"regras": lista[:50]}, ensure_ascii=False, indent=1), encoding="utf-8")
         return lista
+
+    def definir_alerta(self, rid: str, ligado: bool, todas: bool) -> list[dict]:
+        with self.trava:
+            lista = self.salvas()
+            for x in lista:
+                if x.get("id") == rid:
+                    x["alerta"] = {"ligado": bool(ligado), "todas": bool(todas)}
+            self.arq.write_text(json.dumps({"regras": lista}, ensure_ascii=False, indent=1), encoding="utf-8")
+        return lista
+
+    # ---------- a regra agora (para os alertas) ----------
+    def velas_recentes(self, moeda: str, tf: str) -> list[Vela]:
+        chave = ("rec", moeda, tf)
+        c = self.cache.get(chave)
+        if c and time.time() - c[0] < 240:
+            return c[1]
+        v = mercado.velas_recentes(moeda + "USDT", tf, 700)
+        self.cache[chave] = (time.time(), v)
+        return v
+
+    def situacao(self, regra: dict, moeda: str) -> dict:
+        """Como a regra está AGORA nesta moeda, usando só velas fechadas:
+        'sinal_compra' (a última vela fechada deu sinal: a compra seria na abertura da próxima),
+        'comprado' (está numa operação simulada), 'sinal_venda', 'saiu' (stop/alvo/tempo bateu na última vela) ou 'fora'."""
+        r = limpar_regra({**regra, "moeda": moeda})
+        est = RegraLivre(r)
+        velas = self.velas_recentes(moeda, r["tf"])
+        if len(velas) <= est.aquecimento_total + 2:
+            return {"moeda": moeda, "estado": "sem_dados"}
+        from backtest import DESLIZE, TAXA
+        ind = est.indicadores(velas)
+        entrada, entrou, pend, ultima_saida = None, 0, None, None
+        n = len(velas)
+        for i in range(est.aquecimento_total, n):
+            v = velas[i]
+            if pend == "entrar" and entrada is None:
+                entrada, entrou = v.o, i
+            elif pend == "sair" and entrada is not None:
+                entrada = None
+            pend = None
+            if entrada is not None:
+                stop = entrada * (1 - est.stop) if est.stop else None
+                alvo = entrada * (1 + est.alvo) if est.alvo else None
+                saiu = None
+                if stop is not None and v.l <= stop:
+                    saiu = (min(stop, v.o), "stop")
+                elif alvo is not None and v.h >= alvo:
+                    saiu = (max(alvo, v.o), "alvo")
+                elif est.max_velas and i - entrou >= est.max_velas:
+                    saiu = (v.c, "tempo")
+                if saiu:
+                    res = (saiu[0] * (1 - DESLIZE) * (1 - TAXA)) / (entrada * (1 + DESLIZE) / (1 - TAXA)) - 1
+                    ultima_saida = {"i": i, "preco": saiu[0], "motivo": saiu[1], "resultado": res, "entrada": entrada, "desde": _data(velas[entrou].t)}
+                    entrada = None
+                elif est.sair(ind, i):
+                    pend = "sair"
+            elif est.pode_entrar(ind, i):
+                pend = "entrar"
+        ult = velas[-1]
+        base = {"moeda": moeda, "vela": ult.t, "data": _data(ult.t), "fechamento": ult.c}
+        if ultima_saida and ultima_saida["i"] == n - 1:
+            return {**base, "estado": "saiu", **{k: v for k, v in ultima_saida.items() if k != "i"}}
+        if pend == "entrar":
+            return {**base, "estado": "sinal_compra"}
+        if entrada is not None:
+            res = (ult.c * (1 - DESLIZE) * (1 - TAXA)) / (entrada * (1 + DESLIZE) / (1 - TAXA)) - 1
+            return {**base, "estado": "sinal_venda" if pend == "sair" else "comprado", "entrada": entrada, "desde": _data(velas[entrou].t), "resultado": res}
+        return {**base, "estado": "fora"}
 
     def apagar(self, rid: str) -> list[dict]:
         with self.trava:

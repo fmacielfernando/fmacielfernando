@@ -193,6 +193,12 @@ As regras podem ser salvas, e há texto e imagem 1080×1350 prontos para post. M
 do terraço: sinal no fechamento, compra na abertura seguinte, 0,1% de taxa em cada lado e o stop ganha do alvo
 quando os dois cabem na mesma vela. Teste no Terminal: `python backend/radar_lab.py`.
 
+**Alerta da regra salva:** em "Regras salvas", escolha "avisar em BTC" (a moeda da regra) ou "avisar nas 20 moedas".
+Na hora chega no Telegram a situação de agora (aguardando, comprado desde tal dia, sinal de compra...). Depois, a
+cada vela fechada (4 horas, diário ou semanal), o sistema confere e avisa quando a regra der **sinal de compra**,
+**sinal de venda**, ou bater o **stop**, o **alvo** ou o tempo máximo, com o resultado da operação simulada.
+Tudo pelas mesmas regras do teste (sinal no fechamento, compra na abertura seguinte), sem repetir o aviso.
+
 **Alertas no Telegram** (botão 🔔 Alertas): conecte o seu bot pela própria tela (crie no @BotFather, mande "oi" para
 ele e cole o token). Depois:
 - **resumo do dia** no horário escolhido (diário e/ou semanal), pronto para postar;

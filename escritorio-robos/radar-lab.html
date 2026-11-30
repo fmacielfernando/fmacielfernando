@@ -67,6 +67,8 @@ details summary{cursor:pointer;color:var(--ciano);font-weight:600;margin-top:14p
 .salva{display:flex;gap:8px;align-items:center;background:var(--card2);border:1px solid var(--linha);border-radius:10px;padding:6px 8px}
 .salva button.nome{flex:1;text-align:left;border:0;background:none;cursor:pointer;font-size:13.5px;padding:4px}
 .salva .x{width:30px;min-height:30px;font-size:15px}
+.salva.col{flex-direction:column;align-items:stretch;gap:4px}.salva .l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.alsel{width:auto;min-height:32px;font-size:13px;padding:0 8px}.sit{font-size:12.5px;color:var(--mute);flex:1;min-width:150px}
 .vazio{color:var(--mute);font-size:14px}
 .aviso{font-size:12px;color:#7d8cab;margin-top:12px}
 .carregando{color:var(--mute);padding:40px 10px;text-align:center}
@@ -284,11 +286,37 @@ $('#comparar').onclick = async () => {
 };
 
 // ---------------- salvar ----------------
+const NOME_EST = { fora: 'aguardando sinal', comprado: 'comprado', sinal_compra: 'sinal de COMPRA', sinal_venda: 'sinal de VENDA', saiu: 'acabou de sair', sem_dados: 'sem histórico', erro: 'erro' };
+function textoSituacao(sits) {
+  if (!sits || !sits.length) return '';
+  if (sits.length === 1) { const s = sits[0]; return `Agora: ${NOME_EST[s.estado] || s.estado}` + (s.desde ? ` desde ${dataBR(s.desde).slice(0, 5)} (${pct(s.resultado)})` : '') + (s.estado === 'saiu' ? ` (${s.motivo}, ${pct(s.resultado)})` : ''); }
+  const cont = {}; sits.forEach(s => cont[s.estado] = (cont[s.estado] || []).concat(s.moeda));
+  return 'Agora: ' + ['sinal_compra', 'sinal_venda', 'saiu', 'comprado'].filter(k => cont[k]).map(k => `${NOME_EST[k]} em ${cont[k].join(', ')}`).join(' · ') + (cont.fora ? ` · aguardando em ${cont.fora.length}` : '');
+}
 function listarSalvas(l) {
   const box = $('#salvas'); box.textContent = '';
   if (!l.length) box.append(el('p', { className: 'vazio', textContent: 'Nenhuma ainda. Teste uma regra e toque em Salvar.' }));
-  l.forEach(r => box.append(el('div', { className: 'salva' }, el('button', { className: 'nome', type: 'button', textContent: `${r.moeda} · ${INFO.tempos[r.tf]} · ${r.nome}`, onclick: () => { carregarRegra(r); toast('Regra carregada'); } }),
-    el('button', { className: 'x', type: 'button', textContent: '×', title: 'Apagar', onclick: async () => { if (!confirm('Apagar esta regra?')) return; listarSalvas((await api('/api/radar/lab/apagar', { id: r.id })).salvas); } }))));
+  l.forEach(r => {
+    const al = r.alerta || {}, sel = el('select', { 'aria-label': 'Alerta no Telegram', className: 'alsel' });
+    [['off', '🔕 sem alerta'], ['uma', `🔔 avisar em ${r.moeda}`], ['todas', '🔔 avisar nas 20 moedas']].forEach(([v, t]) => sel.append(el('option', { value: v, textContent: t })));
+    sel.value = al.ligado ? (al.todas ? 'todas' : 'uma') : 'off';
+    const sit = el('div', { className: 'sit', textContent: al.ligado ? 'conferindo...' : '' });
+    sel.onchange = async () => {
+      sel.disabled = true; sit.textContent = sel.value === 'off' ? '' : 'ligando e conferindo a situação de agora...';
+      try {
+        const d = await api('/api/radar/lab/alerta', { id: r.id, ligado: sel.value !== 'off', todas: sel.value === 'todas' });
+        r.alerta = (d.salvas.find(x => x.id === r.id) || {}).alerta; sit.textContent = textoSituacao(d.situacao);
+        toast(sel.value === 'off' ? 'Alerta desligado' : d.telegram ? 'Alerta ligado: mandamos a situação para o seu Telegram' : 'Alerta ligado. Conecte o Telegram no Radar (🔔 Alertas) para receber.');
+      } catch (e) { sit.textContent = e.message; }
+      sel.disabled = false;
+    };
+    const card = el('div', { className: 'salva col' },
+      el('div', { className: 'l' }, el('button', { className: 'nome', type: 'button', textContent: `${r.moeda} · ${INFO.tempos[r.tf]} · ${r.nome}`, onclick: () => { carregarRegra(r); toast('Regra carregada'); } }),
+        el('button', { className: 'x', type: 'button', textContent: '×', title: 'Apagar', onclick: async () => { if (!confirm('Apagar esta regra?')) return; listarSalvas((await api('/api/radar/lab/apagar', { id: r.id })).salvas); } })),
+      el('div', { className: 'l' }, sel, sit));
+    box.append(card);
+    if (al.ligado) api('/api/radar/lab/situacao', { id: r.id }).then(d => { sit.textContent = textoSituacao(d.situacao); }).catch(() => { sit.textContent = ''; });
+  });
 }
 $('#salvar').onclick = async () => {
   const nome = prompt('Nome da regra:', editando ? editando.nome : ''); if (nome === null) return;

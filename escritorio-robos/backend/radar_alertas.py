@@ -27,13 +27,15 @@ PADRAO = {
     "eventos": {"ligado": True, "tfs": ["1d"], "tipos": ["testando", "rompimento", "padrao"]},
     "resumo": {"ligado": True, "hora": 8, "tfs": ["1d"]},
     "ultimo_resumo": "", "vistos": {}, "base": [],
+    "regras_estado": {},        # "id|moeda" -> {"estado", "vela"}: a última situação vista de cada regra vigiada
 }
+MS_TF = {"4h": 4 * 3600_000, "1d": 86_400_000, "1w": 7 * 86_400_000}
 NOME_TF = {"1d": "diário", "1w": "semanal", "1M": "mensal"}
 
 
-def link() -> str:
+def link(caminho: str = "/radar/app") -> str:
     base = (os.environ.get("ESCRITORIO_URL") or "").rstrip("/")
-    return f"\n{base}/radar/app" if base else ""
+    return f"\n{base}{caminho}" if base else ""
 
 
 def tipo_evento(pid: str) -> str:
@@ -83,6 +85,8 @@ class Alertas:
         self.trava = threading.Lock()
         self.ultimo_preco: dict[str, float] = {}
         self.prox_eventos = 0.0
+        self.prox_regras = 0.0
+        self.lab = None                 # radar_lab.Laboratorio (ligado pelo radar.py)
         self.erro = ""
 
     # ---------- dados ----------
@@ -224,6 +228,103 @@ class Alertas:
             atual = self.ler(); atual["vistos"] = vistos; atual["base"] = c["base"]; self.salvar(atual)
         return len(novos)
 
+    # ---------- regras salvas do laboratório ----------
+    @staticmethod
+    def ultima_vela_fechada(tf: str) -> int:
+        ms, agora = MS_TF[tf], int(time.time() * 1000)
+        desloc = 4 * 86_400_000 if tf == "1w" else 0          # as velas semanais da Binance abrem na segunda-feira
+        return (agora - desloc) // ms * ms + desloc - ms
+
+    def regras_vigiadas(self) -> list[dict]:
+        return [r for r in (self.lab.salvas() if self.lab else []) if (r.get("alerta") or {}).get("ligado")]
+
+    def moedas_da_regra(self, r: dict) -> list[str]:
+        return self.motor.moedas() if r["alerta"].get("todas") else [r["moeda"]]
+
+    @staticmethod
+    def texto_situacao(r: dict, s: dict, nome_tf: str) -> str | None:
+        f, p = ra.formatar, lambda x: f"{x * 100:+.1f}%".replace(".", ",")
+        data = s["data"][8:10] + "/" + s["data"][5:7]
+        cab = f"🧪 Sua regra \"{r['nome']}\" · {s['moeda']} ({nome_tf})\n"
+        if s["estado"] == "sinal_compra":
+            return cab + (f"Sinal de COMPRA no fechamento de {data} (US$ {f(s['fechamento'])}).\n"
+                          "Pela regra, a compra seria na abertura da próxima vela.")
+        if s["estado"] == "sinal_venda":
+            return cab + (f"Sinal de VENDA no fechamento de {data} (US$ {f(s['fechamento'])}).\n"
+                          f"Operação simulada desde {s['desde'][8:10]}/{s['desde'][5:7]} a US$ {f(s['entrada'])}: {p(s['resultado'])} até agora.")
+        if s["estado"] == "saiu":
+            motivo = {"stop": "Bateu o STOP", "alvo": "Bateu o ALVO", "tempo": "Acabou o tempo máximo"}[s["motivo"]]
+            return cab + f"{motivo} em {data} (US$ {f(s['preco'])}). Operação simulada desde {s['desde'][8:10]}/{s['desde'][5:7]}: {p(s['resultado'])}."
+        return None
+
+    def checar_regras(self, forcar=False) -> int:
+        if not self.lab or not self.telegram():
+            return 0
+        import radar_lab
+        enviados = 0
+        with self.trava:
+            estados = self.ler()["regras_estado"]
+        for r in self.regras_vigiadas():
+            nome_tf = radar_lab.TEMPOS_LAB[r["tf"]][0].lower()
+            ultima = self.ultima_vela_fechada(r["tf"])
+            for m in self.moedas_da_regra(r):
+                chave = f"{r['id']}|{m}"
+                antes = estados.get(chave)
+                if antes and antes.get("vela", 0) >= ultima and not forcar:
+                    continue                                   # nada fechou desde a última conferência
+                try:
+                    s = self.lab.situacao(r, m)
+                except Exception:
+                    continue
+                if s.get("estado") == "sem_dados":
+                    continue
+                novo = {"estado": s["estado"], "vela": s["vela"]}
+                if antes and (antes.get("vela") != s["vela"]):   # vela nova: avisa se virou sinal
+                    txt = self.texto_situacao(r, s, nome_tf)
+                    if txt:
+                        self.enviar(txt + "\nSimulação da sua regra, não é recomendação." + link("/radar/lab"))
+                        enviados += 1
+                estados[chave] = novo
+        with self.trava:
+            c = self.ler()
+            ids = {r["id"] for r in self.regras_vigiadas()}
+            c["regras_estado"] = {k: v for k, v in estados.items() if k.split("|")[0] in ids}
+            self.salvar(c)
+        return enviados
+
+    def situacoes(self, r: dict) -> list[dict]:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def uma(m):
+            try:
+                return self.lab.situacao(r, m)
+            except Exception as e:
+                return {"moeda": m, "estado": "erro", "erro": str(e)[:80]}
+        with ThreadPoolExecutor(6) as ex:
+            return list(ex.map(uma, self.moedas_da_regra(r)))
+
+    def ativar_regra(self, r: dict) -> list[dict]:
+        """Ao ligar o alerta: guarda a situação de agora (sem avisar de novo depois) e manda um resumo."""
+        import radar_lab
+        nome_tf = radar_lab.TEMPOS_LAB[r["tf"]][0].lower()
+        linhas = []
+        sits = self.situacoes(r)
+        nomes = {"fora": "aguardando sinal", "comprado": "comprado (simulação)", "sinal_compra": "sinal de compra agora",
+                 "sinal_venda": "sinal de venda agora", "saiu": "acabou de sair", "sem_dados": "sem histórico", "erro": "erro"}
+        with self.trava:
+            c = self.ler()
+            for s in sits:
+                if s.get("vela"):
+                    c["regras_estado"][f"{r['id']}|{s['moeda']}"] = {"estado": s["estado"], "vela": s["vela"]}
+            self.salvar(c)
+        for s in sits:
+            extra = f" desde {s['desde'][8:10]}/{s['desde'][5:7]} ({s['resultado'] * 100:+.1f}%)".replace(".", ",") if s.get("estado") in ("comprado", "sinal_venda") else ""
+            linhas.append(f"• {s['moeda']}: {nomes.get(s['estado'], s['estado'])}{extra}")
+        if self.telegram():
+            self.enviar(f"🧪 Alerta ligado: \"{r['nome']}\" ({nome_tf})\nVou avisar quando a regra der sinal de compra ou de venda, "
+                        f"ou bater stop/alvo, a cada vela fechada.\n\nAgora:\n" + "\n".join(linhas[:25]) + link("/radar/lab"))
+        return sits
+
     # ---------- resumo do dia ----------
     def texto_resumo(self, tf: str) -> str:
         visao = self.motor.visao_geral(tf)
@@ -260,6 +361,9 @@ class Alertas:
             except Exception as e:
                 self.erro = f"preços: {e}"
             try:
+                if time.time() >= self.prox_regras:
+                    self.prox_regras = time.time() + 5 * 60
+                    self.checar_regras()
                 if time.time() >= self.prox_eventos:
                     self.prox_eventos = time.time() + 15 * 60
                     self.checar_eventos()

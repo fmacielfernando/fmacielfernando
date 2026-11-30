@@ -134,6 +134,21 @@ def registrar(app: FastAPI, pasta: Path, raiz: Path, eh_admin):
                 return {"salvas": lab.salvar(d.get("regra") or {})}
             if acao == "apagar":
                 return {"salvas": lab.apagar(str(d.get("id", "")))}
+            if acao == "alerta":
+                rid = str(d.get("id", ""))
+                lista = lab.definir_alerta(rid, bool(d.get("ligado")), bool(d.get("todas")))
+                r = next((x for x in lista if x.get("id") == rid), None)
+                if not r:
+                    return JSONResponse({"erro": "Regra não encontrada."}, status_code=404)
+                sits = await asyncio.to_thread(alertas.ativar_regra, r) if r["alerta"]["ligado"] else []
+                return {"salvas": lista, "situacao": sits, "telegram": bool(alertas.telegram())}
+            if acao == "situacao":
+                r = next((x for x in lab.salvas() if x.get("id") == str(d.get("id", ""))), None)
+                if not r:
+                    return JSONResponse({"erro": "Regra não encontrada."}, status_code=404)
+                if not (r.get("alerta") or {}).get("ligado"):
+                    r = {**r, "alerta": {"ligado": True, "todas": False}}
+                return {"situacao": await asyncio.to_thread(alertas.situacoes, r)}
         except ValueError as e:
             return JSONResponse({"erro": str(e)}, status_code=400)
         except Exception as e:
@@ -143,6 +158,7 @@ def registrar(app: FastAPI, pasta: Path, raiz: Path, eh_admin):
     # ---------- alertas no Telegram ----------
     import radar_alertas
     alertas = radar_alertas.Alertas(pasta, motor)
+    alertas.lab = lab
     if os.environ.get("RADAR_SEM_LACO") != "1":
         alertas.iniciar()
 
