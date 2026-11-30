@@ -77,6 +77,13 @@ A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita
   - O pedido é reconhecido pelas palavras do cliente ("atendente", "falar com uma pessoa", "gerente", "reclamação"...),
     com qualquer IA; e se a IA disser que chamou alguém sem acionar a ferramenta, o chamado é aberto mesmo assim.
   - Se ninguém responder em 10 minutos (`espera_dono_minutos` no `negocio.json`), o robô volta, pede desculpas e continua.
+- **Atendente autônoma**: com IA ligada, a "Bia" conversa de forma natural, tira dúvidas, faz orçamento, sugere
+  serviços e marca horários sozinha. Ela só chama o dono se o cliente insistir em falar com uma pessoa (no primeiro
+  pedido ela oferece ajuda), em reclamação séria, em algo que precisa de decisão do dono (preço especial, evento) ou
+  quando não tem a informação. Se perguntarem se é robô, ela diz que é a assistente virtual do salão.
+- **Base de conhecimento** em `atendimento/conhecimento.md`, escrita em português comum: perguntas frequentes, o que
+  cada serviço inclui, faixas de preço, promoções, cuidados, o que o salão não faz. É o "treino" da atendente:
+  edite e reinicie o servidor. (`chamar_dono_na_primeira_vez: true` no `negocio.json` volta ao jeito antigo.)
 - **Os dados do negócio** (serviços, preços, profissionais, horários, regras e tom de voz) ficam em
   `atendimento/negocio.json`: para outro cliente, é só editar esse arquivo.
 - **Com IA**: defina a chave da API da Anthropic antes de iniciar (`export ANTHROPIC_API_KEY=...`).
@@ -306,7 +313,7 @@ escritorio-robos/
 ├── iniciar.command      # Mac/Linux: prepara e liga o servidor (o Mac não dorme)
 ├── instalar_linux.sh    # servidor na nuvem / Raspberry Pi: instala como serviço 24 h
 ├── modelos/             # modelo 3D dos robôs (.glb e versão embutida em .js)
-├── atendimento/         # 2º andar: atendimento de WhatsApp (negocio.json + backend/agenda, atendente, servico)
+├── atendimento/         # 2º andar: atendimento de WhatsApp (negocio.json, conhecimento.md, backend/)
 └── backend/
     ├── servidor.py      # servidor de estado (FastAPI + WebSocket) e API do histórico
     ├── avisos.py        # avisos no Telegram

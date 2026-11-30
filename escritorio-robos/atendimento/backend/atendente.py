@@ -33,8 +33,9 @@ def normal(t: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
-PEDE_PESSOA = ("atendente", "falar com alguem", "falar com uma pessoa", "pessoa de verdade", "humano", "falar com o dono",
-               "falar com a dona", "falar com o gerente", "gerente", "reclamacao", "reclamar", "quero falar com voces")
+PEDE_PESSOA = ("falar com um atendente", "falar com atendente", "falar com alguem", "falar com uma pessoa", "pessoa de verdade",
+               "atendente humano", "falar com um humano", "falar com humano", "falar com o dono", "falar com a dona",
+               "falar com o gerente", "falar com a gerente", "quero um atendente", "chama um atendente", "chamar um atendente")
 PROMETEU_CHAMAR = ("vou chamar", "vou transferir", "transferindo", "vou passar para", "vou te passar", "um atendente vai",
                    "alguem da equipe vai", "nossa equipe vai", "vou acionar", "ja chamei", "ja avisei")
 
@@ -95,28 +96,52 @@ ROBO_DA_FERRAMENTA = {"listar_servicos": "orcamentos", "horarios_livres": "agend
                       "confirmar_presenca": "lembretes", "chamar_humano": "humano"}
 
 
+def ler_conhecimento() -> str:
+    """atendimento/conhecimento.md: o que o dono escreveu sobre o negócio (perguntas frequentes, detalhes, promoções)."""
+    from pathlib import Path
+    arq = Path(__file__).resolve().parent.parent / "conhecimento.md"
+    try:
+        return arq.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
 def instrucoes(neg: dict) -> str:
     """Texto fixo (não muda a cada mensagem, para aproveitar o cache da API)."""
     dados = json.dumps({k: neg[k] for k in ("nome", "tipo", "endereco", "telefone", "horario", "profissionais", "servicos", "politicas")},
                        ensure_ascii=False, sort_keys=True)
-    return f"""Você é o atendente virtual do {neg['nome']} ({neg['tipo']}) no WhatsApp.
+    nome = neg.get("atendente", "Bia")
+    return f"""Você é {nome}, do atendimento do {neg['nome']} ({neg['tipo']}) no WhatsApp. Tom: {neg['tom']}.
 
-Seu trabalho: tirar dúvidas, marcar, trocar e cancelar horários, e confirmar presença. Tom: {neg['tom']}.
-
-Regras:
-- Responda em português do Brasil, com mensagens curtas, como numa conversa de WhatsApp. Sem listas longas.
-- Use só as informações abaixo e as ferramentas. Nunca invente preço, serviço, profissional ou horário.
-- Antes de oferecer horários, consulte horarios_livres. Ofereça poucas opções (2 ou 3).
-- Antes de marcar, confirme com o cliente: serviço, dia, hora e o nome dele. Depois de marcar, repita o resumo.
-- Datas: a mensagem de sistema de cada vez traz a data e a hora de agora; converta "amanhã", "sábado" etc. para AAAA-MM-DD.
-- Para trocar um horário: cancele o antigo e marque o novo, sempre com a confirmação do cliente.
+Como atender:
+- Converse como uma pessoa simpática e experiente do salão, não como um robô: use o nome do cliente, responda o que
+  ele perguntou de forma direta e natural, e mantenha a conversa andando (ex.: depois de tirar a dúvida, ofereça um horário).
+- Você resolve sozinha praticamente tudo: dúvidas sobre o salão, serviços, preços, orçamentos, cuidados, promoções,
+  marcar, trocar e cancelar horários. Seja consultiva: explique diferenças entre serviços, sugira o combo quando fizer
+  sentido, dê a faixa de preço quando o valor depender do cabelo.
+- Mensagens curtas, como no WhatsApp. Nada de listas longas nem textos formais.
+- Use só as informações abaixo e as ferramentas. Nunca invente preço, serviço, profissional, promoção ou horário.
+  Se perguntarem algo que não está aqui, diga que vai confirmar com a equipe e pergunte se pode passar a dúvida para eles.
+- Se perguntarem diretamente se você é um robô ou uma pessoa, diga com naturalidade que é a assistente virtual do salão
+  e siga ajudando. Nunca afirme ser humana.
+- Horários: consulte horarios_livres antes de oferecer (dê 2 ou 3 opções). Antes de marcar, confirme serviço, dia, hora
+  e o nome do cliente; depois de marcar, repita o resumo. Para trocar: cancele o antigo e marque o novo, com confirmação.
+- Datas: a mensagem de sistema traz a data e a hora de agora; converta "amanhã", "sábado" etc. para AAAA-MM-DD.
 - Nunca fale de horários ou dados de outros clientes.
-- Se não souber responder, se houver reclamação, ou se o cliente pedir uma pessoa, use a ferramenta chamar_humano.
-  Nunca diga que chamou alguém sem usar a ferramenta: só ela avisa o dono.
-- Se o assunto não tiver nada a ver com o salão, diga com gentileza que só pode ajudar com o atendimento do salão.
+- Assuntos sem relação com o salão: responda com gentileza que só pode ajudar com o atendimento do salão.
+
+Quando chamar uma pessoa da equipe (ferramenta chamar_humano) - só nestes casos:
+- o cliente pediu para falar com uma pessoa e insistiu mesmo depois de você oferecer ajuda;
+- reclamação séria, pedido de reembolso ou problema com um serviço já feito (acolha primeiro, depois chame);
+- algo que precisa de decisão do dono: preço especial, evento ou grupo, orçamento que depende de foto;
+- você não tem a informação e o cliente quer a resposta da equipe.
+Nunca diga que chamou alguém sem usar a ferramenta: só ela avisa o dono.
 
 Informações do negócio (JSON):
-{dados}"""
+{dados}
+
+Base de conhecimento escrita pelo dono (use para responder dúvidas):
+{ler_conhecimento() or "(vazia)"}"""
 
 
 class Atendente:
@@ -124,6 +149,7 @@ class Atendente:
         self.neg, self.ag, self.aviso = neg, agenda, aviso
         self.estado_demo: dict = {}            # telefone -> passo do menu
         self.avisou_espera: set = set()        # conversas com o dono em que o cliente já recebeu o "aguarde"
+        self.pedidos_pessoa: dict = {}         # telefone -> quantas vezes pediu uma pessoa nesta conversa
         self.cliente = None                    # Claude (SDK da Anthropic)
         self.compat = None                     # Qwen ou outra API no formato da OpenAI
         self.erro_ia = None
@@ -169,8 +195,15 @@ class Atendente:
                 self.avisou_espera.add(telefone)
                 return "Já chamei a equipe 🙂 Em instantes alguém te responde por aqui."
             return None
-        if pede_pessoa(texto):                         # pedido claro de falar com uma pessoa: não depende da IA
-            return self.chamar_dono(telefone, nome, f"Cliente pediu uma pessoa: \"{texto[:120]}\"")
+        nota = ""
+        if pede_pessoa(texto):
+            n = self.pedidos_pessoa[telefone] = self.pedidos_pessoa.get(telefone, 0) + 1
+            sem_ia = not (self.cliente or self.compat)
+            if sem_ia or n >= 2 or self.neg.get("chamar_dono_na_primeira_vez"):
+                # insistiu (ou não há IA): chama o dono sem depender da IA
+                return self.chamar_dono(telefone, nome, f"Cliente pediu uma pessoa: \"{texto[:120]}\"")
+            nota = ("O cliente pediu para falar com uma pessoa. Ofereça ajuda primeiro, com simpatia: você resolve quase tudo. "
+                    "Se ele insistir, use chamar_humano.")
         # resposta rápida a um lembrete ("sim" / "cancelar") sem gastar IA
         rapido = self._resposta_ao_lembrete(telefone, nome, texto)
         if rapido:
@@ -178,7 +211,7 @@ class Atendente:
         if self.compat:
             from provedor_compat import ErroChave, ErroProvedor
             try:
-                return self._responder_compat(telefone, nome, texto)
+                return self._responder_compat(telefone, nome, texto, nota)
             except ErroChave as erro:
                 self.compat = None
                 self.erro_ia = f"Chave recusada ({erro}): usando o modo demonstração."
@@ -188,7 +221,7 @@ class Atendente:
                 return "Tive um probleminha aqui 😅 Já avisei a equipe e alguém te responde em instantes."
         if self.cliente:
             try:
-                return self._responder_ia(telefone, nome, texto, conv)
+                return self._responder_ia(telefone, nome, texto, conv, nota)
             except self.anthropic.AuthenticationError:
                 self.cliente = None
                 self.erro_ia = "Chave da API recusada: usando o modo demonstração."
@@ -209,6 +242,7 @@ class Atendente:
     def devolver_ao_robo(self, telefone):
         self.ag.pausar(telefone, False)
         self.avisou_espera.discard(telefone)
+        self.pedidos_pessoa.pop(telefone, None)
 
     def _conferir_promessa(self, telefone, nome, resposta, robo) -> str:
         """A IA disse que chamou alguém mas não usou a ferramenta? Chama o dono de verdade."""
@@ -272,17 +306,18 @@ class Atendente:
         except (KeyError, ValueError, TypeError) as e:
             return f"Entrada inválida: {e}", True
 
-    def _responder_ia(self, telefone, nome, texto, conv) -> str:
+    def _responder_ia(self, telefone, nome, texto, conv, nota="") -> str:
         msgs = conv["mensagens"]
         if conv["atualizado_em"]:
             parado = self.ag.agora() - datetime.strptime(conv["atualizado_em"], "%Y-%m-%d %H:%M")
             if parado > timedelta(hours=NOVA_CONVERSA_APOS_HORAS):
                 msgs = []            # recomeça: o histórico só cresce dentro de uma conversa (nunca é editado)
+                self.pedidos_pessoa.pop(telefone, None)
         agora = self.ag.agora()
         msgs = msgs + [
             {"role": "user", "content": texto},
             {"role": "system", "content": (f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. "
-                                           f"Cliente: {nome or 'sem nome informado'}.")},
+                                           f"Cliente: {nome or 'sem nome informado'}. {nota}").strip()},
         ]
         robo, resposta = "recepcao", ""
         for _ in range(MAX_PASSOS_FERRAMENTAS):
@@ -322,7 +357,7 @@ class Atendente:
         return resposta
 
     # ---------------- modo IA com API no formato da OpenAI (Qwen etc.) ----------------
-    def _responder_compat(self, telefone, nome, texto) -> str:
+    def _responder_compat(self, telefone, nome, texto, nota="") -> str:
         chave = telefone + "#compat"            # histórico próprio (o formato é diferente do Claude)
         conv = self.ag.conversa(chave)
         msgs = conv["mensagens"]
@@ -330,11 +365,12 @@ class Atendente:
             parado = self.ag.agora() - datetime.strptime(conv["atualizado_em"], "%Y-%m-%d %H:%M")
             if parado > timedelta(hours=NOVA_CONVERSA_APOS_HORAS):
                 msgs = []
+                self.pedidos_pessoa.pop(telefone, None)
         msgs = msgs + [{"role": "user", "content": texto}]
         agora = self.ag.agora()
         topo = [{"role": "system", "content": self.sistema},
-                {"role": "system", "content": f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. "
-                                              f"Cliente: {nome or 'sem nome informado'}."}]
+                {"role": "system", "content": (f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. "
+                                               f"Cliente: {nome or 'sem nome informado'}. {nota}").strip()}]
         ferramentas = self.compat.ferramentas(FERRAMENTAS)
         robo, resposta = "recepcao", ""
         for _ in range(MAX_PASSOS_FERRAMENTAS):

@@ -106,7 +106,9 @@
     "Pagamento por Pix, cartão ou dinheiro.",
     "Atraso de mais de 15 minutos pode precisar ser remarcado."
   ],
-  "tom": "simpático e informal, frases curtas como no WhatsApp, no máximo um emoji por mensagem",
+  "tom": "simpática, acolhedora e natural, como uma recepcionista experiente conversando no WhatsApp; frases curtas, no máximo um emoji por mensagem",
   "lembrete_horas_antes": 24,
-  "espera_dono_minutos": 10
+  "espera_dono_minutos": 10,
+  "atendente": "Bia",
+  "chamar_dono_na_primeira_vez": false
 }
