@@ -166,6 +166,16 @@ class Atendente:
         self.compat = None                     # Qwen ou outra API no formato da OpenAI
         self.erro_ia = None                    # problema ao ligar a IA (ex.: chave recusada)
         self.ultimo_erro = None                # último erro numa conversa: {"hora", "texto"}
+        self.ligar_ia(usar_ia)
+        self.sistema = self.instrucoes(neg)
+
+    def recarregar_instrucoes(self):
+        """Depois que o dono edita o cérebro (negocio.json / conhecimento.md) pelo painel."""
+        self.sistema = self.instrucoes(self.neg)
+
+    def ligar_ia(self, usar_ia: bool | None = None):
+        """Liga (ou religa, depois de trocar a chave pelo painel) a IA a partir do ia.json / variáveis de ambiente."""
+        self.cliente = self.compat = self.erro_ia = None
         from provedor_compat import ler_config_ia
         cfg = ler_config_ia() if usar_ia is not False else {}
         provedor = (os.environ.get("ATENDIMENTO_PROVEDOR") or cfg.get("provedor") or "").strip().lower()
@@ -189,7 +199,6 @@ class Atendente:
                 self.cliente = anthropic.Anthropic(api_key=chave_claude) if chave_claude and not os.environ.get("ANTHROPIC_API_KEY") else anthropic.Anthropic()
             except Exception as erro:
                 self.erro_ia = f"IA indisponível ({erro}); usando o modo demonstração."
-        self.sistema = self.instrucoes(neg)
 
     @property
     def modo(self) -> str:

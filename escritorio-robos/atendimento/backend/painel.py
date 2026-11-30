@@ -1,0 +1,489 @@
+"""
+Painel do Dono (/painel): o dono do negócio configura tudo pelo celular, sem mexer em arquivos.
+
+  GET  /api/painel/negocios              lista dos andares (salão, loja...) com o que já está configurado
+  GET  /api/painel/{slug}/cerebro        o que o atendente sabe: dados, regras, serviços e o texto livre
+  POST /api/painel/{slug}/cerebro        salva (negocio.json + conhecimento.md) e o atendente já usa
+  GET  /api/painel/{slug}/planilha/{t}   baixa a planilha atual (t = catalogo ou frete), só na loja
+  POST /api/painel/{slug}/planilha/{t}   {conteudo, salvar}: confere a planilha e, se pedir, troca a atual
+  GET  /api/painel/{slug}/whatsapp       situação do WhatsApp (sem mostrar o token) e o endereço do webhook
+  POST /api/painel/{slug}/whatsapp       salva whatsapp.json (campo vazio = mantém o que já estava)
+  POST /api/painel/{slug}/whatsapp/testar pergunta à Meta qual número é esse (confere token e ID)
+  GET  /api/painel/ia                    qual IA está ligada (sem mostrar a chave)
+  POST /api/painel/ia                    {provedor, chave, modelo}: testa, salva no ia.json e religa a IA
+
+Toda escrita exige o cabeçalho X-Painel: 1. Um site estranho aberto no mesmo computador não consegue mandar
+esse cabeçalho para o servidor local (o navegador bloqueia), então ninguém troca a sua chave por trás.
+As rotas /api/ já pedem a senha do escritório quando o servidor roda com --senha.
+"""
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
+import json
+import os
+import re
+import secrets
+import shutil
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+
+import provedor_compat as pc
+
+COLUNAS = {
+    "catalogo": {"obrigatorias": ["sku", "nome", "preco"],
+                 "todas": ["sku", "nome", "categoria", "unidade", "preco", "estoque", "peso_kg", "rendimento_m2", "sinonimos"],
+                 "numeros": ["preco", "estoque", "peso_kg", "rendimento_m2"]},
+    "frete": {"obrigatorias": ["bairro", "taxa_ate_500kg"],
+              "todas": ["bairro", "taxa_ate_500kg", "taxa_acima_500kg", "prazo_dias"],
+              "numeros": ["taxa_ate_500kg", "taxa_acima_500kg", "prazo_dias"]},
+}
+# nomes de coluna que as pessoas costumam usar no Excel -> nome que o robô entende
+APELIDOS = {
+    "codigo": "sku", "cod": "sku", "referencia": "sku", "ref": "sku", "produto": "nome", "descricao": "nome",
+    "preco_unitario": "preco", "valor": "preco", "preco_r": "preco", "quantidade": "estoque", "qtd": "estoque",
+    "saldo": "estoque", "peso": "peso_kg", "rendimento": "rendimento_m2", "outros_nomes": "sinonimos",
+    "taxa": "taxa_ate_500kg", "frete": "taxa_ate_500kg", "taxa_caminhao": "taxa_acima_500kg", "prazo": "prazo_dias",
+}
+LIMITE_PLANILHA = 2_000_000          # 2 MB: dá para milhares de produtos
+
+
+def _sem_acento(t: str) -> str:
+    return unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode()
+
+
+def _coluna(nome: str) -> str:
+    n = re.sub(r"[^a-z0-9]+", "_", _sem_acento(nome.strip().lower())).strip("_")
+    return APELIDOS.get(n, n)
+
+
+def _numero_ok(v: str) -> bool:
+    v = v.strip().replace("R$", "").replace(" ", "")
+    if not v:
+        return True
+    if "," in v:
+        v = v.replace(".", "").replace(",", ".")
+    try:
+        float(v)
+        return True
+    except ValueError:
+        return False
+
+
+def conferir_planilha(tipo: str, texto: str) -> dict:
+    """Lê o CSV do dono e diz, em português simples, o que está certo e o que precisa arrumar."""
+    regra = COLUNAS[tipo]
+    texto = texto.lstrip("﻿")
+    primeira = texto.split("\n", 1)[0]
+    sep = max([";", ",", "\t"], key=primeira.count)
+    linhas = list(csv.reader(io.StringIO(texto), delimiter=sep))
+    linhas = [l for l in linhas if any(c.strip() for c in l)]
+    if not linhas:
+        return {"ok": False, "problemas": ["A planilha está vazia."], "linhas": 0}
+    cab = [_coluna(c) for c in linhas[0]]
+    faltam = [c for c in regra["obrigatorias"] if c not in cab]
+    if faltam:
+        return {"ok": False, "linhas": 0, "colunas": cab,
+                "problemas": [f"Faltou a coluna \"{c}\" na primeira linha." for c in faltam]
+                + [f"A primeira linha precisa ter os nomes das colunas: {'; '.join(regra['todas'])}."]}
+    problemas, avisos, dados, chaves = [], [], [], set()
+    chave = regra["obrigatorias"][0]
+    for n, l in enumerate(linhas[1:], start=2):
+        r = {cab[i]: (l[i].strip() if i < len(l) else "") for i in range(len(cab)) if cab[i]}
+        if not r.get(chave):
+            problemas.append(f"Linha {n}: está sem \"{chave}\".")
+            continue
+        if r[chave].lower() in chaves:
+            problemas.append(f"Linha {n}: \"{r[chave]}\" aparece repetido.")
+        chaves.add(r[chave].lower())
+        for c in regra["numeros"]:
+            if c in r and not _numero_ok(r[c]):
+                problemas.append(f"Linha {n}: \"{c}\" deveria ser um número e está \"{r[c]}\".")
+        dados.append(r)
+        if len(problemas) >= 12:
+            problemas.append("... (parei de conferir aqui; arrume essas primeiro)")
+            break
+    extras = [c for c in cab if c and c not in regra["todas"]]
+    if extras:
+        avisos.append(f"Colunas que o robô não usa (podem ficar): {', '.join(extras)}.")
+    opcionais = [c for c in regra["todas"] if c not in cab]
+    if opcionais:
+        avisos.append(f"Colunas que não vieram (o robô funciona sem elas): {', '.join(opcionais)}.")
+    if tipo == "catalogo" and dados:
+        sem_estoque = sum(1 for r in dados if r.get("estoque", "1").strip() in ("0", "0,0", "0.0"))
+        if sem_estoque:
+            avisos.append(f"{sem_estoque} produto(s) com estoque zero: o robô avisa o cliente que está em falta.")
+    if not dados:
+        problemas.append("Não achei nenhuma linha de dados abaixo dos nomes das colunas.")
+    # já devolve no formato que o robô lê (separado por ; e com os nomes de coluna certos)
+    saida = io.StringIO()
+    w = csv.writer(saida, delimiter=";", lineterminator="\n")
+    usadas = [c for c in regra["todas"] if c in cab]
+    w.writerow(usadas)
+    for r in dados:
+        w.writerow([r.get(c, "") for c in usadas])
+    return {"ok": not problemas, "problemas": problemas, "avisos": avisos, "linhas": len(dados),
+            "colunas": usadas, "amostra": dados[:5], "csv": saida.getvalue()}
+
+
+def _salvar_texto(arq: Path, texto: str):
+    """Guarda uma cópia da versão anterior (.anterior) e grava a nova de uma vez (sem arquivo pela metade)."""
+    if arq.exists():
+        shutil.copy2(arq, arq.with_name(arq.name + ".anterior"))
+    tmp = arq.with_name(arq.name + ".tmp")
+    tmp.write_text(texto, encoding="utf-8")
+    os.replace(tmp, arq)
+
+
+def _salvar_json(arq: Path, dados: dict, privado=False):
+    _salvar_texto(arq, json.dumps(dados, ensure_ascii=False, indent=2) + "\n")
+    if privado:
+        try:
+            os.chmod(arq, 0o600)
+            os.chmod(arq.with_name(arq.name + ".anterior"), 0o600)
+        except OSError:
+            pass
+
+
+def _mascara(v: str) -> str:
+    return f"…{v[-4:]}" if v and len(v) > 8 else ("configurado" if v else "")
+
+
+def _texto(v, limite=400) -> str:
+    return str(v if v is not None else "").strip()[:limite]
+
+
+def _num(v, padrao=0.0, minimo=0.0, maximo=1e9) -> float:
+    try:
+        x = float(str(v).replace(",", "."))
+    except ValueError:
+        return padrao
+    return max(minimo, min(maximo, x))
+
+
+def _id_servico(nome: str, usados: set) -> str:
+    base = re.sub(r"[^a-z0-9]+", "_", _sem_acento(nome.lower())).strip("_")[:24] or "servico"
+    sid, k = base, 2
+    while sid in usados:
+        sid, k = f"{base}_{k}", k + 1
+    return sid
+
+
+def registrar_painel(app: FastAPI, servicos: list):
+    por_slug = {s.slug: s for s in servicos}
+
+    def achar(slug):
+        return por_slug.get(slug)
+
+    def escrita_ok(request: Request) -> bool:
+        return request.headers.get("x-painel") == "1"
+
+    def recusa():
+        return JSONResponse({"erro": "pedido recusado (abra pelo Painel do Dono)"}, status_code=403)
+
+    def nao_achei():
+        return JSONResponse({"erro": "negócio não encontrado"}, status_code=404)
+
+    async def avisar(s):
+        try:
+            await s.transmitir()
+        except Exception:
+            pass
+
+    @app.get("/painel")
+    async def painel_pagina():
+        return RedirectResponse("/painel.html")
+
+    @app.get("/api/painel/negocios")
+    async def negocios(request: Request):
+        out = []
+        for s in servicos:
+            out.append({"slug": s.slug, "nome": s.neg["nome"], "ramo": s.neg.get("ramo", "salao"),
+                        "atendente": s.neg.get("atendente", ""), "modo": s.at.modo, "provedor": s.at.provedor,
+                        "whatsapp": bool(s.wa), "andar": "#loja" if s.slug == "loja" else "#atendimento",
+                        "erro_ia": s.at.erro_ia})
+        return {"negocios": out}
+
+    # ---------------- cérebro ----------------
+    @app.get("/api/painel/{slug}/cerebro")
+    async def cerebro(slug: str):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        n = s.neg
+        try:
+            conhecimento = (s.base / "conhecimento.md").read_text(encoding="utf-8")
+        except OSError:
+            conhecimento = ""
+        d = {"ramo": n.get("ramo", "salao"), "nome": n.get("nome", ""), "tipo": n.get("tipo", ""), "endereco": n.get("endereco", ""),
+             "telefone": n.get("telefone", ""), "atendente": n.get("atendente", ""), "tom": n.get("tom", ""),
+             "politicas": n.get("politicas", []), "horario": n.get("horario", {}), "conhecimento": conhecimento,
+             "espera_dono_minutos": n.get("espera_dono_minutos", 10)}
+        if d["ramo"] == "loja":
+            d.update({k: n.get(k, v) for k, v in (("desconto_maximo_percentual", 5), ("frete_gratis_acima", 0),
+                                                   ("validade_orcamento_dias", 5), ("perda_padrao_percentual", 10))})
+        else:
+            d["servicos"] = [{"id": x["id"], "nome": x["nome"], "preco": x["preco"], "duracao": x["duracao"]} for x in n.get("servicos", [])]
+        return d
+
+    @app.post("/api/painel/{slug}/cerebro")
+    async def salvar_cerebro(slug: str, request: Request):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        d = await request.json()
+        n = s.neg
+        novo = dict(n)
+        for k, lim in (("nome", 80), ("tipo", 80), ("endereco", 160), ("telefone", 40), ("atendente", 30), ("tom", 400)):
+            if k in d:
+                novo[k] = _texto(d[k], lim) or n.get(k, "")
+        if "politicas" in d:
+            novo["politicas"] = [_texto(p, 300) for p in d["politicas"] if _texto(p)][:30]
+        if "espera_dono_minutos" in d:
+            novo["espera_dono_minutos"] = int(_num(d["espera_dono_minutos"], 10, 1, 240))
+        if isinstance(d.get("horario"), dict):
+            h = {}
+            for dia in ("seg", "ter", "qua", "qui", "sex", "sab", "dom"):
+                v = d["horario"].get(dia)
+                ok = isinstance(v, list) and len(v) == 2 and all(re.fullmatch(r"\d{2}:\d{2}", str(x)) for x in v) and v[0] < v[1]
+                h[dia] = [str(v[0]), str(v[1])] if ok else None
+            novo["horario"] = h
+        if n.get("ramo") == "loja":
+            for k, lo, hi in (("desconto_maximo_percentual", 0, 50), ("frete_gratis_acima", 0, 1e7),
+                              ("validade_orcamento_dias", 1, 60), ("perda_padrao_percentual", 0, 50)):
+                if k in d:
+                    v = _num(d[k], n.get(k, 0), lo, hi)
+                    novo[k] = int(v) if float(v).is_integer() else v
+        elif isinstance(d.get("servicos"), list):
+            antigos = {x["id"]: x for x in n.get("servicos", [])}
+            lista, usados = [], set()
+            for x in d["servicos"][:60]:
+                nome = _texto(x.get("nome"), 60)
+                if not nome:
+                    continue
+                sid = x.get("id") if x.get("id") in antigos and x.get("id") not in usados else _id_servico(nome, usados | set(antigos))
+                usados.add(sid)
+                lista.append({**antigos.get(sid, {}), "id": sid, "nome": nome, "preco": _num(x.get("preco"), 0, 0, 1e6),
+                              "duracao": int(_num(x.get("duracao"), 30, 10, 600))})
+            if not lista:
+                return JSONResponse({"erro": "Deixe pelo menos um serviço."}, status_code=400)
+            novos = [x["id"] for x in lista if x["id"] not in antigos]
+            ids = {x["id"] for x in lista}
+            profs = []
+            for p in n.get("profissionais", []):           # serviço novo: todos fazem (dá para ajustar depois)
+                profs.append({**p, "servicos": [sid for sid in p["servicos"] if sid in ids] + novos})
+            novo["servicos"], novo["profissionais"] = lista, profs
+        _salvar_json(s.base / "negocio.json", novo)
+        if "conhecimento" in d:
+            _salvar_texto(s.base / "conhecimento.md", str(d["conhecimento"])[:60000])
+        n.clear()
+        n.update(novo)                       # o mesmo dicionário que o atendente e a agenda usam
+        s.at.recarregar_instrucoes()
+        await avisar(s)
+        return {"ok": True, "mensagem": f"Salvo! {n.get('atendente') or 'O atendente'} já responde com as informações novas."}
+
+    # ---------------- planilhas (loja) ----------------
+    @app.get("/api/painel/{slug}/planilha/{tipo}")
+    async def baixar_planilha(slug: str, tipo: str):
+        s = achar(slug)
+        if not s or tipo not in COLUNAS or s.neg.get("ramo") != "loja":
+            return nao_achei()
+        arq = s.base / f"{tipo}.csv"
+        texto = arq.read_text(encoding="utf-8-sig") if arq.exists() else ";".join(COLUNAS[tipo]["todas"]) + "\n"
+        return PlainTextResponse("﻿" + texto, media_type="text/csv; charset=utf-8",
+                                 headers={"Content-Disposition": f'attachment; filename="{tipo}.csv"'})
+
+    @app.post("/api/painel/{slug}/planilha/{tipo}")
+    async def enviar_planilha(slug: str, tipo: str, request: Request):
+        s = achar(slug)
+        if not s or tipo not in COLUNAS or s.neg.get("ramo") != "loja":
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        d = await request.json()
+        texto = str(d.get("conteudo", ""))
+        if len(texto) > LIMITE_PLANILHA:
+            return JSONResponse({"ok": False, "problemas": ["A planilha passou de 2 MB. Mande só as colunas que o robô usa."]})
+        res = conferir_planilha(tipo, texto)
+        csv_novo = res.pop("csv", "")
+        if d.get("salvar") and res["ok"]:
+            _salvar_texto(s.base / f"{tipo}.csv", csv_novo)
+            res["salvo"] = True
+            res["mensagem"] = (f"Pronto! {res['linhas']} {'produtos' if tipo == 'catalogo' else 'bairros'} no ar. "
+                               "Os vendedores já usam os valores novos na próxima mensagem.")
+            await avisar(s)
+        return res
+
+    # ---------------- WhatsApp ----------------
+    def rota_webhook(s) -> str:
+        return "/webhook/whatsapp" if s.slug == "atendimento" else f"/webhook/whatsapp-{s.slug}"
+
+    def ler_wa(s) -> dict:
+        try:
+            return json.load(open(s.base / "whatsapp.json", encoding="utf-8"))
+        except Exception:
+            return {}
+
+    @app.get("/api/painel/{slug}/whatsapp")
+    async def ver_whatsapp(slug: str, request: Request):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        c = ler_wa(s)
+        base = s.neg.get("url_publica") or str(request.base_url).rstrip("/")
+        return {"ligado": bool(s.wa), "phone_number_id": c.get("phone_number_id", ""), "token": _mascara(c.get("token", "")),
+                "app_secret": _mascara(c.get("app_secret", "")), "verify_token": c.get("verify_token", ""),
+                "versao": c.get("versao", "v21.0"), "webhook": base.rstrip("/") + rota_webhook(s),
+                "publico": base.startswith("https://"), "url_publica": s.neg.get("url_publica", "")}
+
+    @app.post("/api/painel/{slug}/whatsapp")
+    async def salvar_whatsapp(slug: str, request: Request):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        d = await request.json()
+        c = ler_wa(s)
+        if d.get("desligar"):
+            if (s.base / "whatsapp.json").exists():
+                os.replace(s.base / "whatsapp.json", s.base / "whatsapp.json.anterior")
+            s.wa = None
+            await avisar(s)
+            return {"ok": True, "mensagem": "WhatsApp desligado. Só o simulador responde agora."}
+        for k in ("token", "phone_number_id", "app_secret"):
+            v = re.sub(r"\s+", "", str(d.get(k, "")))
+            if v:
+                c[k] = v[:600]
+        if not c.get("verify_token"):
+            c["verify_token"] = "robos-" + secrets.token_urlsafe(9)
+        c.setdefault("versao", "v21.0")
+        if not c.get("token") or not c.get("phone_number_id"):
+            return JSONResponse({"erro": "Preencha o token e o ID do número."}, status_code=400)
+        _salvar_json(s.base / "whatsapp.json", c, privado=True)
+        if "url_publica" in d:
+            url = _texto(d["url_publica"], 200).rstrip("/")
+            if url and not url.startswith("https://"):
+                return JSONResponse({"erro": "O endereço público precisa começar com https://"}, status_code=400)
+            novo = {**s.neg, "url_publica": url}
+            _salvar_json(s.base / "negocio.json", novo)
+            s.neg.update(novo)
+        s.wa = s._config_whatsapp()
+        await avisar(s)
+        return {"ok": True, "mensagem": "Salvo! Agora toque em \"Testar\" para conferir com a Meta."}
+
+    @app.post("/api/painel/{slug}/whatsapp/testar")
+    async def testar_whatsapp(slug: str, request: Request):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        c = ler_wa(s)
+        if not c.get("token") or not c.get("phone_number_id"):
+            return {"ok": False, "mensagem": "Salve o token e o ID do número primeiro."}
+        url = (f"https://graph.facebook.com/{c.get('versao', 'v21.0')}/{c['phone_number_id']}"
+               "?fields=display_phone_number,verified_name,quality_rating")
+
+        def perguntar():
+            req = urllib.request.Request(url, headers={"Authorization": f"Bearer {c['token']}"})
+            try:
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    return True, json.loads(r.read())
+            except urllib.error.HTTPError as e:
+                try:
+                    return False, json.loads(e.read()).get("error", {})
+                except Exception:
+                    return False, {"message": f"HTTP {e.code}"}
+            except Exception as e:
+                return False, {"message": str(e)}
+
+        ok, r = await asyncio.to_thread(perguntar)
+        if ok:
+            return {"ok": True, "mensagem": f"Funcionou! Número {r.get('display_phone_number', '?')} · "
+                                            f"{r.get('verified_name', '')}. Falta só cadastrar o webhook na Meta (passo 4)."}
+        msg = str(r.get("message", ""))
+        if r.get("code") == 190 or "token" in msg.lower():
+            dica = "O token está errado ou venceu. Gere um token permanente (usuário do sistema) e cole de novo."
+        elif r.get("code") in (100, 803) or "does not exist" in msg:
+            dica = "O ID do número está errado. Copie o \"Identificação do número de telefone\" (só números) na tela da API do WhatsApp."
+        else:
+            dica = "A Meta não respondeu como esperado."
+        return {"ok": False, "mensagem": f"{dica} (Meta: {msg[:160]})"}
+
+    # ---------------- IA ----------------
+    @app.get("/api/painel/ia")
+    async def ver_ia():
+        cfg = pc.ler_config_ia()
+        s = servicos[0] if servicos else None
+        return {"provedor": cfg.get("provedor", ""), "modelo": cfg.get("modelo", ""), "chave": _mascara(cfg.get("chave", "")),
+                "endereco": cfg.get("base_url", ""), "modo": s.at.modo if s else "demo", "descricao": s.at.provedor if s else "",
+                "erro": s.at.erro_ia if s else None,
+                "variavel_ambiente": bool(os.environ.get("ATENDIMENTO_PROVEDOR") or os.environ.get("ANTHROPIC_API_KEY"))}
+
+    @app.post("/api/painel/ia")
+    async def salvar_ia(request: Request):
+        if not escrita_ok(request):
+            return recusa()
+        d = await request.json()
+        provedor = str(d.get("provedor", "")).lower()
+        chave = re.sub(r"\s+", "", str(d.get("chave", ""))).strip("'\"")
+        modelo = _texto(d.get("modelo"), 60)
+
+        def religar():
+            for s in servicos:
+                s.at.ligar_ia()
+            return servicos[0].at if servicos else None
+
+        if provedor == "nenhuma":
+            if os.path.exists(pc.ARQUIVO_IA):
+                os.replace(pc.ARQUIVO_IA, pc.ARQUIVO_IA + ".anterior")
+            await asyncio.to_thread(religar)
+            for s in servicos:
+                await avisar(s)
+            return {"ok": True, "mensagem": "IA desligada: os atendentes usam o menu de demonstração (sem custo)."}
+        if provedor not in ("qwen", "claude"):
+            return JSONResponse({"erro": "Escolha Qwen ou Claude."}, status_code=400)
+        if not chave and pc.ler_config_ia().get("provedor") == provedor:
+            chave = pc.ler_config_ia().get("chave", "")            # só trocou o modelo: usa a chave salva
+        if len(chave) < 10:
+            return {"ok": False, "mensagem": "Cole a chave inteira (ela costuma começar com sk-)."}
+        if provedor == "qwen":
+            url, modelo_ok, relatorio = await asyncio.to_thread(pc.resolver_qwen, chave, modelo or "qwen-plus")
+            if not url:
+                pista = pc.pista_da_chave(chave)
+                return {"ok": False, "mensagem": ("A chave não funcionou." + (f" Atenção: a chave {pista}." if pista else "")),
+                        "detalhes": relatorio}
+            cfg = {"provedor": "qwen", "chave": chave, "base_url": url, "modelo": modelo_ok}
+        else:
+            def conferir():
+                import anthropic
+                anthropic.Anthropic(api_key=chave).models.list()
+            try:
+                await asyncio.to_thread(conferir)
+            except Exception as erro:
+                return {"ok": False, "mensagem": f"A chave do Claude não funcionou ({type(erro).__name__})."}
+            cfg = {"provedor": "claude", "chave": chave}
+        with open(pc.ARQUIVO_IA, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+        try:
+            os.chmod(pc.ARQUIVO_IA, 0o600)
+        except OSError:
+            pass
+        at = await asyncio.to_thread(religar)
+        for s in servicos:
+            await avisar(s)
+        if at and at.modo == "ia":
+            return {"ok": True, "mensagem": f"IA ligada: {at.provedor}. Teste mandando uma mensagem na aba Robôs."}
+        return {"ok": False, "mensagem": f"Salvei, mas a IA não ligou: {at.erro_ia if at else 'sem atendentes'}"}
+
+    return por_slug

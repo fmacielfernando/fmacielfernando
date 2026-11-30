@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Painel do Dono</title>
+<meta name="description" content="Configure os robôs atendentes: cérebro, planilha, WhatsApp e IA.">
+<meta name="theme-color" content="#0f6b3f">
+<link rel="manifest" href="painel.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Robôs">
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#17202a;--mute:#5d6b78;--linha:#dfe4ea;--cor:#0f8a4f;--cor-fundo:#e5f5ec;--alerta:#b85c00;--alerta-fundo:#fff2e0;--erro:#c62828;--erro-fundo:#fde8e8;--campo:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1418;--card:#182027;--ink:#e8edf1;--mute:#9aa8b4;--linha:#2a3540;--cor:#3ccf86;--cor-fundo:#16352a;--alerta:#ffb366;--alerta-fundo:#3a2a14;--erro:#ff8a80;--erro-fundo:#3a1c1c;--campo:#10171c}}
+:root[data-theme="dark"]{--bg:#0f1418;--card:#182027;--ink:#e8edf1;--mute:#9aa8b4;--linha:#2a3540;--cor:#3ccf86;--cor-fundo:#16352a;--alerta:#ffb366;--alerta-fundo:#3a2a14;--erro:#ff8a80;--erro-fundo:#3a1c1c;--campo:#10171c}
+body.loja{--cor:#d96a00;--cor-fundo:#fff0e0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.loja{--cor:#ff9d3c;--cor-fundo:#3a2814}}
+:root[data-theme="dark"] body.loja{--cor:#ff9d3c;--cor-fundo:#3a2814}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--linha);padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px}
+header h1{margin:0;font-size:18px}
+header p{margin:0;color:var(--mute);font-size:13px}
+#negocios{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
+#negocios button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--linha);background:transparent;color:var(--ink);font:600 14px system-ui,sans-serif;cursor:pointer}
+#negocios button.sel{border-color:var(--cor);background:var(--cor-fundo);color:var(--cor)}
+main{max-width:720px;margin:0 auto;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 96px)}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 4px;font-size:17px}
+.card h3{margin:14px 0 6px;font-size:15px}
+.ajuda{color:var(--mute);font-size:14px;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+label small{font-weight:400;color:var(--mute)}
+input,textarea,select{width:100%;min-height:44px;border:1.5px solid var(--linha);border-radius:10px;padding:10px 12px;font:16px system-ui,sans-serif;background:var(--campo);color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+textarea.grande{min-height:260px;font-size:15px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--cor);outline-offset:1px;border-color:var(--cor)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--cor);background:var(--cor);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.btn.sec{background:transparent;color:var(--cor)}
+.btn.peq{min-height:38px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.55;cursor:default}
+.linha-btn{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.msg{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+.msg.ok{background:#e3f6ea;color:#11683b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .msg.ok{background:#16352a;color:#5fe0a0}}
+:root[data-theme="dark"] .msg.ok{background:#16352a;color:#5fe0a0}
+.msg.aviso{background:var(--alerta-fundo);color:var(--alerta)}
+.msg.erro{background:var(--erro-fundo);color:var(--erro)}
+.msg ul{margin:6px 0 0;padding-left:18px}
+.passos{list-style:none;margin:0;padding:0}
+.passos li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--linha)}
+.passos li:last-child{border-bottom:0}
+.passos .b{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--linha);color:var(--mute)}
+.passos li.feito .b{background:var(--cor);color:#fff}
+.passos span{flex:1}
+.passos button{flex:0 0 auto}
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.numeros div{background:var(--bg);border-radius:10px;padding:10px}
+.numeros b{display:block;font-size:20px}
+.numeros small{color:var(--mute);font-size:12px}
+.robo{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--linha)}
+.robo:last-child{border-bottom:0}
+.robo i{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:0 0 12px;background:#9aa8b4}
+.robo i.atendendo{background:#2fb36f}
+.robo i.mao{background:#ff9800}
+.robo p{margin:0;font-size:14px;color:var(--mute)}
+.pend{border:1.5px solid var(--alerta);border-radius:12px;padding:12px;margin-top:10px;background:var(--alerta-fundo)}
+.pend p{margin:4px 0 8px}
+.chat{height:300px;overflow-y:auto;background:var(--bg);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.bolha{max-width:85%;padding:8px 11px;border-radius:12px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bolha.eu{align-self:flex-end;background:var(--cor);color:#fff}
+.bolha.robo{align-self:flex-start;background:var(--card);border:1px solid var(--linha)}
+.bolha a{color:inherit}
+.form-chat{display:flex;gap:8px;margin-top:8px}
+.form-chat input{flex:1}
+.dia{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;align-items:center;margin:6px 0}
+.dia label{margin:0;display:flex;align-items:center;gap:6px;font-weight:600}
+.dia input[type=checkbox]{width:22px;min-height:22px;height:22px}
+.dia input[type=time]{min-height:40px;padding:6px 8px}
+.serv{display:grid;grid-template-columns:1fr 92px 84px 40px;gap:6px;margin:6px 0;align-items:center}
+.serv input{min-height:40px;padding:6px 8px}
+.serv .x{min-height:40px;border-radius:10px;border:1.5px solid var(--linha);background:transparent;color:var(--mute);font-size:18px;cursor:pointer}
+.cab-serv{display:grid;grid-template-columns:1fr 92px 84px 40px;gap:6px;font-size:12px;color:var(--mute)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.copiar{display:flex;gap:8px}
+.copiar input{flex:1;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+ol.guia{padding-left:22px;margin:6px 0}
+ol.guia li{margin:8px 0}
+ol.guia b{color:var(--ink)}
+.tabela{overflow-x:auto;margin-top:10px}
+.tabela table{border-collapse:collapse;font-size:13px;width:100%}
+.tabela th,.tabela td{border-bottom:1px solid var(--linha);padding:6px;text-align:left;white-space:nowrap}
+.salvar-fixo{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:3;display:flex;justify-content:flex-end;pointer-events:none}
+.salvar-fixo .btn{pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--linha);display:flex;justify-content:center;padding:0 0 env(safe-area-inset-bottom,0px)}
+nav button{flex:1;max-width:144px;min-height:62px;border:0;background:transparent;color:var(--mute);font:600 12px system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button svg{width:24px;height:24px}
+nav button.sel{color:var(--cor)}
+nav button[hidden]{display:none}
+.selo{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--linha);color:var(--mute)}
+.selo.on{background:var(--cor-fundo);color:var(--cor)}
+#semServidor{max-width:520px;margin:40px auto;padding:0 16px}
+.radios{display:grid;gap:8px}
+.radios label{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--linha);border-radius:12px;padding:12px;margin:0;font-weight:400;cursor:pointer}
+.radios label:has(input:checked){border-color:var(--cor);background:var(--cor-fundo)}
+.radios input{width:20px;min-height:20px;height:20px;margin-top:2px}
+.radios b{display:block}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-height:32px}
+@media(max-width:420px){.serv,.cab-serv{grid-template-columns:1fr 80px 70px 40px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel do Dono</h1>
+  <p id="sub">Seus robôs atendentes</p>
+  <div id="negocios" role="tablist" aria-label="Negócio"></div>
+</header>
+
+<div id="semServidor" hidden>
+  <div class="card"><h2>O painel precisa do servidor ligado</h2>
+  <p class="ajuda">Abra pelo endereço que o Terminal mostra ao iniciar o escritório, por exemplo <b>http://localhost:8000/painel</b>.
+  No link do Claude (sem servidor) dá para ver o prédio 3D, mas não dá para salvar configurações.</p>
+  <a class="btn" href="index.html">Ver o prédio 3D</a></div>
+</div>
+
+<main id="app" hidden>
+  <!-- ========== ROBÔS ========== -->
+  <section id="aba-robos">
+    <div class="card">
+      <h2>Primeiros passos</h2>
+      <p class="ajuda">Faça na ordem. Cada item fica verde quando estiver pronto.</p>
+      <ul class="passos" id="passos"></ul>
+    </div>
+    <div class="card" id="cardPend" hidden>
+      <h2>Esperando você</h2>
+      <p class="ajuda">Clientes que pediram uma pessoa. Responda aqui: a mensagem vai pelo WhatsApp da empresa.</p>
+      <div id="pendLista"></div>
+    </div>
+    <div class="card">
+      <h2>Agora</h2>
+      <p class="ajuda" id="estadoIA"></p>
+      <div class="numeros" id="numeros"></div>
+      <h3>Robôs</h3>
+      <div id="robosLista"></div>
+      <div class="linha-btn"><a class="btn sec" id="ver3d" href="index.html?ws=auto">Ver o prédio 3D</a></div>
+    </div>
+    <div class="card">
+      <h2>Testar como cliente</h2>
+      <p class="ajuda">Escreva como se fosse um cliente no WhatsApp. Serve para conferir o que você mudou no cérebro.</p>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <form class="form-chat" id="formChat"><input id="txtChat" placeholder="Ex.: quanto custa?" autocomplete="off" aria-label="Mensagem de teste"><button class="btn">Enviar</button></form>
+      <div class="linha-btn"><button class="btn sec peq" id="novaConversa" type="button">Começar outra conversa</button></div>
+    </div>
+    <div class="card">
+      <h2>Últimas atividades</h2>
+      <div id="eventos" class="ajuda"></div>
+    </div>
+  </section>
+
+  <!-- ========== CÉREBRO ========== -->
+  <section id="aba-cerebro" hidden>
+    <div class="card">
+      <h2>Quem é o atendente</h2>
+      <p class="ajuda">O robô lê tudo desta página antes de responder cada cliente. Mudou algo? Toque em Salvar e ele já usa.</p>
+      <label for="cNome">Nome do negócio</label><input id="cNome">
+      <div class="duas">
+        <div><label for="cAtendente">Nome do atendente</label><input id="cAtendente" placeholder="Ex.: Bia"></div>
+        <div><label for="cTelefone">Telefone</label><input id="cTelefone" inputmode="tel"></div>
+      </div>
+      <label for="cEndereco">Endereço</label><input id="cEndereco">
+      <label for="cTom">Jeito de falar <small>(como você quer que ele converse)</small></label>
+      <textarea id="cTom" placeholder="Ex.: simpática e direta, frases curtas, no máximo um emoji"></textarea>
+    </div>
+    <div class="card">
+      <h2>Horário de funcionamento</h2>
+      <div id="cHorario"></div>
+    </div>
+    <div class="card" id="cardServicos" hidden>
+      <h2>Serviços e preços</h2>
+      <p class="ajuda">Serviço novo é oferecido por todos os profissionais.</p>
+      <div class="cab-serv"><span>Serviço</span><span>Preço (R$)</span><span>Minutos</span><span></span></div>
+      <div id="cServicos"></div>
+      <button class="btn sec peq" id="addServico" type="button">+ Adicionar serviço</button>
+    </div>
+    <div class="card" id="cardRegrasLoja" hidden>
+      <h2>Regras de venda</h2>
+      <p class="ajuda">O vendedor nunca passa destes limites.</p>
+      <div class="duas">
+        <div><label for="cDesconto">Desconto máximo (%)</label><input id="cDesconto" type="number" min="0" max="50" step="0.5" inputmode="decimal"></div>
+        <div><label for="cFreteGratis">Frete grátis acima de (R$)</label><input id="cFreteGratis" type="number" min="0" step="10" inputmode="decimal"></div>
+        <div><label for="cValidade">Validade do orçamento (dias)</label><input id="cValidade" type="number" min="1" max="60" inputmode="numeric"></div>
+        <div><label for="cPerda">Sobra para perda (%)</label><input id="cPerda" type="number" min="0" max="50" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Regras da casa</h2>
+      <p class="ajuda">Uma regra por linha. Ex.: forma de pagamento, cancelamento, troca.</p>
+      <textarea id="cPoliticas"></textarea>
+      <label for="cEspera">Se ninguém responder um cliente que pediu uma pessoa, o robô volta depois de <small>(minutos)</small></label>
+      <input id="cEspera" type="number" min="1" max="240" inputmode="numeric">
+    </div>
+    <div class="card">
+      <h2>O que o atendente sabe</h2>
+      <p class="ajuda">Escreva como se estivesse explicando para um funcionário novo: dúvidas frequentes, detalhes dos serviços,
+      promoções, o que vocês não fazem. Quanto mais completo, menos ele precisa chamar você.</p>
+      <textarea id="cConhecimento" class="grande"></textarea>
+    </div>
+    <div class="salvar-fixo"><button class="btn" id="salvarCerebro" type="button">Salvar</button></div>
+    <div id="msgCerebro"></div>
+  </section>
+
+  <!-- ========== PLANILHA ========== -->
+  <section id="aba-planilha" hidden>
+    <div class="card">
+      <h2>Como atualizar preços e estoque</h2>
+      <ol class="guia">
+        <li>Toque em <b>Baixar a atual</b> e abra no Excel, Numbers ou Google Planilhas.</li>
+        <li>Mude o que quiser. Não apague a primeira linha (os nomes das colunas).</li>
+        <li>Salve como <b>CSV</b> (no Excel: Arquivo › Salvar como › CSV).</li>
+        <li>Toque em <b>Escolher arquivo</b>. O painel confere tudo antes de colocar no ar.</li>
+      </ol>
+    </div>
+    <div class="card" data-planilha="catalogo">
+      <h2>Produtos (estoque e preços)</h2>
+      <p class="ajuda">Colunas: <b>sku</b> (código), <b>nome</b>, <b>preco</b> e, se quiser, categoria, unidade, estoque, peso_kg,
+      rendimento_m2 (quantos m² uma unidade cobre) e sinonimos (outros nomes, separados por vírgula).</p>
+      <div class="linha-btn"><a class="btn sec" data-baixar>Baixar a atual</a><label class="btn" style="margin:0">Escolher arquivo<input type="file" accept=".csv,text/csv,.txt" hidden data-arquivo></label></div>
+      <div data-resultado></div>
+    </div>
+    <div class="card" data-planilha="frete">
+      <h2>Frete por bairro</h2>
+      <p class="ajuda">Colunas: <b>bairro</b>, <b>taxa_ate_500kg</b> e, se quiser, taxa_acima_500kg (caminhão) e prazo_dias.</p>
+      <div class="linha-btn"><a class="btn sec" data-baixar>Baixar a atual</a><label class="btn" style="margin:0">Escolher arquivo<input type="file" accept=".csv,text/csv,.txt" hidden data-arquivo></label></div>
+      <div data-resultado></div>
+    </div>
+  </section>
+
+  <!-- ========== WHATSAPP ========== -->
+  <section id="aba-whatsapp" hidden>
+    <div class="card">
+      <h2>WhatsApp <span class="selo" id="waSelo">desligado</span></h2>
+      <p class="ajuda">Usa a API oficial do WhatsApp da Meta (a Meta cobra por conversa; as primeiras de cada mês costumam ser grátis).
+      Use um número que <b>não</b> esteja no aplicativo do WhatsApp do celular.</p>
+      <div id="waAvisoLocal" class="msg aviso" hidden>Este servidor está no seu computador. A Meta só entrega mensagens para um endereço
+      público com <b>https://</b> (servidor na nuvem ou um túnel). Dá para salvar e testar o token agora; o webhook fica para quando tiver o endereço.</div>
+    </div>
+    <div class="card">
+      <h2>Passo a passo</h2>
+      <ol class="guia">
+        <li>Entre em <b>developers.facebook.com</b>, crie um app do tipo <b>Empresa</b> e adicione o produto <b>WhatsApp</b>.</li>
+        <li>Em <b>WhatsApp › Configuração da API</b>, copie a <b>Identificação do número de telefone</b> e cole abaixo.</li>
+        <li>Gere um <b>token permanente</b>: Configurações do negócio › Usuários do sistema › Adicionar › Gerar token
+          (marque whatsapp_business_messaging e whatsapp_business_management). O token temporário da tela da API serve para testar, mas vence em 24 h.</li>
+        <li>Toque em <b>Salvar</b> e depois em <b>Testar</b>.</li>
+        <li>Em <b>WhatsApp › Configuração › Webhook</b>, cole o endereço e o token de verificação abaixo, toque em Verificar e salvar,
+          e assine o campo <b>messages</b>.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <label for="waId">Identificação do número de telefone <small>(só números)</small></label>
+      <input id="waId" inputmode="numeric" autocomplete="off">
+      <label for="waToken">Token de acesso <small id="waTokenAtual"></small></label>
+      <input id="waToken" type="password" autocomplete="off" placeholder="Cole aqui (fica guardado só no servidor)">
+      <label for="waSecret">Chave secreta do app <small>(opcional, recomendado: Configurações do app › Básico)</small></label>
+      <input id="waSecret" type="password" autocomplete="off">
+      <label for="waUrl">Endereço público do servidor <small>(quando tiver, ex.: https://minhaloja.com.br)</small></label>
+      <input id="waUrl" inputmode="url" placeholder="https://..." autocomplete="off">
+      <div class="linha-btn"><button class="btn" id="waSalvar" type="button">Salvar</button><button class="btn sec" id="waTestar" type="button">Testar</button></div>
+      <div id="waMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Para colar na Meta (passo 5)</h2>
+      <label for="waWebhook">URL de callback</label>
+      <div class="copiar"><input id="waWebhook" readonly><button class="btn sec peq" type="button" data-copiar="waWebhook">Copiar</button></div>
+      <label for="waVerify">Token de verificação</label>
+      <div class="copiar"><input id="waVerify" readonly placeholder="aparece depois de salvar"><button class="btn sec peq" type="button" data-copiar="waVerify">Copiar</button></div>
+      <details><summary>Desligar o WhatsApp</summary><p class="ajuda">Os robôs param de responder no WhatsApp (o simulador continua). Os dados ficam guardados.</p>
+      <button class="btn sec peq" id="waDesligar" type="button">Desligar</button></details>
+    </div>
+  </section>
+
+  <!-- ========== IA ========== -->
+  <section id="aba-ia" hidden>
+    <div class="card">
+      <h2>Inteligência dos atendentes <span class="selo" id="iaSelo">demonstração</span></h2>
+      <p class="ajuda" id="iaAgora"></p>
+      <p class="ajuda">Sem IA, os robôs respondem com um menu de opções (grátis). Com IA, conversam como uma pessoa e tiram qualquer dúvida
+      com o que está no cérebro. A mesma chave vale para todos os negócios.</p>
+      <div class="radios">
+        <label><input type="radio" name="iaProv" value="qwen"><span><b>Qwen</b>Chave do Qwen Cloud / Model Studio (Alibaba). Mais barato.</span></label>
+        <label><input type="radio" name="iaProv" value="claude"><span><b>Claude</b>Chave da API da Anthropic (console.anthropic.com).</span></label>
+        <label><input type="radio" name="iaProv" value="nenhuma"><span><b>Sem IA</b>Menu de opções, sem custo.</span></label>
+      </div>
+      <div id="iaCampos">
+        <label for="iaChave">Chave da API <small id="iaChaveAtual"></small></label>
+        <input id="iaChave" type="password" autocomplete="off" placeholder="sk-...">
+        <details id="iaAvancado"><summary>Avançado: escolher o modelo</summary>
+          <label for="iaModelo">Modelo <small>(deixe vazio para o painel escolher)</small></label><input id="iaModelo" autocomplete="off" placeholder="qwen-plus">
+        </details>
+      </div>
+      <div class="linha-btn"><button class="btn" id="iaSalvar" type="button">Salvar e testar</button></div>
+      <div id="iaMsg"></div>
+    </div>
+  </section>
+</main>
+
+<nav id="abas" hidden aria-label="Seções">
+  <button data-aba="robos" class="sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M3 13v2M21 13v2"/></svg>Robôs</button>
+  <button data-aba="cerebro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Cérebro</button>
+  <button data-aba="planilha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg>Planilha</button>
+  <button data-aba="whatsapp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/><path d="M9 10c0 3 2 5 5 5"/></svg>WhatsApp</button>
+  <button data-aba="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>IA</button>
+</nav>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const DIAS = [['seg', 'Seg'], ['ter', 'Ter'], ['qua', 'Qua'], ['qui', 'Qui'], ['sex', 'Sex'], ['sab', 'Sáb'], ['dom', 'Dom']];
+const STATUS = { livre: 'Livre', atendendo: 'Atendendo', mao: 'Chamando você' };
+let negocios = [], atual = null, estado = null, ws = null, cerebro = null, wa = null, ia = null;
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+const lembrar = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+
+async function api(caminho, corpo, metodo) {
+  const op = corpo !== undefined ? { method: metodo || 'POST', headers: { 'Content-Type': 'application/json', 'X-Painel': '1' }, body: JSON.stringify(corpo) } : {};
+  const r = await fetch(caminho, op);
+  if (r.status === 401) { location.href = '/entrar'; throw new Error('senha'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok && !('ok' in d)) throw new Error(d.erro || ('Erro ' + r.status));
+  return d;
+}
+function mensagem(el, tipo, texto, lista) {
+  el.textContent = '';
+  if (!texto) return;
+  const m = document.createElement('div'); m.className = 'msg ' + tipo; m.textContent = texto;
+  if (lista && lista.length) { const ul = document.createElement('ul'); lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.append(li); }); m.append(ul); }
+  el.append(m);
+}
+const el = (tag, props = {}, ...filhos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (k.includes('-')) e.setAttribute(k, v); else e[k] = v; }
+  e.append(...filhos); return e;
+};
+const negAtual = () => negocios.find(n => n.slug === atual);
+
+// ---------------- início ----------------
+async function iniciar() {
+  try { negocios = (await api('/api/painel/negocios')).negocios; }
+  catch (e) { if (e.message !== 'senha') $('#semServidor').hidden = false; return; }
+  if (!negocios.length) { $('#semServidor').hidden = false; $('#semServidor h2').textContent = 'Nenhum negócio ligado no servidor'; return; }
+  $('#app').hidden = false; $('#abas').hidden = false;
+  const box = $('#negocios');
+  negocios.forEach(n => box.append(el('button', { textContent: n.ramo === 'loja' ? '🧱 ' + n.nome : '✂️ ' + n.nome, onclick: () => escolher(n.slug), role: 'tab' })));
+  box.querySelectorAll('button').forEach((b, i) => b.dataset.slug = negocios[i].slug);
+  const salvo = lembrar('painel-negocio');
+  escolher(negocios.some(n => n.slug === salvo) ? salvo : negocios[0].slug);
+  irAba(lembrar('painel-aba') || 'robos');
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw-painel.js').catch(() => {});
+}
+
+async function escolher(slug) {
+  atual = slug; guardar('painel-negocio', slug);
+  const n = negAtual();
+  document.body.classList.toggle('loja', n.ramo === 'loja');
+  $$('#negocios button').forEach(b => { b.classList.toggle('sel', b.dataset.slug === slug); b.setAttribute('aria-selected', b.dataset.slug === slug); });
+  $('#sub').textContent = n.ramo === 'loja' ? 'Vendedores da loja' : 'Atendentes do salão';
+  $('[data-aba="planilha"]').hidden = n.ramo !== 'loja';
+  if (n.ramo !== 'loja' && abaAtual === 'planilha') irAba('robos');
+  $('#ver3d').href = 'index.html?ws=auto' + n.andar;
+  conectar();
+  await Promise.all([carregarCerebro(), carregarWA(), carregarIA()]);
+  desenharPassos();
+}
+
+// ---------------- abas ----------------
+let abaAtual = 'robos';
+function irAba(nome) {
+  if ($(`[data-aba="${nome}"]`)?.hidden) nome = 'robos';
+  abaAtual = nome; guardar('painel-aba', nome);
+  $$('main > section').forEach(s => s.hidden = s.id !== 'aba-' + nome);
+  $$('#abas button').forEach(b => { b.classList.toggle('sel', b.dataset.aba === nome); b.setAttribute('aria-current', b.dataset.aba === nome ? 'page' : 'false'); });
+  scrollTo(0, 0);
+}
+$$('#abas button').forEach(b => b.addEventListener('click', () => irAba(b.dataset.aba)));
+
+// ---------------- primeiros passos ----------------
+function desenharPassos() {
+  const n = negAtual(); if (!n || !cerebro) return;
+  const exemplo = /exemplo/i.test(cerebro.nome + cerebro.endereco) || /EXEMPLO/.test(cerebro.conhecimento || '');
+  const itens = [
+    { t: 'Conte ao robô sobre o seu negócio', ok: !!lembrar('cerebro-' + n.slug) || !exemplo, aba: 'cerebro' },
+    ...(n.ramo === 'loja' ? [{ t: 'Coloque sua planilha de produtos', ok: !!lembrar('planilha-' + n.slug), aba: 'planilha' }] : []),
+    { t: 'Ligue a inteligência (IA)', ok: ia && ia.modo === 'ia', aba: 'ia' },
+    { t: 'Teste como cliente (aqui embaixo)', ok: !!lembrar('testou-' + n.slug), aba: null },
+    { t: 'Conecte o WhatsApp da empresa', ok: wa && wa.ligado, aba: 'whatsapp' },
+  ];
+  const ul = $('#passos'); ul.textContent = '';
+  itens.forEach((p, i) => {
+    const li = el('li', { className: p.ok ? 'feito' : '' }, el('strong', { className: 'b', textContent: p.ok ? '✓' : String(i + 1) }), el('span', { textContent: p.t }));
+    if (p.aba) li.append(el('button', { className: 'btn sec peq', textContent: p.ok ? 'Ver' : 'Fazer', onclick: () => irAba(p.aba) }));
+    else li.append(el('button', { className: 'btn sec peq', textContent: 'Testar', onclick: () => { $('#txtChat').focus(); $('#txtChat').scrollIntoView({ block: 'center' }); } }));
+    ul.append(li);
+  });
+}
+
+// ---------------- ao vivo (WebSocket) ----------------
+function conectar() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  const slug = atual;
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/' + slug);
+  ws.onmessage = e => { if (slug === atual) { estado = JSON.parse(e.data); desenharAoVivo(); } };
+  ws.onclose = () => { if (slug === atual) setTimeout(conectar, 3000); };
+}
+function simTel() {
+  const k = 'painelTel-' + atual; let t = lembrar(k);
+  if (!t) { t = 'p' + Math.floor(Math.random() * 1e8); guardar(k, t); }
+  return t;
+}
+function desenharAoVivo() {
+  const s = estado; if (!s) return;
+  $('#estadoIA').textContent = (s.modo === 'ia' ? '🟢 IA ligada: ' + s.provedor : '⚪ Modo demonstração (menu, sem IA)') + ' · ' + (s.whatsapp ? '🟢 WhatsApp ligado' : '⚪ WhatsApp desligado (só teste)') + (s.erro_ia ? ' · ⚠️ ' + s.erro_ia : '');
+  const num = $('#numeros'); num.textContent = '';
+  (s.hud || []).forEach(h => num.append(el('div', {}, el('small', { textContent: h.rotulo }), el('b', { textContent: h.valor }), el('small', { textContent: h.sub }))));
+  const rl = $('#robosLista'); rl.textContent = '';
+  Object.values(s.robos || {}).forEach((r, i) => {
+    const nomes = (negAtual().ramo === 'loja' ? [cerebro?.atendente || 'Beto', 'Nina', 'Caio', 'Lia', 'Você'] : [cerebro?.atendente || 'Bia', 'Léo', 'Duda', 'Rafa', 'Você']);
+    rl.append(el('div', { className: 'robo' }, el('i', { className: r.status }),
+      el('div', {}, el('b', { textContent: `${nomes[i] || ''} · ${r.funcao}` }),
+        el('p', { textContent: `${STATUS[r.status] || r.status}${r.cliente ? ' ' + r.cliente : ''} · ${r.hoje} hoje${r.ultima && r.status !== 'livre' ? ' · "' + r.ultima.slice(0, 70) + '"' : ''}` }))));
+  });
+  // esperando você (não redesenha enquanto o dono digita)
+  const pl = $('#pendLista'), chave = (s.pendencias || []).map(p => p.telefone).join('|');
+  $('#cardPend').hidden = !(s.pendencias || []).length;
+  if (pl.dataset.chave !== chave) {
+    pl.dataset.chave = chave; pl.textContent = '';
+    (s.pendencias || []).forEach(p => {
+      const inp = el('input', { placeholder: 'Sua resposta para ' + p.nome });
+      const enviar = el('button', { className: 'btn peq', textContent: 'Enviar', type: 'submit' });
+      const form = el('form', { className: 'form-chat' }, inp, enviar);
+      form.onsubmit = async e => { e.preventDefault(); if (!inp.value.trim()) return; enviar.disabled = true; await api(`/api/${atual}/dono/responder`, { telefone: p.telefone, texto: inp.value.trim() }); inp.value = ''; enviar.disabled = false; };
+      const devolver = el('button', { className: 'btn sec peq', textContent: 'Devolver para o robô', type: 'button', onclick: () => api(`/api/${atual}/dono/resolver`, { telefone: p.telefone }) });
+      pl.append(el('div', { className: 'pend' }, el('b', { textContent: p.nome }), el('p', { textContent: '"' + p.ultima + '"' }), form, el('div', { className: 'linha-btn' }, devolver)));
+    });
+  }
+  const ev = $('#eventos'); ev.textContent = '';
+  (s.eventos || []).slice(0, 8).forEach(e => ev.append(el('div', { textContent: `${e.ts} · ${e.cliente || ''} · ${e.texto}`.slice(0, 140) })));
+  if (!(s.eventos || []).length) ev.textContent = 'Nada ainda hoje.';
+  desenharChat();
+}
+function textoComLinks(alvo, texto) {
+  String(texto).split(/(\S*\/orcamento\/[A-Za-z0-9_-]+)/).forEach((p, k) => {
+    if (k % 2) alvo.append(el('a', { textContent: 'abrir orçamento', href: p.slice(p.indexOf('/orcamento/')), target: '_blank', rel: 'noopener' }));
+    else alvo.append(document.createTextNode(p));
+  });
+}
+function desenharChat() {
+  const box = $('#chat'), msgs = ((estado && estado.chat_sim) || {})['sim-' + simTel()] || [];
+  const chave = atual + ':' + msgs.length; if (box.dataset.n === chave) return; box.dataset.n = chave; box.textContent = '';
+  if (!msgs.length) box.append(el('p', { className: 'ajuda', textContent: negAtual().ramo === 'loja' ? 'Ex.: "quanto fica piso para uma sala de 4 por 5?"' : 'Ex.: "oi, quanto custa corte e barba?"' }));
+  msgs.forEach(m => { const b = el('div', { className: 'bolha ' + (m.de === 'cliente' ? 'eu' : 'robo') }); textoComLinks(b, m.texto); box.append(b); });
+  box.scrollTop = box.scrollHeight;
+}
+$('#formChat').addEventListener('submit', async e => {
+  e.preventDefault();
+  const inp = $('#txtChat'), texto = inp.value.trim(); if (!texto) return;
+  inp.value = ''; const btn = e.target.querySelector('button'); btn.disabled = true;
+  const k = 'sim-' + simTel(); estado.chat_sim = estado.chat_sim || {};
+  (estado.chat_sim[k] = estado.chat_sim[k] || []).push({ de: 'cliente', texto }); desenharChat();
+  try { await api(`/api/${atual}/simulador`, { telefone: simTel(), nome: 'Teste', texto }); guardar('testou-' + atual, '1'); desenharPassos(); }
+  catch (err) { alert('Não consegui enviar: ' + err.message); }
+  btn.disabled = false; inp.focus();
+});
+$('#novaConversa').addEventListener('click', () => { guardar('painelTel-' + atual, 'p' + Math.floor(Math.random() * 1e8)); $('#chat').dataset.n = ''; desenharChat(); });
+
+// ---------------- cérebro ----------------
+async function carregarCerebro() {
+  cerebro = await api(`/api/painel/${atual}/cerebro`);
+  const c = cerebro;
+  $('#cNome').value = c.nome; $('#cAtendente').value = c.atendente; $('#cTelefone').value = c.telefone; $('#cEndereco').value = c.endereco;
+  $('#cTom').value = c.tom; $('#cPoliticas').value = (c.politicas || []).join('\n'); $('#cEspera').value = c.espera_dono_minutos; $('#cConhecimento').value = c.conhecimento;
+  const h = $('#cHorario'); h.textContent = '';
+  DIAS.forEach(([k, nome]) => {
+    const v = c.horario[k], aberto = el('input', { type: 'checkbox', checked: !!v, id: 'h-' + k });
+    const de = el('input', { type: 'time', value: v ? v[0] : '09:00', disabled: !v, 'aria-label': nome + ' abre' }), ate = el('input', { type: 'time', value: v ? v[1] : '18:00', disabled: !v, 'aria-label': nome + ' fecha' });
+    aberto.onchange = () => { de.disabled = ate.disabled = !aberto.checked; };
+    h.append(el('div', { className: 'dia' }, el('label', {}, aberto, nome), de, ate));
+    h.lastChild.dataset.dia = k;
+  });
+  const loja = c.ramo === 'loja';
+  $('#cardServicos').hidden = loja; $('#cardRegrasLoja').hidden = !loja;
+  if (loja) { $('#cDesconto').value = c.desconto_maximo_percentual; $('#cFreteGratis').value = c.frete_gratis_acima; $('#cValidade').value = c.validade_orcamento_dias; $('#cPerda').value = c.perda_padrao_percentual; }
+  else { $('#cServicos').textContent = ''; (c.servicos || []).forEach(linhaServico); }
+  mensagem($('#msgCerebro'));
+}
+function linhaServico(s = {}) {
+  const d = el('div', { className: 'serv' },
+    el('input', { value: s.nome || '', placeholder: 'Ex.: Corte', 'aria-label': 'Serviço' }),
+    el('input', { value: s.preco ?? '', type: 'number', min: 0, step: 1, inputMode: 'decimal', 'aria-label': 'Preço' }),
+    el('input', { value: s.duracao ?? 30, type: 'number', min: 10, step: 10, inputMode: 'numeric', 'aria-label': 'Minutos' }),
+    el('button', { className: 'x', type: 'button', textContent: '×', title: 'Remover', onclick: () => d.remove() }));
+  d.dataset.id = s.id || ''; $('#cServicos').append(d);
+}
+$('#addServico').addEventListener('click', () => { linhaServico(); $('#cServicos').lastChild.querySelector('input').focus(); });
+$('#salvarCerebro').addEventListener('click', async () => {
+  const b = $('#salvarCerebro'); b.disabled = true; b.textContent = 'Salvando...';
+  const horario = {};
+  $$('#cHorario .dia').forEach(d => { const [c, de, ate] = d.querySelectorAll('input'); horario[d.dataset.dia] = c.checked ? [de.value, ate.value] : null; });
+  const corpo = { nome: $('#cNome').value, atendente: $('#cAtendente').value, telefone: $('#cTelefone').value, endereco: $('#cEndereco').value,
+    tom: $('#cTom').value, politicas: $('#cPoliticas').value.split('\n'), espera_dono_minutos: $('#cEspera').value, horario, conhecimento: $('#cConhecimento').value };
+  if (cerebro.ramo === 'loja') Object.assign(corpo, { desconto_maximo_percentual: $('#cDesconto').value, frete_gratis_acima: $('#cFreteGratis').value, validade_orcamento_dias: $('#cValidade').value, perda_padrao_percentual: $('#cPerda').value });
+  else corpo.servicos = $$('#cServicos .serv').map(d => { const i = d.querySelectorAll('input'); return { id: d.dataset.id, nome: i[0].value, preco: i[1].value, duracao: i[2].value }; });
+  try {
+    const r = await api(`/api/painel/${atual}/cerebro`, corpo);
+    guardar('cerebro-' + atual, '1');
+    await carregarCerebro(); mensagem($('#msgCerebro'), 'ok', r.mensagem + ' Teste na aba Robôs.');
+    const n = negAtual(); n.nome = cerebro.nome; $(`#negocios button[data-slug="${atual}"]`).textContent = (n.ramo === 'loja' ? '🧱 ' : '✂️ ') + n.nome;
+    desenharPassos();
+  } catch (e) { mensagem($('#msgCerebro'), 'erro', 'Não salvou: ' + e.message); }
+  b.disabled = false; b.textContent = 'Salvar';
+  $('#msgCerebro').scrollIntoView({ block: 'center', behavior: 'smooth' });
+});
+
+// ---------------- planilha ----------------
+$$('[data-planilha]').forEach(card => {
+  const tipo = card.dataset.planilha, res = card.querySelector('[data-resultado]');
+  card.querySelector('[data-baixar]').addEventListener('click', () => { location.href = `/api/painel/${atual}/planilha/${tipo}`; });
+  card.querySelector('[data-arquivo]').addEventListener('change', async e => {
+    const arq = e.target.files[0]; e.target.value = ''; if (!arq) return;
+    if (/\.(xlsx?|numbers|ods)$/i.test(arq.name)) { mensagem(res, 'erro', 'Esse arquivo é do Excel/Numbers. Abra nele e salve como CSV (Arquivo › Salvar como › CSV), depois escolha o arquivo .csv.'); return; }
+    const bytes = await arq.arrayBuffer();
+    let texto; try { texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (_) { texto = new TextDecoder('windows-1252').decode(bytes); }   // Excel do Windows salva assim
+    mensagem(res, 'aviso', 'Conferindo...');
+    try {
+      const r = await api(`/api/painel/${atual}/planilha/${tipo}`, { conteudo: texto, salvar: false });
+      res.textContent = '';
+      if (!r.ok) { mensagem(res, 'erro', 'Precisa arrumar antes de colocar no ar:', r.problemas); return; }
+      const ok = el('div'); mensagem(ok, 'ok', `Tudo certo: ${r.linhas} ${tipo === 'catalogo' ? 'produtos' : 'bairros'}. Confira as primeiras linhas:`, r.avisos); res.append(ok);
+      const t = el('table'), cab = el('tr'); r.colunas.forEach(c => cab.append(el('th', { textContent: c }))); t.append(cab);
+      r.amostra.forEach(l => { const tr = el('tr'); r.colunas.forEach(c => tr.append(el('td', { textContent: l[c] || '' }))); t.append(tr); });
+      res.append(el('div', { className: 'tabela' }, t));
+      const pub = el('button', { className: 'btn', textContent: 'Colocar no ar', type: 'button' }), cancelar = el('button', { className: 'btn sec', textContent: 'Cancelar', type: 'button', onclick: () => res.textContent = '' });
+      pub.onclick = async () => {
+        pub.disabled = true;
+        const f = await api(`/api/painel/${atual}/planilha/${tipo}`, { conteudo: texto, salvar: true });
+        res.textContent = ''; mensagem(res, f.salvo ? 'ok' : 'erro', f.mensagem || 'Não consegui salvar.', f.problemas);
+        if (f.salvo && tipo === 'catalogo') { guardar('planilha-' + atual, '1'); desenharPassos(); }
+      };
+      res.append(el('div', { className: 'linha-btn' }, pub, cancelar));
+    } catch (err) { mensagem(res, 'erro', 'Não consegui conferir: ' + err.message); }
+  });
+});
+
+// ---------------- WhatsApp ----------------
+async function carregarWA() {
+  wa = await api(`/api/painel/${atual}/whatsapp`);
+  $('#waSelo').textContent = wa.ligado ? 'configurado' : 'desligado'; $('#waSelo').classList.toggle('on', wa.ligado);
+  $('#waId').value = wa.phone_number_id; $('#waToken').value = ''; $('#waSecret').value = ''; $('#waUrl').value = wa.url_publica || '';
+  $('#waTokenAtual').textContent = wa.token ? `(salvo: ${wa.token}. Deixe vazio para manter)` : '';
+  $('#waSecret').placeholder = wa.app_secret ? `salva: ${wa.app_secret}. Deixe vazio para manter` : '';
+  $('#waWebhook').value = wa.webhook; $('#waVerify').value = wa.verify_token;
+  $('#waAvisoLocal').hidden = wa.publico; mensagem($('#waMsg'));
+}
+$('#waSalvar').addEventListener('click', async () => {
+  try { const r = await api(`/api/painel/${atual}/whatsapp`, { phone_number_id: $('#waId').value, token: $('#waToken').value, app_secret: $('#waSecret').value, url_publica: $('#waUrl').value });
+    await carregarWA(); mensagem($('#waMsg'), 'ok', r.mensagem); desenharPassos(); }
+  catch (e) { mensagem($('#waMsg'), 'erro', e.message); }
+});
+$('#waTestar').addEventListener('click', async () => {
+  mensagem($('#waMsg'), 'aviso', 'Perguntando para a Meta...');
+  try { const r = await api(`/api/painel/${atual}/whatsapp/testar`, {}); mensagem($('#waMsg'), r.ok ? 'ok' : 'erro', r.mensagem); }
+  catch (e) { mensagem($('#waMsg'), 'erro', e.message); }
+});
+$('#waDesligar').addEventListener('click', async () => {
+  if (!confirm('Desligar o WhatsApp deste negócio?')) return;
+  const r = await api(`/api/painel/${atual}/whatsapp`, { desligar: true }); await carregarWA(); mensagem($('#waMsg'), 'ok', r.mensagem); desenharPassos();
+});
+$$('[data-copiar]').forEach(b => b.addEventListener('click', async () => {
+  const i = $('#' + b.dataset.copiar); if (!i.value) return;
+  try { await navigator.clipboard.writeText(i.value); } catch (_) { i.select(); document.execCommand('copy'); }
+  b.textContent = 'Copiado!'; setTimeout(() => b.textContent = 'Copiar', 1500);
+}));
+
+// ---------------- IA ----------------
+async function carregarIA() {
+  ia = await api('/api/painel/ia');
+  const ligado = ia.modo === 'ia';
+  $('#iaSelo').textContent = ligado ? 'ligada' : 'demonstração'; $('#iaSelo').classList.toggle('on', ligado);
+  $('#iaAgora').textContent = ligado ? 'Agora: ' + ia.descricao : (ia.erro ? '⚠️ ' + ia.erro : 'Agora: sem IA (menu de opções).');
+  const prov = ia.provedor || 'nenhuma';
+  const r = document.querySelector(`input[name="iaProv"][value="${prov}"]`); if (r) r.checked = true;
+  $('#iaChave').value = ''; $('#iaModelo').value = ia.modelo || '';
+  $('#iaChaveAtual').textContent = ia.chave ? `(salva: ${ia.chave}. Deixe vazio para manter)` : '';
+  campoIA();
+}
+function campoIA() { const v = document.querySelector('input[name="iaProv"]:checked')?.value; $('#iaCampos').hidden = v === 'nenhuma'; $('#iaAvancado').hidden = v !== 'qwen'; }
+$$('input[name="iaProv"]').forEach(r => r.addEventListener('change', campoIA));
+$('#iaSalvar').addEventListener('click', async () => {
+  const prov = document.querySelector('input[name="iaProv"]:checked')?.value;
+  if (!prov) { mensagem($('#iaMsg'), 'erro', 'Escolha uma opção.'); return; }
+  const b = $('#iaSalvar'); b.disabled = true; mensagem($('#iaMsg'), 'aviso', prov === 'nenhuma' ? 'Desligando...' : 'Testando a chave (pode levar uns 20 segundos)...');
+  try {
+    const r = await api('/api/painel/ia', { provedor: prov, chave: $('#iaChave').value, modelo: $('#iaModelo').value });
+    await carregarIA(); mensagem($('#iaMsg'), r.ok ? 'ok' : 'erro', r.mensagem, r.detalhes); desenharPassos();
+  } catch (e) { mensagem($('#iaMsg'), 'erro', e.message); }
+  b.disabled = false;
+});
+
+iniciar();
+</script>
+</body>
+</html>

@@ -55,6 +55,29 @@ Segurança: a página não usa HTTPS, então pela internet aberta a senha trafeg
 para abrir a página no celular fora de casa é o **Tailscale** (gratuito): instale no servidor e no celular e use
 o endereço do Tailscale; assim a porta 8000 não precisa ficar aberta para a internet.
 
+## Painel do Dono (o "aplicativo" do cliente)
+
+Com o servidor ligado, abra **http://localhost:8000/painel** (o Terminal mostra o endereço). É uma página simples, feita
+para o celular, onde o dono do negócio configura tudo sem mexer em arquivos:
+
+- **Robôs**: primeiros passos (fica verde quando cada um está pronto), números do dia, o que cada robô está fazendo,
+  **"Esperando você"** (responder um cliente que pediu uma pessoa e devolver a conversa para o robô), um chat para
+  **testar como cliente** e o botão para ver o prédio 3D.
+- **Cérebro**: nome do negócio e do atendente, jeito de falar, horário de cada dia, serviços e preços (salão), regras de
+  venda (loja: desconto máximo, frete grátis, validade, perda), regras da casa e o texto "o que o atendente sabe".
+  Salvou, o robô já responde com as informações novas (guarda a versão anterior como `.anterior`).
+- **Planilha** (loja): baixa a planilha atual, você edita no Excel e manda o CSV de volta. O painel confere antes de
+  colocar no ar: colunas que faltam, linhas sem código, preço que não é número, códigos repetidos, produtos sem estoque.
+  Aceita nomes de coluna comuns (Código, Produto, Preço, Estoque) e arquivos salvos pelo Excel do Windows.
+- **WhatsApp**: passo a passo da Meta, campos para o ID do número e o token, botão **Testar** (pergunta à Meta qual é o
+  número) e o endereço do webhook e o token de verificação prontos para copiar.
+- **IA**: escolher Qwen, Claude ou sem IA e colar a chave; o painel testa, salva no `atendimento/ia.json` e religa os
+  atendentes na hora.
+
+No celular: no Android (Chrome) aparece "Instalar app"; no iPhone (Safari) use Compartilhar › Adicionar à Tela de Início.
+A instalação como app exige o endereço com https (servidor na nuvem); pela rede de casa (http) funciona como página.
+Com `--senha`, o painel pede a mesma senha do escritório. As chaves e tokens nunca voltam para a página (só os 4 últimos caracteres).
+
 ## 2º andar: atendimento de WhatsApp para pequenos negócios
 
 O prédio tem um elevador (botões à direita, ou o endereço com `#atendimento`): no terraço ficam os robôs das

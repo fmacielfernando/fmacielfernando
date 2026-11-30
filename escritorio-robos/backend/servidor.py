@@ -701,6 +701,12 @@ if __name__ == "__main__":
                 ATENDIMENTOS.append(servico_atendimento.registrar(app, dados, autorizado, PASTA.parent / "loja", "loja"))  # 3º andar
             except Exception as erro:
                 print("Loja desligada:", erro)
+        if ATENDIMENTOS:
+            try:
+                import painel                       # Painel do Dono: /painel (cérebro, planilha, WhatsApp, IA)
+                painel.registrar_painel(app, ATENDIMENTOS)
+            except Exception as erro:
+                print("Painel do Dono desligado:", erro)
 
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")
@@ -710,7 +716,10 @@ if __name__ == "__main__":
     porta = porta_livre(args.porta, args.host)
     if porta != args.porta:
         print(f"A porta {args.porta} já está em uso por outro programa; usando a {porta}.")
-    print(f"\n  Abra no navegador:  http://localhost:{porta}/?ws=auto\n")
+    print(f"\n  Abra no navegador:  http://localhost:{porta}/?ws=auto")
+    if ATENDIMENTOS:
+        print(f"  Painel do Dono:     http://localhost:{porta}/painel")
+    print()
     if args.abrir:
         threading.Timer(1.5, webbrowser.open, [f"http://localhost:{porta}/?ws=auto"]).start()
     if args.host != "127.0.0.1":
