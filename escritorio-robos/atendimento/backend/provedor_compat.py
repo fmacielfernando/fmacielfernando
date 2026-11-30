@@ -8,6 +8,7 @@ Configuração por variáveis de ambiente (antes de iniciar o servidor):
   ATENDIMENTO_MODELO=qwen-plus         opcional (qwen-turbo é mais barato, qwen-max é o mais forte)
   ATENDIMENTO_BASE_URL=...             opcional. Padrão: endereço internacional do Model Studio.
                                        Conta da China: https://dashscope.aliyuncs.com/compatible-mode/v1
+                                       Token Plan (Qwen Cloud): https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
 
 Para outro provedor compatível: ATENDIMENTO_PROVEDOR=compat + ATENDIMENTO_BASE_URL + ATENDIMENTO_MODELO
 + ATENDIMENTO_API_KEY.
@@ -34,12 +35,50 @@ class ErroProvedor(Exception):
     """Qualquer outra falha da API (fora do ar, limite, modelo inexistente...)."""
 
 
+# endereços conhecidos do Model Studio (Alibaba Cloud): a chave só vale na região onde foi criada
+ENDERECOS_QWEN = {
+    "Token Plan do Qwen Cloud (Singapura)": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+    "internacional (Singapura)": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "China (Pequim)": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "EUA (Virgínia)": "https://dashscope-us.aliyuncs.com/compatible-mode/v1",
+}
+
+
+def testar_endereco(base_url: str, chave: str, modelo: str) -> tuple[bool, str]:
+    """Uma chamada mínima (poucos tokens) para ver se a chave funciona naquele endereço."""
+    corpo = {"model": modelo, "messages": [{"role": "user", "content": "oi"}], "max_tokens": 5}
+    req = urllib.request.Request(f"{base_url.rstrip('/')}/chat/completions", data=json.dumps(corpo).encode(),
+                                 headers={"Authorization": f"Bearer {chave}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            r.read()
+        return True, "funcionou"
+    except urllib.error.HTTPError as e:
+        return False, f"{e.code}: {e.read().decode(errors='ignore')[:160]}"
+    except Exception as e:
+        return False, f"não respondeu ({type(e).__name__})"
+
+
+def pista_da_chave(chave: str) -> str:
+    """Pelo começo da chave, de onde ela parece ser (sem mostrar a chave)."""
+    if chave.startswith("sk-or-"):
+        return ("parece ser do OpenRouter. Use: export ATENDIMENTO_PROVEDOR=compat; "
+                "export ATENDIMENTO_BASE_URL=https://openrouter.ai/api/v1; export ATENDIMENTO_API_KEY=sua-chave; "
+                "export ATENDIMENTO_MODELO=qwen/qwen-plus (confira o nome do modelo no site do OpenRouter)")
+    if chave.startswith("sk-ant-"):
+        return "parece ser uma chave da Anthropic (Claude), não do Qwen: use ANTHROPIC_API_KEY e não defina ATENDIMENTO_PROVEDOR"
+    if not chave.startswith("sk-"):
+        return "não começa com 'sk-' como as chaves do Model Studio da Alibaba: confira se copiou a chave certa (e inteira)"
+    return ""
+
+
 class ProvedorCompat:
     def __init__(self, tipo: str):
         p = PADROES[tipo]
         self.base_url = (os.environ.get("ATENDIMENTO_BASE_URL") or p["base_url"]).rstrip("/")
         self.modelo = os.environ.get("ATENDIMENTO_MODELO") or p["modelo"]
-        self.chave = next((os.environ[k] for k in p["chaves"] if os.environ.get(k)), "")
+        bruta = next((os.environ[k] for k in p["chaves"] if os.environ.get(k)), "")
+        self.chave = bruta.strip().strip('"').strip("'").strip()      # tira espaços e aspas coladas por engano
         self.nome = p["nome"]
         if not self.chave:
             raise ErroChave(f"faltou a chave ({' ou '.join(p['chaves'])})")

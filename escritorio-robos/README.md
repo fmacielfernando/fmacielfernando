@@ -96,6 +96,8 @@ A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita
   export QWEN_API_KEY=sk-...                 # chave do Model Studio da Alibaba Cloud
   export ATENDIMENTO_MODELO=qwen-plus        # opcional: qwen-turbo (mais barato) ou qwen-max (mais forte)
   # conta da região China? export ATENDIMENTO_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+  # chave do Token Plan do Qwen Cloud? export ATENDIMENTO_BASE_URL=https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
+  # chave recusada? o teste (testar_ia.py) experimenta a chave em cada endereço e diz qual usar
   ```
   As mesmas ferramentas (horários, agendar, cancelar, chamar o dono) e as mesmas regras valem para qualquer IA.
   Outro provedor compatível: `ATENDIMENTO_PROVEDOR=compat` + `ATENDIMENTO_BASE_URL` + `ATENDIMENTO_MODELO` + `ATENDIMENTO_API_KEY`.
