@@ -714,4 +714,4 @@ if __name__ == "__main__":
         except Exception:
             ip = "IP_DESTE_COMPUTADOR"
         print(f"  No celular (mesma rede Wi-Fi):  http://{ip}:{porta}/   (pede a senha)\n")
-    uvicorn.run(app, host=args.host, port=porta)
+    uvicorn.run(app, host=args.host, port=porta, loop="asyncio")   # evita o erro barulhento do uvloop ao desligar (Python 3.14)
