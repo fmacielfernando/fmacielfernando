@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radar Cripto · lista de espera</title>
+<meta name="description" content="Suportes, resistências e padrões das 20 maiores criptomoedas, calculados automaticamente. Você define os alertas e recebe no WhatsApp. Sem sinais de compra e venda.">
+<meta name="theme-color" content="#070b17">
+<meta property="og:title" content="Radar Cripto · lista de espera">
+<meta property="og:description" content="Saiba quando o preço chega onde você quer. Níveis e padrões das top 20 criptos, alertas no seu WhatsApp. Ferramenta, não recomendação.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b17;--bg2:#0b1224;--card:#0f1830;--linha:rgba(148,173,214,.16);--ink:#e8eefc;--mute:#97a6c4;--ciano:#22d3ee;--verde:#34d399;--vermelho:#f87171;--ambar:#fbbf24}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(90% 60% at 80% -10%,rgba(34,211,238,.14),transparent 60%),radial-gradient(60% 40% at 0% 30%,rgba(52,211,153,.07),transparent 60%),var(--bg)}
+a{color:var(--ciano)}
+.miolo{max-width:1080px;margin:0 auto;padding:0 20px}
+header.topo{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 18px) 0 0}
+header.topo b{font:700 19px 'Space Grotesk',sans-serif;letter-spacing:-.01em}
+header.topo .selo{margin-left:auto;font-size:12px;font-weight:600;color:var(--ciano);border:1px solid rgba(34,211,238,.4);border-radius:20px;padding:4px 10px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;padding:44px 0 30px}
+@media(max-width:880px){.hero{grid-template-columns:1fr;gap:28px;padding-top:30px}}
+h1{font:700 clamp(34px,5.2vw,54px)/1.04 'Space Grotesk',sans-serif;letter-spacing:-.03em;margin:0}
+h1 em{font-style:normal;color:var(--ciano)}
+.sub{font-size:18px;color:#c3cfe6;margin:18px 0 24px;max-width:540px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 24px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--ciano);color:#03222a}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.6;cursor:wait}
+.contador{display:inline-flex;align-items:center;gap:8px;margin-left:14px;color:var(--mute);font-size:14px}
+.contador i{width:8px;height:8px;border-radius:50%;background:var(--verde);box-shadow:0 0 0 4px rgba(52,211,153,.18)}
+.semsinal{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.semsinal span{font-size:13px;color:#c3cfe6;border:1px solid var(--linha);border-radius:20px;padding:5px 11px;background:rgba(255,255,255,.03)}
+.grafico{position:relative;background:linear-gradient(180deg,#0d1530,#0a1022);border:1px solid var(--linha);border-radius:20px;padding:14px 14px 10px;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.grafico .cab{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);padding:2px 4px 8px}
+.grafico .cab b{color:var(--ink);font:700 15px 'Space Grotesk',sans-serif}
+.grafico svg{display:block;width:100%;height:auto}
+.grafico .ilus{position:absolute;left:16px;bottom:10px;font-size:11px;color:#5f6f8f}
+.notif{position:absolute;right:-10px;bottom:-26px;width:min(300px,80%);background:#0b2a1f;border:1px solid rgba(52,211,153,.45);border-radius:16px;padding:10px 12px;font-size:13px;box-shadow:0 16px 40px rgba(0,0,0,.5);animation:entra .6s 1s both}
+.notif small{display:block;color:var(--verde);font-weight:700;font-size:11px;margin-bottom:2px}
+@media(max-width:880px){.notif{right:8px;bottom:-30px}}
+@keyframes entra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+section{padding:46px 0}
+h2{font:700 clamp(24px,3.4vw,32px)/1.15 'Space Grotesk',sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 24px;max-width:640px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.cards{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:20px}
+.card .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(34,211,238,.12);color:var(--ciano);margin-bottom:12px}
+.card b{display:block;font-size:17px;margin-bottom:6px}
+.card p{margin:0;color:var(--mute);font-size:14.5px}
+.card .tag{display:inline-block;margin-top:12px;font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px;background:rgba(52,211,153,.14);color:var(--verde)}
+.card .tag.p{background:rgba(251,191,36,.14);color:var(--ambar)}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.duas{grid-template-columns:1fr}}
+.nao{background:linear-gradient(180deg,rgba(248,113,113,.07),rgba(248,113,113,.02));border:1px solid rgba(248,113,113,.28);border-radius:18px;padding:22px}
+.nao ul,.metodo ul{margin:10px 0 0;padding:0;list-style:none}
+.nao li,.metodo li{display:flex;gap:10px;padding:7px 0;color:#d6deef}
+.nao li::before{content:'✕';color:var(--vermelho);font-weight:700}
+.metodo{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:22px}
+.metodo li::before{content:'→';color:var(--ciano);font-weight:700}
+.form{background:var(--card);border:1px solid rgba(34,211,238,.35);border-radius:22px;padding:26px;max-width:720px;margin:0 auto;box-shadow:0 0 0 6px rgba(34,211,238,.05)}
+.form h2{text-align:center}
+.form .lead{text-align:center;margin:0 auto 22px}
+label.campo{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label.campo small{color:var(--mute);font-weight:400}
+input[type=text],input[type=email],input[type=tel]{width:100%;min-height:50px;border-radius:12px;border:1px solid var(--linha);background:#0a1122;color:var(--ink);font:16px Inter,sans-serif;padding:0 14px}
+input:focus{outline:2px solid var(--ciano);outline-offset:1px}
+.linha2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.linha2{grid-template-columns:1fr}}
+fieldset{border:0;margin:16px 0 0;padding:0}
+legend{font-weight:600;font-size:14px;margin-bottom:8px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative;cursor:pointer}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--linha);background:#0a1122;font-size:14px;color:#c9d4ea;transition:border-color .12s,background .12s}
+.chips input:checked+span{border-color:var(--ciano);background:rgba(34,211,238,.12);color:var(--ink)}
+.chips input:focus-visible+span{outline:2px solid var(--ciano)}
+.aceite{display:flex;gap:10px;align-items:flex-start;margin:18px 0 4px;font-size:14px;color:#c9d4ea}
+.aceite input{width:20px;height:20px;margin-top:2px;accent-color:var(--ciano);flex:none}
+.escondido{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.erro{color:var(--vermelho);font-size:14px;min-height:20px;margin:10px 0 0}
+.enviar{width:100%;margin-top:8px}
+.obrigado{text-align:center;padding:10px 0}
+.obrigado .big{font:700 46px 'Space Grotesk',sans-serif;color:var(--verde);line-height:1}
+.obrigado p{color:#c9d4ea}
+.compart{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.btn.sec{background:transparent;border:1px solid var(--linha);color:var(--ink)}
+details{border-bottom:1px solid var(--linha);padding:14px 0}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::after{content:'+';color:var(--ciano);font-size:20px;line-height:1}
+details[open] summary::after{content:'–'}
+summary::-webkit-details-marker{display:none}
+details p{color:var(--mute);margin:10px 0 0}
+footer{border-top:1px solid var(--linha);margin-top:30px;padding:24px 0 calc(env(safe-area-inset-bottom,0px) + 30px);color:#7d8cab;font-size:13px}
+</style>
+</head>
+<body>
+<div class="miolo">
+  <header class="topo">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="#22d3ee" stroke-width="2" opacity=".5"/><circle cx="16" cy="16" r="8" fill="none" stroke="#22d3ee" stroke-width="2" opacity=".8"/><path d="M16 16 L27 9" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/><circle cx="16" cy="16" r="2.5" fill="#22d3ee"/></svg>
+    <b>Radar Cripto</b><span class="selo">Em breve</span>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Saiba quando o preço chega <em>onde você quer</em>.</h1>
+      <p class="sub">Suportes, resistências e padrões das 20 maiores criptomoedas, calculados automaticamente no diário, no semanal e no mensal. Você escolhe os níveis; o Radar avisa no seu WhatsApp.</p>
+      <a class="btn pri" href="#lista">Entrar na lista de espera</a><span class="contador" id="contador" hidden><i></i><span id="contTxt"></span></span>
+      <div class="semsinal"><span>Sem sinais de compra e venda</span><span>Sem “notas” para moedas</span><span>Não pede acesso à sua corretora</span></div>
+    </div>
+    <div class="grafico" aria-label="Ilustração: gráfico com suportes e resistências e um alerta no WhatsApp">
+      <div class="cab"><b>BTC · diário</b><span>níveis calculados automaticamente</span></div>
+      <svg viewBox="0 0 520 300" id="svgGrafico" role="img" aria-hidden="true"></svg>
+      <span class="ilus">Ilustração</span>
+      <div class="notif"><small>🔔 RADAR CRIPTO · seu alerta</small>BTC chegou em <b>US$ 64.200</b>, o suporte do diário que você marcou.</div>
+    </div>
+  </div>
+</div>
+
+<section><div class="miolo">
+  <h2>O que vai ter</h2>
+  <p class="lead">Ferramentas para você enxergar o mercado com mais clareza e parar de ficar olhando o gráfico o dia inteiro. A decisão continua sendo sua.</p>
+  <div class="cards">
+    <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18" stroke-dasharray="3 3"/></svg></div>
+      <b>Níveis automáticos</b><p>Suportes e resistências das top 20 no diário, semanal e mensal, sempre atualizados e com o método explicado.</p><span class="tag">Grátis</span></div>
+    <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18l6-6 4 4 8-9"/></svg></div>
+      <b>Padrões e tendências</b><p>Linhas de tendência e formações (triângulos, topos e fundos) identificadas e descritas, sem palpite sobre o que vem depois.</p><span class="tag">Grátis</span></div>
+    <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 21h4"/></svg></div>
+      <b>Alertas no WhatsApp</b><p>Você escolhe a moeda, o nível ou o padrão. Quando o preço chegar lá, chega uma mensagem. Nada de alerta que você não pediu.</p><span class="tag p">Plano pago</span></div>
+    <div class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/></svg></div>
+      <b>Laboratório</b><p>Monte as suas próprias regras e veja como elas teriam se saído no passado, com ganhos e perdas, e simule com dinheiro de mentira.</p><span class="tag p">Plano pago</span></div>
+  </div>
+</div></section>
+
+<section><div class="miolo duas">
+  <div class="nao">
+    <h2 style="font-size:24px">O que o Radar <u>não</u> faz</h2>
+    <ul>
+      <li>Não diz o que comprar, vender ou quando entrar.</li>
+      <li>Não dá nota, ranking ou “score” para as moedas.</li>
+      <li>Não opera por você e não pede a chave da sua corretora.</li>
+      <li>Não promete ganho. Criptomoedas são de alto risco.</li>
+    </ul>
+  </div>
+  <div class="metodo">
+    <h2 style="font-size:24px">Tudo com o método aberto</h2>
+    <ul>
+      <li>Cada nível mostra como foi calculado e em que tempo gráfico.</li>
+      <li>Os mesmos cálculos para as 20 moedas, sem escolha a dedo.</li>
+      <li>Histórico completo no laboratório, inclusive o que deu errado.</li>
+      <li>Em português, simples, no computador e no celular.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="lista"><div class="miolo">
+  <div class="form">
+    <div id="formArea">
+      <h2>Entre na lista de espera</h2>
+      <p class="lead">Quem estiver na lista recebe o convite primeiro e um preço de lançamento. Leva 1 minuto, e as perguntas ajudam a decidir o que construir.</p>
+      <form id="f" novalidate>
+        <div class="linha2">
+          <div><label class="campo" for="nome">Seu nome</label><input type="text" id="nome" autocomplete="name" required maxlength="80"></div>
+          <div><label class="campo" for="email">E-mail</label><input type="email" id="email" autocomplete="email" required maxlength="120" inputmode="email"></div>
+        </div>
+        <label class="campo" for="zap">WhatsApp <small>(opcional, para avisar do lançamento)</small></label>
+        <input type="tel" id="zap" autocomplete="tel" inputmode="tel" placeholder="(11) 99999-0000" maxlength="20">
+        <div class="escondido" aria-hidden="true"><label>Site<input type="text" id="site" tabindex="-1" autocomplete="off"></label></div>
+        <fieldset><legend>Sua experiência com cripto</legend><div class="chips">
+          <label><input type="radio" name="nivel" value="comecando"><span>Estou começando</span></label>
+          <label><input type="radio" name="nivel" value="intermediario"><span>Já opero há algum tempo</span></label>
+          <label><input type="radio" name="nivel" value="avancado"><span>Opero todo dia</span></label>
+        </div></fieldset>
+        <fieldset><legend>O que mais te interessa? <small style="font-weight:400;color:var(--mute)">(pode marcar vários)</small></legend><div class="chips">
+          <label><input type="checkbox" name="int" value="niveis"><span>Suportes e resistências</span></label>
+          <label><input type="checkbox" name="int" value="padroes"><span>Padrões e tendências</span></label>
+          <label><input type="checkbox" name="int" value="alertas"><span>Alertas no WhatsApp</span></label>
+          <label><input type="checkbox" name="int" value="laboratorio"><span>Testar minhas estratégias</span></label>
+        </div></fieldset>
+        <fieldset><legend>Quanto você pagaria por mês pelos alertas e pelo laboratório?</legend><div class="chips">
+          <label><input type="radio" name="preco" value="0"><span>Só a versão grátis</span></label>
+          <label><input type="radio" name="preco" value="29"><span>Até R$ 29</span></label>
+          <label><input type="radio" name="preco" value="49"><span>Até R$ 49</span></label>
+          <label><input type="radio" name="preco" value="79"><span>Até R$ 79</span></label>
+          <label><input type="radio" name="preco" value="99"><span>R$ 99 ou mais</span></label>
+        </div></fieldset>
+        <label class="aceite"><input type="checkbox" id="aceite"><span>Quero receber o aviso do lançamento por e-mail e, se informei, por WhatsApp. Posso sair da lista quando quiser.</span></label>
+        <p class="erro" id="erro" role="alert"></p>
+        <button class="btn pri enviar" id="enviar" type="submit">Quero entrar na lista</button>
+      </form>
+    </div>
+    <div id="obrigado" class="obrigado" hidden>
+      <div class="big" id="posicao"></div>
+      <h2 style="margin-top:10px">Você está na lista!</h2>
+      <p id="obrigadoTxt">Vamos te avisar assim que o Radar abrir. Se conhecer alguém que vive olhando gráfico, manda para ele:</p>
+      <div class="compart">
+        <a class="btn pri" id="zapComp" target="_blank" rel="noopener">Compartilhar no WhatsApp</a>
+        <button class="btn sec" id="copiar" type="button">Copiar link</button>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="miolo" style="max-width:760px">
+  <h2>Perguntas</h2>
+  <details><summary>Quando lança?</summary><p>Estamos medindo o interesse. Se a lista crescer, a primeira versão (níveis e alertas) sai em algumas semanas, e quem está na lista entra primeiro.</p></details>
+  <details><summary>Quanto vai custar?</summary><p>Os níveis e padrões terão uma versão grátis. Os alertas no WhatsApp e o laboratório serão pagos; o preço vai considerar as respostas da lista, e quem entrar agora terá condição de lançamento.</p></details>
+  <details><summary>Isso é recomendação de investimento?</summary><p>Não. O Radar mostra informações calculadas a partir dos preços, com o método aberto, e avisa quando acontece o que <b>você</b> pediu. Não indica compra ou venda, não dá notas para moedas e não promete ganhos. A decisão e o risco são sempre seus.</p></details>
+  <details><summary>Quais moedas?</summary><p>As 20 maiores por valor de mercado, sem as moedas atreladas ao dólar (stablecoins). A lista é revista periodicamente pelo mesmo critério.</p></details>
+  <details><summary>O que vocês fazem com os meus dados?</summary><p>Usamos o nome, o e-mail e o WhatsApp só para avisar do lançamento, e as respostas só para decidir o que construir. Não vendemos nem passamos para ninguém. Para sair da lista ou apagar os seus dados, é só responder qualquer mensagem nossa pedindo.</p></details>
+</div></section>
+
+<footer><div class="miolo">
+  <p><b>Radar Cripto</b> é uma ferramenta de informação. O conteúdo não é recomendação de investimento, oferta ou análise personalizada. Criptoativos são de alto risco e podem perder valor rapidamente; resultados passados não garantem resultados futuros.</p>
+</div></footer>
+
+<script>
+const $ = s => document.querySelector(s);
+// ---------- gráfico ilustrativo (velas, suportes, resistências e linha de tendência) ----------
+(() => {
+  const svg = $('#svgGrafico'), ns = 'http://www.w3.org/2000/svg', W = 520, H = 300;
+  const add = (tag, at) => { const e = document.createElementNS(ns, tag); for (const k in at) e.setAttribute(k, at[k]); svg.append(e); return e; };
+  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const velas = []; let p = 61000;
+  for (let i = 0; i < 46; i++) {
+    const alvo = i < 14 ? 64200 + (i % 5) * 600 : i < 30 ? 66500 + Math.sin(i / 2) * 1500 : 64800 + (i - 30) * 220;
+    const o = p, c = o + (alvo - o) * .45 + (r() - .5) * 1400;
+    velas.push({ o, c, h: Math.max(o, c) + r() * 700, l: Math.min(o, c) - r() * 700 }); p = c;
+  }
+  const min = 60500, max = 69800, y = v => H - 18 - (v - min) / (max - min) * (H - 40);
+  [[68400, 'Resistência', '#f87171'], [64200, 'Suporte', '#34d399'], [61800, 'Suporte (semanal)', '#34d399']].forEach(([v, t, cor]) => {
+    add('line', { x1: 0, x2: W, y1: y(v), y2: y(v), stroke: cor, 'stroke-width': 1.4, 'stroke-dasharray': '6 5', opacity: .85 });
+    const tx = add('text', { x: W - 6, y: y(v) - 6, fill: cor, 'font-size': 12, 'text-anchor': 'end', 'font-family': 'Inter,sans-serif', 'font-weight': 600 }); tx.textContent = `${t} · ${v.toLocaleString('pt-BR')}`;
+  });
+  const dx = (W - 30) / velas.length;
+  velas.forEach((v, i) => {
+    const x = 8 + i * dx, cor = v.c >= v.o ? '#34d399' : '#f87171';
+    add('line', { x1: x + dx * .35, x2: x + dx * .35, y1: y(v.h), y2: y(v.l), stroke: cor, 'stroke-width': 1.2 });
+    add('rect', { x, y: y(Math.max(v.o, v.c)), width: dx * .7, height: Math.max(2, Math.abs(y(v.o) - y(v.c))), fill: cor, rx: 1.5 });
+  });
+  add('line', { x1: 8 + 30 * dx, y1: y(64300), x2: 8 + 45 * dx, y2: y(67600), stroke: '#22d3ee', 'stroke-width': 2, opacity: .9 });
+  const t = add('text', { x: 8 + 31 * dx, y: y(64300) + 18, fill: '#22d3ee', 'font-size': 12, 'font-family': 'Inter,sans-serif', 'font-weight': 600 }); t.textContent = 'Linha de tendência';
+})();
+
+// ---------- contador ----------
+fetch('/api/radar/contagem').then(r => r.json()).then(d => { if (d.total >= 10) { $('#contTxt').textContent = `${d.total} pessoas já entraram`; $('#contador').hidden = false; } }).catch(() => {});
+
+// ---------- formulário ----------
+const q = new URLSearchParams(location.search), origem = q.get('origem') || q.get('utm_source') || (document.referrer ? new URL(document.referrer).hostname : '');
+$('#f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const erro = $('#erro'); erro.textContent = '';
+  const corpo = {
+    nome: $('#nome').value, email: $('#email').value, whatsapp: $('#zap').value, site: $('#site').value, aceite: $('#aceite').checked, origem,
+    nivel: (document.querySelector('[name=nivel]:checked') || {}).value || '', preco: (document.querySelector('[name=preco]:checked') || {}).value || '',
+    interesses: [...document.querySelectorAll('[name=int]:checked')].map(x => x.value),
+  };
+  if (!corpo.nome.trim()) { erro.textContent = 'Escreva o seu nome.'; $('#nome').focus(); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(corpo.email.trim())) { erro.textContent = 'Confira o e-mail.'; $('#email').focus(); return; }
+  if (!corpo.aceite) { erro.textContent = 'Marque a caixinha para podermos te avisar do lançamento.'; return; }
+  const bt = $('#enviar'); bt.disabled = true; bt.textContent = 'Enviando...';
+  try {
+    const r = await fetch('/api/radar/lista', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.erro || 'Não consegui enviar. Tente de novo.');
+    $('#formArea').hidden = true; $('#obrigado').hidden = false;
+    $('#posicao').textContent = d.novo ? `#${d.total}` : '✓';
+    if (!d.novo) $('#obrigadoTxt').textContent = 'Você já estava na lista: atualizamos as suas respostas. Se conhecer alguém que vive olhando gráfico, manda para ele:';
+    $('#obrigado').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (err) { erro.textContent = err.message; bt.disabled = false; bt.textContent = 'Quero entrar na lista'; }
+});
+const linkComp = location.origin + location.pathname + '?origem=indicacao';
+$('#zapComp').href = 'https://wa.me/?text=' + encodeURIComponent('Olha isso: alertas de suporte e resistência das top 20 criptos no WhatsApp, sem sinal de compra e venda. Entrei na lista de espera: ' + linkComp);
+$('#copiar').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(linkComp); } catch (_) {}
+  $('#copiar').textContent = 'Link copiado!'; setTimeout(() => $('#copiar').textContent = 'Copiar link', 1600);
+});
+</script>
+</body>
+</html>

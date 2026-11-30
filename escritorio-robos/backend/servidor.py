@@ -209,7 +209,8 @@ button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a13
 @app.middleware("http")
 async def exigir_senha(request: Request, call_next):
     caminho = request.url.path
-    livre = (caminho in ("/entrar", "/privacidade", "/inicio.html", "/inicio-3d.jpg", "/icone-192.png", "/api/quem-sou")
+    livre = (caminho in ("/entrar", "/privacidade", "/inicio.html", "/inicio-3d.jpg", "/icone-192.png", "/api/quem-sou",
+                         "/radar", "/api/radar/lista", "/api/radar/contagem")
              or (caminho == "/" and "ws" not in request.query_params)                                # página inicial
              or caminho.startswith(("/webhook/", "/orcamento/"))       # Meta e clientes
              or (DEMOS and (caminho in ("/demo", "/demo/", "/icone-192.png") or caminho.startswith("/modelos/")
@@ -973,6 +974,13 @@ if __name__ == "__main__":
                 whatsapp_meta.registrar_rotas(app)
             except Exception as erro:
                 print("Painel do Dono desligado:", erro)
+
+    try:                                            # lista de espera do Radar Cripto (página pública /radar)
+        import radar
+        radar.registrar(app, Path(DADOS) if DADOS else Path(os.path.dirname(os.path.abspath(args.banco))), PASTA.parent,
+                        lambda r: bool(getattr(r.state, "admin", False)))
+    except Exception as erro:
+        print("Lista do Radar desligada:", erro)
 
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")

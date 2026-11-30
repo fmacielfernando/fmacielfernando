@@ -107,6 +107,13 @@ dialog::backdrop{background:rgba(10,14,25,.55)}
       <div class="card"><h2>Por que cancelaram</h2><div id="motivos" class="ajuda"></div></div>
       <div class="card"><h2>Últimos acontecimentos</h2><ul class="lista-ev" id="eventos"></ul></div>
     </div>
+    <div class="card" id="radarCard">
+      <h2>Lista de espera · Radar Cripto</h2>
+      <p class="ajuda">Página pública: <a id="radarLink" href="/radar" target="_blank" rel="noopener">/radar</a> · meta: 100 pessoas em 30 a 60 dias.
+        Para saber de onde vieram, divulgue com <code>/radar?origem=instagram</code> (ou grupo, youtube...).</p>
+      <div id="radarResumo" class="ajuda">Carregando...</div>
+      <div class="linha-btn"><a class="btn sec" href="/api/admin/radar.csv" download>Baixar planilha</a></div>
+    </div>
   </section>
 
   <!-- CLIENTES -->
@@ -497,6 +504,23 @@ $('#salvarConfig').addEventListener('click', async () => {
   catch (e) { msg($('#msgConfig'), 'erro', e.message); }
 });
 
+async function carregarRadar() {
+  let d; try { d = await api('/api/admin/radar'); } catch (_) { $('#radarCard').hidden = true; return; }
+  const box = $('#radarResumo'); box.textContent = '';
+  const barra = (titulo, obj) => {
+    const tot = Math.max(1, Object.values(obj).reduce((a, b) => Math.max(a, b), 0));
+    const bloco = el('div', { style: 'margin-top:12px' }, el('b', { textContent: titulo, style: 'display:block;color:var(--ink);margin-bottom:4px' }));
+    Object.entries(obj).forEach(([k, v]) => bloco.append(el('div', { style: 'display:grid;grid-template-columns:200px 1fr 34px;gap:8px;align-items:center;margin:3px 0' },
+      el('span', { textContent: k }), el('span', { style: `height:10px;border-radius:6px;background:var(--cor);width:${Math.round(v / tot * 100)}%;min-width:${v ? 4 : 0}px` }), el('span', { textContent: v, className: 'n' }))));
+    return bloco;
+  };
+  box.append(el('div', { className: 'kpis', style: 'margin:8px 0 0' },
+    el('div', { className: 'kpi' }, el('small', { textContent: 'Na lista' }), el('b', { textContent: d.total })),
+    el('div', { className: 'kpi' }, el('small', { textContent: 'Últimos 7 dias' }), el('b', { textContent: d.ultimos7 })),
+    el('div', { className: 'kpi' }, el('small', { textContent: 'Pagariam (R$ 29+)' }), el('b', { textContent: d.total ? Math.round(d.pagariam / d.total * 100) + '%' : '—' }))));
+  if (d.total) box.append(barra('Quanto pagariam', d.precos), barra('O que interessa', d.interesses), barra('Experiência', d.niveis));
+}
+carregarRadar();
 carregarResumo().catch(e => { document.body.append(el('div', { className: 'msg erro', style: 'margin:16px', textContent: 'Não consegui carregar: ' + e.message })); });
 </script>
 </body>

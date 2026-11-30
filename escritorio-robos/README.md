@@ -168,6 +168,14 @@ Cada visitante só vê a própria conversa. Para não gastar demais a IA: até 2
 por hora, e 400 por dia no total (`ESCRITORIO_DEMO_LIMITE`). O botão "Quero isso no meu negócio" aparece quando
 `ESCRITORIO_DEMO_CONTATO` tem um link (ex.: o seu WhatsApp). Para desligar: `--sem-demo`.
 
+## Lista de espera do Radar Cripto (/radar)
+
+Página pública para medir o interesse antes de construir o produto de cripto: `https://SEU-DOMINIO/radar`.
+Quem entra deixa nome, e-mail, WhatsApp (opcional), experiência, o que interessa e quanto pagaria. O resumo e a
+planilha ficam em **Admin › Resumo › Lista de espera · Radar Cripto**. Divulgue com `/radar?origem=instagram`
+(ou grupo, youtube...) para saber de onde veio cada pessoa. Os dados ficam em `radar_lista.db` (entra na cópia de
+segurança). A página fala em ferramenta, não em recomendação: nada de sinais, notas ou operar pela pessoa.
+
 ## Botão "Conectar WhatsApp" (cada cliente liga o próprio número sozinho)
 
 Com o botão, o cliente não mexe em token nem em configuração: no Painel › WhatsApp ele toca em **Conectar WhatsApp**,

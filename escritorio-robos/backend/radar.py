@@ -1,0 +1,134 @@
+"""
+Lista de espera do Radar Cripto (teste de interesse antes de construir o produto).
+
+  GET  /radar                    página pública
+  POST /api/radar/lista          {nome, email, whatsapp, nivel, interesses[], preco, origem, aceite}
+  GET  /api/radar/contagem       {total} (a página mostra quantos já entraram)
+  GET  /api/admin/radar          lista e resumo (só administrador)
+  GET  /api/admin/radar.csv      planilha (só administrador)
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import sqlite3
+import threading
+import time
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+
+NIVEIS = {"comecando": "Estou começando", "intermediario": "Já opero há algum tempo", "avancado": "Opero todo dia"}
+INTERESSES = {"niveis": "Suportes e resistências", "padroes": "Padrões e tendências", "alertas": "Alertas no WhatsApp", "laboratorio": "Testar minhas estratégias"}
+PRECOS = {"0": "Só usaria a versão grátis", "29": "Até R$ 29/mês", "49": "Até R$ 49/mês", "79": "Até R$ 79/mês", "99": "R$ 99/mês ou mais"}
+
+
+class Lista:
+    def __init__(self, arquivo: Path):
+        self.arq = str(arquivo)
+        self.trava = threading.Lock()
+        with self._con() as c:
+            c.execute("""CREATE TABLE IF NOT EXISTS radar_lista (id INTEGER PRIMARY KEY, criado TEXT, atualizado TEXT, nome TEXT,
+                         email TEXT UNIQUE, whatsapp TEXT, nivel TEXT, interesses TEXT, preco TEXT, origem TEXT)""")
+
+    def _con(self):
+        c = sqlite3.connect(self.arq, timeout=10)
+        c.row_factory = sqlite3.Row
+        return c
+
+    def guardar(self, d: dict) -> bool:
+        agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with self.trava, self._con() as c:
+            ja = c.execute("SELECT id FROM radar_lista WHERE email=?", (d["email"],)).fetchone()
+            if ja:
+                c.execute("UPDATE radar_lista SET atualizado=?, nome=?, whatsapp=COALESCE(NULLIF(?, ''), whatsapp), nivel=COALESCE(NULLIF(?, ''), nivel), "
+                          "interesses=COALESCE(NULLIF(?, ''), interesses), preco=COALESCE(NULLIF(?, ''), preco) WHERE id=?",
+                          (agora, d["nome"], d["whatsapp"], d["nivel"], d["interesses"], d["preco"], ja["id"]))
+                return False
+            c.execute("INSERT INTO radar_lista (criado, atualizado, nome, email, whatsapp, nivel, interesses, preco, origem) VALUES (?,?,?,?,?,?,?,?,?)",
+                      (agora, agora, d["nome"], d["email"], d["whatsapp"], d["nivel"], d["interesses"], d["preco"], d["origem"]))
+            return True
+
+    def total(self) -> int:
+        with self._con() as c:
+            return c.execute("SELECT COUNT(*) FROM radar_lista").fetchone()[0]
+
+    def todos(self) -> list[dict]:
+        with self._con() as c:
+            return [dict(r) for r in c.execute("SELECT * FROM radar_lista ORDER BY id DESC")]
+
+
+def registrar(app: FastAPI, pasta: Path, raiz: Path, eh_admin):
+    lista = Lista(pasta / "radar_lista.db")
+    tentativas: dict[str, list[float]] = defaultdict(list)
+
+    @app.get("/radar")
+    async def pagina():
+        return FileResponse(raiz / "radar.html", media_type="text/html")
+
+    @app.get("/api/radar/contagem")
+    async def contagem():
+        return {"total": lista.total()}
+
+    @app.post("/api/radar/lista")
+    async def entrar(request: Request):
+        ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "?")
+        agora = time.time()
+        tentativas[ip] = [t for t in tentativas[ip] if agora - t < 600]
+        if len(tentativas[ip]) >= 6:
+            return JSONResponse({"erro": "Muitas tentativas. Tente de novo em alguns minutos."}, status_code=429)
+        tentativas[ip].append(agora)
+        try:
+            d = await request.json()
+        except Exception:
+            return JSONResponse({"erro": "Pedido inválido."}, status_code=400)
+        if str(d.get("site", "")).strip():                 # campo escondido: robôs de spam preenchem, pessoas não
+            return {"ok": True, "novo": True, "total": lista.total()}
+        nome = re.sub(r"\s+", " ", str(d.get("nome", ""))).strip()[:80]
+        email = str(d.get("email", "")).strip().lower()[:120]
+        zap = re.sub(r"\D", "", str(d.get("whatsapp", "")))[:15]
+        if not nome or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]{2,}", email):
+            return JSONResponse({"erro": "Preencha o seu nome e um e-mail válido."}, status_code=400)
+        if zap and len(zap) < 10:
+            return JSONResponse({"erro": "Confira o WhatsApp: DDD + número."}, status_code=400)
+        if not d.get("aceite"):
+            return JSONResponse({"erro": "Marque que concorda em receber o aviso do lançamento."}, status_code=400)
+        nivel = str(d.get("nivel", "")) if str(d.get("nivel", "")) in NIVEIS else ""
+        interesses = ",".join(i for i in (d.get("interesses") or []) if i in INTERESSES)
+        preco = str(d.get("preco", "")) if str(d.get("preco", "")) in PRECOS else ""
+        origem = re.sub(r"[^\w\-. ]", "", str(d.get("origem", "")))[:40]
+        novo = lista.guardar({"nome": nome, "email": email, "whatsapp": zap, "nivel": nivel, "interesses": interesses, "preco": preco, "origem": origem})
+        return {"ok": True, "novo": novo, "total": lista.total()}
+
+    def resumo(pessoas: list[dict]) -> dict:
+        conta = lambda chave, opcoes, multi=False: {rot: sum(1 for p in pessoas if (k in (p[chave] or "").split(",") if multi else p[chave] == k))
+                                                    for k, rot in opcoes.items()}
+        return {"total": len(pessoas), "niveis": conta("nivel", NIVEIS), "interesses": conta("interesses", INTERESSES, True),
+                "precos": conta("preco", PRECOS),
+                "pagariam": sum(1 for p in pessoas if p["preco"] in ("29", "49", "79", "99")),
+                "ultimos7": sum(1 for p in pessoas if p["criado"] >= datetime.fromtimestamp(time.time() - 7 * 86400).strftime("%Y-%m-%d"))}
+
+    @app.get("/api/admin/radar")
+    async def admin_lista(request: Request):
+        if not eh_admin(request):
+            return JSONResponse({"erro": "só o administrador"}, status_code=403)
+        pessoas = lista.todos()
+        return {**resumo(pessoas), "pessoas": [{**p, "interesses": [INTERESSES.get(i, i) for i in (p["interesses"] or "").split(",") if i],
+                                                "nivel": NIVEIS.get(p["nivel"], ""), "preco": PRECOS.get(p["preco"], "")} for p in pessoas[:200]]}
+
+    @app.get("/api/admin/radar.csv")
+    async def admin_csv(request: Request):
+        if not eh_admin(request):
+            return JSONResponse({"erro": "só o administrador"}, status_code=403)
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(["Entrou em", "Nome", "E-mail", "WhatsApp", "Experiência", "Interesses", "Pagaria", "Origem"])
+        for p in lista.todos():
+            w.writerow([p["criado"], p["nome"], p["email"], p["whatsapp"], NIVEIS.get(p["nivel"], ""),
+                        " / ".join(INTERESSES.get(i, i) for i in (p["interesses"] or "").split(",") if i), PRECOS.get(p["preco"], ""), p["origem"]])
+        return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": "attachment; filename=lista-radar-cripto.csv"})
