@@ -86,6 +86,11 @@ A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita
   edite e reinicie o servidor. (`chamar_dono_na_primeira_vez: true` no `negocio.json` volta ao jeito antigo.)
 - **Os dados do negócio** (serviços, preços, profissionais, horários, regras e tom de voz) ficam em
   `atendimento/negocio.json`: para outro cliente, é só editar esse arquivo.
+- **Ligar a IA (jeito mais fácil)**: rode uma vez `.venv/bin/python atendimento/backend/configurar_ia.py`.
+  Ele pergunta se é Qwen ou Claude, pede a chave sem mostrá-la, testa a chave em todos os endereços conhecidos
+  (Token Plan do Qwen Cloud, internacional, China, EUA) e salva em `atendimento/ia.json` (só no seu computador,
+  fora do GitHub). Depois é só `bash iniciar.command`, sem `export`. As variáveis de ambiente abaixo, se definidas,
+  têm prioridade sobre o arquivo.
 - **Com IA**: defina a chave da API da Anthropic antes de iniciar (`export ANTHROPIC_API_KEY=...`).
   Usa o Claude Opus 5.5 com esforço baixo (conversa rápida), cache do texto fixo e plano B automático se o modelo
   recusar uma mensagem. Para trocar de modelo: `export ATENDIMENTO_MODELO=claude-haiku-5-5` (bem mais barato).

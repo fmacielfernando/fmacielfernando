@@ -154,21 +154,24 @@ class Atendente:
         self.compat = None                     # Qwen ou outra API no formato da OpenAI
         self.erro_ia = None                    # problema ao ligar a IA (ex.: chave recusada)
         self.ultimo_erro = None                # último erro numa conversa: {"hora", "texto"}
-        provedor = os.environ.get("ATENDIMENTO_PROVEDOR", "").strip().lower()
+        from provedor_compat import ler_config_ia
+        cfg = ler_config_ia() if usar_ia is not False else {}
+        provedor = (os.environ.get("ATENDIMENTO_PROVEDOR") or cfg.get("provedor") or "").strip().lower()
         if provedor in ("qwen", "compat") and usar_ia is not False:
             from provedor_compat import ErroChave, ErroProvedor, ProvedorCompat
             try:
-                self.compat = ProvedorCompat(provedor)
+                self.compat = ProvedorCompat(provedor, cfg)
             except (ErroChave, ErroProvedor) as erro:
                 self.erro_ia = f"{provedor}: {erro}; usando o modo demonstração."
             usar_ia = False
+        chave_claude = cfg.get("chave") if provedor == "claude" else None
         if usar_ia is None:
-            usar_ia = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+            usar_ia = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or chave_claude)
         if usar_ia:
             try:
                 import anthropic
                 self.anthropic = anthropic
-                self.cliente = anthropic.Anthropic()
+                self.cliente = anthropic.Anthropic(api_key=chave_claude) if chave_claude and not os.environ.get("ANTHROPIC_API_KEY") else anthropic.Anthropic()
             except Exception as erro:
                 self.erro_ia = f"IA indisponível ({erro}); usando o modo demonstração."
         self.sistema = instrucoes(neg)
@@ -180,7 +183,7 @@ class Atendente:
     @property
     def provedor(self) -> str:
         if self.compat:
-            return self.compat.descricao
+            return f"{self.compat.descricao} em {self.compat.host}"
         return f"Claude ({MODELO})" if self.cliente else "sem IA"
 
     # ---------------- entrada única ----------------

@@ -72,12 +72,26 @@ def pista_da_chave(chave: str) -> str:
     return ""
 
 
+ARQUIVO_IA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ia.json")
+
+
+def ler_config_ia() -> dict:
+    """atendimento/ia.json, criado por configurar_ia.py (as variáveis de ambiente, se existirem, têm prioridade)."""
+    try:
+        with open(ARQUIVO_IA, encoding="utf-8") as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 class ProvedorCompat:
-    def __init__(self, tipo: str):
+    def __init__(self, tipo: str, config: dict | None = None):
         p = PADROES[tipo]
-        self.base_url = (os.environ.get("ATENDIMENTO_BASE_URL") or p["base_url"]).rstrip("/")
-        self.modelo = os.environ.get("ATENDIMENTO_MODELO") or p["modelo"]
-        bruta = next((os.environ[k] for k in p["chaves"] if os.environ.get(k)), "")
+        c = config or {}
+        self.base_url = (os.environ.get("ATENDIMENTO_BASE_URL") or c.get("base_url") or p["base_url"]).rstrip("/")
+        self.modelo = os.environ.get("ATENDIMENTO_MODELO") or c.get("modelo") or p["modelo"]
+        bruta = next((os.environ[k] for k in p["chaves"] if os.environ.get(k)), "") or c.get("chave", "")
         self.chave = bruta.strip().strip('"').strip("'").strip()      # tira espaços e aspas coladas por engano
         self.nome = p["nome"]
         if not self.chave:
@@ -88,6 +102,10 @@ class ProvedorCompat:
     @property
     def descricao(self) -> str:
         return f"{self.nome} ({self.modelo})"
+
+    @property
+    def host(self) -> str:
+        return self.base_url.split("//")[-1].split("/")[0]
 
     @staticmethod
     def ferramentas(ferramentas_claude: list) -> list:
