@@ -27,9 +27,11 @@ import asyncio
 import json
 import random
 import re
+import socket
 import urllib.request
 import time
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -51,7 +53,15 @@ ROBOS = [
 SALDO_INICIAL_SIM = 10000.0
 PASTA = Path(__file__).resolve().parent
 
-app = FastAPI()
+@asynccontextmanager
+async def ciclo_de_vida(_app):
+    tarefa = asyncio.create_task(laco()) if fonte is not None else None
+    yield
+    if tarefa:
+        tarefa.cancel()
+
+
+app = FastAPI(lifespan=ciclo_de_vida)
 clientes: set[WebSocket] = set()
 banco: Banco | None = None
 fonte = None
@@ -248,6 +258,18 @@ async def laco():
         await asyncio.sleep(1)
 
 
+def porta_livre(inicial: int) -> int:
+    """Devolve a primeira porta livre a partir de `inicial` (tenta 20 seguidas)."""
+    for porta in range(inicial, inicial + 20):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", porta))
+                return porta
+            except OSError:
+                continue
+    raise SystemExit(f"Nenhuma porta livre entre {inicial} e {inicial + 19}. Use --porta com outro número.")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modo", choices=["sim", "mt5"], default="sim")
@@ -257,11 +279,10 @@ if __name__ == "__main__":
     banco = Banco(args.banco)
     fonte = FonteMT5(banco) if args.modo == "mt5" else FonteSimulada(banco)
 
-    @app.on_event("startup")
-    async def iniciar():
-        asyncio.create_task(laco())
-
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")
-    print(f"Abra http://localhost:{args.porta}/?ws=auto")
-    uvicorn.run(app, host="127.0.0.1", port=args.porta)
+    porta = porta_livre(args.porta)
+    if porta != args.porta:
+        print(f"A porta {args.porta} já está em uso por outro programa; usando a {porta}.")
+    print(f"\n  Abra no navegador:  http://localhost:{porta}/?ws=auto\n")
+    uvicorn.run(app, host="127.0.0.1", port=porta)

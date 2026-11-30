@@ -32,7 +32,8 @@ No botão **Canal da TV** (canto inferior direito):
 - **Vídeo do aparelho**: escolhe um vídeo do computador ou da galeria do celular. Funciona em qualquer lugar.
 
 O YouTube **só funciona com a página servida por http** (ele recusa tocar em páginas abertas com dois cliques, `file://`).
-Para isso use o próprio servidor, `python backend/servidor.py`, e abra `http://localhost:8000/?ws=auto`.
+Para isso use o próprio servidor, `python backend/servidor.py`, e abra o endereço que ele mostra (normalmente `http://localhost:8000/?ws=auto`).
+Se a porta 8000 já estiver ocupada por outro programa, o servidor usa a próxima livre (8001, 8002…) e avisa qual é; para escolher, use `--porta 8080`.
 Ou, sem backend, rode `python -m http.server 8000` dentro de `escritorio-robos/`.
 Alguns visualizadores, como o link de prévia do Claude, bloqueiam iframes; ali use "Vídeo do aparelho".
 
