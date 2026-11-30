@@ -22,6 +22,7 @@ import os
 import sys
 import time
 import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -164,6 +165,24 @@ class Servico:
             except Exception:
                 self.clientes.discard(ws)
 
+    def dono_demorou(self):
+        """Ninguém respondeu em N minutos? O robô volta, pede desculpas e continua o atendimento."""
+        limite = self.neg.get("espera_dono_minutos", 10)
+        agora = self.ag.agora()
+        for p in self._pausadas():
+            with self.ag.trava:
+                ultimo = self.ag.con.execute(
+                    "SELECT ts, tipo FROM eventos WHERE telefone = ? AND tipo IN ('chamou_humano', 'dono_respondeu') ORDER BY id DESC LIMIT 1",
+                    (p["telefone"],)).fetchone()
+            if not ultimo or ultimo["tipo"] != "chamou_humano":
+                continue                       # o dono já respondeu: a conversa fica com ele até ele devolver
+            if agora - datetime.strptime(ultimo["ts"], "%Y-%m-%d %H:%M:%S") >= timedelta(minutes=limite):
+                self.at.devolver_ao_robo(p["telefone"])
+                txt = "Desculpe a demora! A equipe não conseguiu responder agora. Posso continuar te ajudando por aqui?"
+                self.enviar(p["telefone"], txt)
+                self._aviso("recepcao", "resposta", p["telefone"], p["nome"], txt)
+                self.ag.evento("humano", "resolvido", p["telefone"], p["nome"], f"Ninguém respondeu em {limite} min: voltou para o robô.")
+
     async def laco(self):
         ultimo_lembrete = 0.0
         while True:
@@ -171,6 +190,7 @@ class Servico:
                 if time.time() - ultimo_lembrete > 60:
                     ultimo_lembrete = time.time()
                     await asyncio.to_thread(self.lembretes)
+                    await asyncio.to_thread(self.dono_demorou)
                 if self.clientes:
                     await self.transmitir()
             except Exception as erro:
@@ -228,7 +248,7 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado) -> Servico:
     @app.post("/api/atendimento/dono/resolver")
     async def dono_resolver(request: Request):
         d = await request.json()
-        s.ag.pausar(str(d.get("telefone", "")), False)
+        s.at.devolver_ao_robo(str(d.get("telefone", "")))
         s.ag.evento("humano", "resolvido", str(d.get("telefone", "")), None, "Conversa devolvida para o robô.")
         await s.transmitir()
         return {"ok": True}

@@ -5,28 +5,101 @@
   "telefone": "(11) 5555-0123",
   "horario": {
     "seg": null,
-    "ter": ["09:00", "19:00"],
-    "qua": ["09:00", "19:00"],
-    "qui": ["09:00", "20:00"],
-    "sex": ["09:00", "20:00"],
-    "sab": ["08:00", "17:00"],
+    "ter": [
+      "09:00",
+      "19:00"
+    ],
+    "qua": [
+      "09:00",
+      "19:00"
+    ],
+    "qui": [
+      "09:00",
+      "20:00"
+    ],
+    "sex": [
+      "09:00",
+      "20:00"
+    ],
+    "sab": [
+      "08:00",
+      "17:00"
+    ],
     "dom": null
   },
   "intervalo_minutos": 30,
   "antecedencia_minima_minutos": 60,
   "profissionais": [
-    {"nome": "Carla", "servicos": ["corte_fem", "escova", "coloracao", "hidratacao"]},
-    {"nome": "Rui", "servicos": ["corte_masc", "barba", "combo"]},
-    {"nome": "Téo", "servicos": ["corte_masc", "barba", "combo", "corte_fem"]}
+    {
+      "nome": "Carla",
+      "servicos": [
+        "corte_fem",
+        "escova",
+        "coloracao",
+        "hidratacao"
+      ]
+    },
+    {
+      "nome": "Rui",
+      "servicos": [
+        "corte_masc",
+        "barba",
+        "combo"
+      ]
+    },
+    {
+      "nome": "Téo",
+      "servicos": [
+        "corte_masc",
+        "barba",
+        "combo",
+        "corte_fem"
+      ]
+    }
   ],
   "servicos": [
-    {"id": "corte_masc", "nome": "Corte masculino", "duracao": 30, "preco": 45},
-    {"id": "barba", "nome": "Barba", "duracao": 30, "preco": 35},
-    {"id": "combo", "nome": "Corte + barba", "duracao": 60, "preco": 70},
-    {"id": "corte_fem", "nome": "Corte feminino", "duracao": 60, "preco": 90},
-    {"id": "escova", "nome": "Escova", "duracao": 60, "preco": 60},
-    {"id": "hidratacao", "nome": "Hidratação", "duracao": 60, "preco": 80},
-    {"id": "coloracao", "nome": "Coloração", "duracao": 120, "preco": 180}
+    {
+      "id": "corte_masc",
+      "nome": "Corte masculino",
+      "duracao": 30,
+      "preco": 45
+    },
+    {
+      "id": "barba",
+      "nome": "Barba",
+      "duracao": 30,
+      "preco": 35
+    },
+    {
+      "id": "combo",
+      "nome": "Corte + barba",
+      "duracao": 60,
+      "preco": 70
+    },
+    {
+      "id": "corte_fem",
+      "nome": "Corte feminino",
+      "duracao": 60,
+      "preco": 90
+    },
+    {
+      "id": "escova",
+      "nome": "Escova",
+      "duracao": 60,
+      "preco": 60
+    },
+    {
+      "id": "hidratacao",
+      "nome": "Hidratação",
+      "duracao": 60,
+      "preco": 80
+    },
+    {
+      "id": "coloracao",
+      "nome": "Coloração",
+      "duracao": 120,
+      "preco": 180
+    }
   ],
   "politicas": [
     "Cancelamento ou troca de horário com pelo menos 2 horas de antecedência.",
@@ -34,5 +107,6 @@
     "Atraso de mais de 15 minutos pode precisar ser remarcado."
   ],
   "tom": "simpático e informal, frases curtas como no WhatsApp, no máximo um emoji por mensagem",
-  "lembrete_horas_antes": 24
+  "lembrete_horas_antes": 24,
+  "espera_dono_minutos": 10
 }

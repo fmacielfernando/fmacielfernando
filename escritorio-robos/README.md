@@ -71,7 +71,12 @@ O robô vai para a mesa quando está atendendo (o monitor mostra a conversa) e d
 A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita agendada**.
 
 - **Simular cliente**: converse como se fosse um cliente, direto na página.
-- **Esperando você**: conversas que a IA passou para o dono; responda ali e depois "Devolver para o robô".
+- **Esperando você**: conversas que precisam de uma pessoa. **Quem responde é você, o dono**: escreva ali e depois
+  clique em "Devolver para o robô". O painel abre sozinho quando chega alguém (no celular, o botão mostra quantos esperam),
+  e o cliente recebe na hora um "já chamei a equipe".
+  - O pedido é reconhecido pelas palavras do cliente ("atendente", "falar com uma pessoa", "gerente", "reclamação"...),
+    com qualquer IA; e se a IA disser que chamou alguém sem acionar a ferramenta, o chamado é aberto mesmo assim.
+  - Se ninguém responder em 10 minutos (`espera_dono_minutos` no `negocio.json`), o robô volta, pede desculpas e continua.
 - **Os dados do negócio** (serviços, preços, profissionais, horários, regras e tom de voz) ficam em
   `atendimento/negocio.json`: para outro cliente, é só editar esse arquivo.
 - **Com IA**: defina a chave da API da Anthropic antes de iniciar (`export ANTHROPIC_API_KEY=...`).

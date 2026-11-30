@@ -118,6 +118,9 @@ td[colspan]{text-align:left;color:var(--mute)}
 #simForm button:disabled{opacity:.5}
 #simNovo{height:36px;border-radius:8px;border:1px solid #3b4a54;background:transparent;color:#cfe9dc;font:500 12px Inter,system-ui,sans-serif;cursor:pointer;padding:0 8px}
 #simAviso{margin:0;padding:8px 12px;background:#3a2a10;color:#ffd98a;font-size:12px}
+#simEspera{margin:0;padding:8px 12px;background:#0f3d2e;color:#cfe9dc;font-size:12px}
+#leg2Abrir.alerta{border-color:#ffb020;color:#ffb020;box-shadow:0 0 0 3px rgba(255,176,32,.25)}
+.pend.nova{background:rgba(255,176,32,.08);border-radius:8px}
 .pend{border-top:1px solid rgba(255,255,255,.1);padding:8px 4px}
 .pend b{font:600 14px 'Chakra Petch',system-ui,sans-serif}
 .pend p{margin:2px 0 6px;font-size:13px;color:var(--mute)}
@@ -184,6 +187,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 <button id="simBtn" hidden>Simular cliente</button>
 <section id="simPainel" hidden aria-label="Simulador de WhatsApp">
   <header><b>WhatsApp</b><input id="simNome" placeholder="Seu nome" aria-label="Nome do cliente"><button id="simNovo" type="button">Nova conversa</button><button id="simFechar" aria-label="Fechar">×</button></header>
+  <p id="simEspera" hidden>⏳ Esta conversa está com a equipe. Você é o dono: responda em <b>Esperando você</b>, no painel Atendentes.</p>
   <p id="simAviso" hidden>Para conversar, abra a página pelo servidor no computador (bash iniciar.command). Aqui está rodando só o exemplo.</p>
   <div id="simMsgs"></div>
   <form id="simForm"><input id="simTexto" placeholder="Mensagem" autocomplete="off" aria-label="Mensagem"><button id="simEnviar">Enviar</button></form>
@@ -1298,10 +1302,18 @@ function atualizarHUD2() {
   b.classList.toggle('live', atend.modo === 'ia');
   ROBOS2.forEach((d, i) => { legLinhas2[i].st.textContent = statusAtend(d.id); legLinhas2[i].hj.textContent = `${(atend.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
   atualizarPendencias($('#pendLista'));
+  const pend = atend.pendencias || [];
+  $('#simEspera').hidden = !pend.some(x => x.telefone === 'sim-' + simTel);
+  $('#leg2Abrir').textContent = pend.length ? `Atendentes · ${pend.length} esperando` : 'Atendentes';
+  $('#leg2Abrir').classList.toggle('alerta', pend.length > 0);
+  if (pend.length > pendAntes && andarAtual === 2 && innerWidth > 640 && $('#legenda2').hidden) {   // chegou alguém: mostra o painel
+    $('#legenda2').hidden = false; $('#leg2Abrir').hidden = true;
+  }
+  pendAntes = pend.length;
   if (ficha2Aberta !== null) preencherFicha2();
   desenharChat();
 }
-let ficha2Aberta = null;
+let ficha2Aberta = null, pendAntes = 0;
 function abrirFicha2(i) { ficha2Aberta = i; $('#ficha2').hidden = false; if (innerWidth <= 640) { $('#legenda2').hidden = true; $('#simPainel').hidden = true; } preencherFicha2(); }
 $('#fechar2').addEventListener('click', () => { $('#ficha2').hidden = true; ficha2Aberta = null; });
 function preencherFicha2() {

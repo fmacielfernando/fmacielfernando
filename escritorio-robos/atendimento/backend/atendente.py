@@ -33,6 +33,17 @@ def normal(t: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+PEDE_PESSOA = ("atendente", "falar com alguem", "falar com uma pessoa", "pessoa de verdade", "humano", "falar com o dono",
+               "falar com a dona", "falar com o gerente", "gerente", "reclamacao", "reclamar", "quero falar com voces")
+PROMETEU_CHAMAR = ("vou chamar", "vou transferir", "transferindo", "vou passar para", "vou te passar", "um atendente vai",
+                   "alguem da equipe vai", "nossa equipe vai", "vou acionar", "ja chamei", "ja avisei")
+
+
+def pede_pessoa(texto: str) -> bool:
+    t = normal(texto)
+    return any(p in t for p in PEDE_PESSOA)
+
+
 def moeda(v: float) -> str:
     return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -100,7 +111,8 @@ Regras:
 - Datas: a mensagem de sistema de cada vez traz a data e a hora de agora; converta "amanhã", "sábado" etc. para AAAA-MM-DD.
 - Para trocar um horário: cancele o antigo e marque o novo, sempre com a confirmação do cliente.
 - Nunca fale de horários ou dados de outros clientes.
-- Se não souber responder, se houver reclamação, ou se o cliente pedir uma pessoa, use chamar_humano e avise que o dono vai responder.
+- Se não souber responder, se houver reclamação, ou se o cliente pedir uma pessoa, use a ferramenta chamar_humano.
+  Nunca diga que chamou alguém sem usar a ferramenta: só ela avisa o dono.
 - Se o assunto não tiver nada a ver com o salão, diga com gentileza que só pode ajudar com o atendimento do salão.
 
 Informações do negócio (JSON):
@@ -111,6 +123,7 @@ class Atendente:
     def __init__(self, neg: dict, agenda: Agenda, aviso=lambda robo, tipo, tel, nome, texto: None, usar_ia: bool | None = None):
         self.neg, self.ag, self.aviso = neg, agenda, aviso
         self.estado_demo: dict = {}            # telefone -> passo do menu
+        self.avisou_espera: set = set()        # conversas com o dono em que o cliente já recebeu o "aguarde"
         self.cliente = None                    # Claude (SDK da Anthropic)
         self.compat = None                     # Qwen ou outra API no formato da OpenAI
         self.erro_ia = None
@@ -152,7 +165,12 @@ class Atendente:
             self.ag.salvar_conversa(telefone, nome, conv["mensagens"])
         if conv["pausada"]:
             self.aviso("humano", "para_dono", telefone, nome, texto)
+            if telefone not in self.avisou_espera:     # responde uma vez para o cliente não ficar no vácuo
+                self.avisou_espera.add(telefone)
+                return "Já chamei a equipe 🙂 Em instantes alguém te responde por aqui."
             return None
+        if pede_pessoa(texto):                         # pedido claro de falar com uma pessoa: não depende da IA
+            return self.chamar_dono(telefone, nome, f"Cliente pediu uma pessoa: \"{texto[:120]}\"")
         # resposta rápida a um lembrete ("sim" / "cancelar") sem gastar IA
         rapido = self._resposta_ao_lembrete(telefone, nome, texto)
         if rapido:
@@ -179,6 +197,27 @@ class Atendente:
                 self.ag.pausar(telefone, True)
                 return "Tive um probleminha aqui 😅 Já avisei a equipe e alguém te responde em instantes."
         return self._responder_demo(telefone, nome, texto)
+
+    def chamar_dono(self, telefone, nome, motivo) -> str:
+        self.ag.pausar(telefone, True)
+        self.avisou_espera.add(telefone)
+        self.aviso("humano", "chamou_humano", telefone, nome, motivo)
+        resp = "Claro! Já chamei a equipe e alguém te responde por aqui em instantes 🙂"
+        self.aviso("humano", "resposta", telefone, nome, resp)
+        return resp
+
+    def devolver_ao_robo(self, telefone):
+        self.ag.pausar(telefone, False)
+        self.avisou_espera.discard(telefone)
+
+    def _conferir_promessa(self, telefone, nome, resposta, robo) -> str:
+        """A IA disse que chamou alguém mas não usou a ferramenta? Chama o dono de verdade."""
+        if robo != "humano" and any(p in normal(resposta) for p in PROMETEU_CHAMAR):
+            self.ag.pausar(telefone, True)
+            self.avisou_espera.add(telefone)
+            self.aviso("humano", "chamou_humano", telefone, nome, "A IA prometeu chamar a equipe: " + resposta[:120])
+            return "humano"
+        return robo
 
     def _resposta_ao_lembrete(self, telefone, nome, texto) -> str | None:
         t = normal(texto)
@@ -222,6 +261,7 @@ class Atendente:
                 out = a
             elif ferramenta == "chamar_humano":
                 self.ag.pausar(telefone, True)
+                self.avisou_espera.add(telefone)
                 self.aviso("humano", "chamou_humano", telefone, nome, entrada["motivo"])
                 out = {"ok": True, "aviso": "O dono foi avisado e vai responder por aqui."}
             else:
@@ -277,6 +317,7 @@ class Atendente:
         if not resposta:
             resposta = "Desculpe, não consegui terminar agora. Pode repetir?"
         self.ag.salvar_conversa(telefone, nome, msgs)
+        robo = self._conferir_promessa(telefone, nome, resposta, robo)
         self.aviso(robo, "resposta", telefone, nome, resposta)
         return resposta
 
@@ -316,6 +357,7 @@ class Atendente:
         if not resposta:
             resposta = "Desculpe, não consegui terminar agora. Pode repetir?"
         self.ag.salvar_conversa(chave, nome, msgs)
+        robo = self._conferir_promessa(telefone, nome, resposta, robo)
         self.aviso(robo, "resposta", telefone, nome, resposta)
         return resposta
 
@@ -384,10 +426,8 @@ class Atendente:
             self.aviso("agenda", "cancelou", telefone, nome, f"{a['servico_nome']} {a['quando']}")
             resp, st = f"Cancelado: {a['servico_nome']} {a['quando']}.", {"passo": "menu"}
         elif passo == "menu" and t == "4":
-            robo = "humano"
-            self.ag.pausar(telefone, True)
-            self.aviso("humano", "chamou_humano", telefone, nome, "Cliente pediu para falar com a equipe.")
-            resp = "Chamei a equipe! Alguém te responde por aqui em instantes."
+            self.estado_demo[telefone] = {"passo": "menu"}
+            return self.chamar_dono(telefone, nome, "Cliente pediu para falar com a equipe.")
         if resp is None:
             resp, st = self._menu(nome), {"passo": "menu"}
         self.estado_demo[telefone] = st
