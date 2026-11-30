@@ -1,6 +1,7 @@
 # Escritório dos Robôs
 
-Um terraço 3D no navegador onde robôs de trading trabalham e descansam:
+Um prédio 3D no navegador com três andares de robôs: no terraço, robôs de trading (abaixo); no 2º andar,
+atendentes de WhatsApp de um salão; no 3º, vendedores de uma loja de material de construção. No terraço, eles trabalham e descansam:
 
 - **posição aberta** → o robô vai para a mesa dele e senta para operar; o monitor mostra o resultado;
 - **fechou a operação** → comemora (lucro) ou balança a cabeça (prejuízo);
@@ -119,6 +120,33 @@ A TV mostra a agenda do dia; o topo e o painel, clientes atendidos e a **receita
   no painel da Meta (precisa de um endereço público com HTTPS, ex.: servidor na nuvem).
 - Avisos no Telegram para horários marcados, cancelados e clientes que pediram uma pessoa.
 - No link do Claude (sem servidor) o 2º andar mostra conversas de exemplo.
+
+## 3º andar: loja de material de construção (vendedores que fazem orçamento)
+
+Mesmos robôs e mesmo servidor do 2º andar, agora vendendo material de construção. Os vendedores consultam o
+**estoque, os preços e o frete** de duas planilhas e mandam ao cliente um **orçamento com link** para ver e imprimir.
+
+- **Beto** (atendimento) conversa com o cliente; **Nina** (estoque) procura os produtos, mesmo com erro de digitação
+  ("porselanato", "cimento cp2"); **Caio** (orçamentos) calcula quantidades e monta o orçamento; **Lia** (entregas)
+  calcula o frete; **Seu Zé** é você: aparece em "Esperando você" quando o cliente pede uma pessoa.
+- **As planilhas** (abra no Excel, Numbers ou Google Planilhas e salve como CSV com `;`):
+  - `loja/catalogo.csv`: `sku;nome;categoria;unidade;preco;estoque;peso_kg;rendimento_m2;sinonimos`
+    (`rendimento_m2` = quantos m² uma unidade cobre, ex.: caixa de piso 1,44; lata de tinta 100 por demão;
+    `sinonimos` separados por vírgula, ex.: `cimento, cp2, saco de cimento`).
+  - `loja/frete.csv`: `bairro;taxa_ate_500kg;taxa_acima_500kg;prazo_dias` (acima de 500 kg vai de caminhão).
+  - Salvou a planilha? O robô já usa os preços novos na próxima mensagem, sem reiniciar.
+- **Regras** em `loja/negocio.json`: nome e endereço da loja, desconto máximo (5%), frete grátis acima de R$ 1.500,
+  validade do orçamento (5 dias) e horário. Dúvidas gerais (prazo, troca, pagamento) em `loja/conhecimento.md`.
+- **O que o vendedor sabe fazer**: buscar produtos, calcular quantidade pela área (ex.: sala de 4×5 m com 10% de perda
+  = 16 caixas de piso; tinta já conta as demãos), calcular frete por bairro ou retirada, montar o orçamento (confere
+  o estoque e nunca passa do desconto máximo), lembrar os orçamentos do cliente e chamar você.
+- **O orçamento** vira uma página `http://SEU-ENDERECO/orcamento/xxxx` (número, itens, frete, total, validade, botão
+  imprimir). O link é secreto e não pede senha, para o cliente abrir no celular.
+- **IA**: usa a mesma chave do 2º andar (`configurar_ia.py` / `atendimento/ia.json`). Sem chave, o modo demonstração
+  tem um menu (1 buscar produto, 2 frete, 3 meus orçamentos, 4 falar com o vendedor).
+- **WhatsApp de verdade**: `loja/whatsapp.json` (mesmo formato do salão) e webhook `https://SEU-ENDERECO/webhook/whatsapp-loja`.
+- Quando tiver a loja de verdade: troque as planilhas pelas suas (pode exportar do sistema da loja em CSV) e o
+  `negocio.json`. Para ligar direto no sistema da loja, troque só a leitura da planilha em `atendimento/backend/loja.py`.
 
 ## Avisos no Telegram
 

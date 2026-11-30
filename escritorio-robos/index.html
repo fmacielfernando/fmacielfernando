@@ -105,7 +105,8 @@ td[colspan]{text-align:left;color:var(--mute)}
 #simBtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #25d366;background:#0b2a1c;color:#25d366;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #simPainel{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 64px);width:min(360px,calc(100% - 32px));height:min(520px,calc(100% - 200px));display:flex;flex-direction:column;background:#0b141a;border:1.5px solid #25d366;border-radius:16px;overflow:hidden}
 #simPainel header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#202c33}
-#simPainel header b{flex:1;font:600 15px Inter,system-ui,sans-serif}
+#simPainel header b{flex:1;font:600 14px/1.2 Inter,system-ui,sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bolha a{color:#8fd3ff;text-decoration:underline;overflow-wrap:anywhere}
 #simPainel header input{width:96px;height:36px;border-radius:8px;border:1px solid #3b4a54;background:#111b21;color:#e9edef;font:16px Inter,system-ui,sans-serif;padding:0 8px}
 #simMsgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
 .bolha{max-width:84%;min-width:68px;padding:7px 10px 16px;border-radius:10px;font-size:14px;line-height:1.35;white-space:pre-wrap;position:relative;overflow-wrap:anywhere}
@@ -134,7 +135,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 #f2Eventos li b{display:block;font:600 12px Inter,system-ui,sans-serif;color:var(--mute)}
 #f2Faz{color:var(--ink)!important;font-size:13px;line-height:1.5}
 @media(max-width:640px){
-#elevador{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);transform:none;flex-direction:row}
+#elevador{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 108px);transform:none;flex-direction:row}
 #elevador span{display:none}
 #elevador button{width:auto;min-width:96px}
 #simPainel{left:0;right:0;bottom:0;width:auto;height:70%;border-radius:18px 18px 0 0}
@@ -173,15 +174,16 @@ td[colspan]{text-align:left;color:var(--mute)}
 <button id="legAbrir" hidden>Legenda dos robôs</button>
 <nav id="elevador" aria-label="Elevador"><span>Elevador</span>
   <button type="button" data-andar="1" class="sel" aria-pressed="true">Terraço<br>Criptos</button>
-  <button type="button" data-andar="2" aria-pressed="false">2º andar<br>Atendimento</button>
+  <button type="button" data-andar="2" aria-pressed="false">2º andar<br>Salão</button>
+  <button type="button" data-andar="3" aria-pressed="false">3º andar<br>Loja</button>
 </nav>
 <header id="hud2" hidden>
-  <div class="card"><small>Clientes hoje</small><strong id="h2Clientes">0</strong><span class="sub" id="h2Msgs">0 mensagens recebidas</span></div>
-  <div class="card"><small>Receita agendada hoje</small><strong id="h2Receita" class="up">R$ 0,00</strong><span class="sub" id="h2Marcados">0 horários marcados hoje</span></div>
-  <div class="card chart"><div class="row"><small>Agenda de hoje</small><span class="badge" id="h2Modo">Exemplo · dados fictícios</span></div><strong id="h2Agenda" style="font-size:22px">0 horários</strong><span class="sub" id="h2Conf">0 confirmados</span></div>
+  <div class="card"><small id="h2r1">Clientes hoje</small><strong id="h2v1">0</strong><span class="sub" id="h2s1"></span></div>
+  <div class="card"><small id="h2r2"></small><strong id="h2v2" class="up"></strong><span class="sub" id="h2s2"></span></div>
+  <div class="card chart"><div class="row"><small id="h2r3"></small><span class="badge" id="h2Modo">Exemplo · dados fictícios</span></div><strong id="h2v3"></strong><span class="sub" id="h2s3"></span></div>
 </header>
 <section id="legenda2" hidden aria-label="Atendentes">
-  <header><h3>Atendentes do WhatsApp</h3><button id="leg2Fechar" aria-label="Fechar">×</button></header>
+  <header><h3 id="leg2Titulo">Atendentes do WhatsApp</h3><button id="leg2Fechar" aria-label="Fechar">×</button></header>
   <p id="iaErro" class="ia-erro" hidden></p>
   <div id="legLista2"></div>
   <h3 style="margin:12px 4px 4px;font:700 15px 'Chakra Petch',system-ui,sans-serif">Esperando você</h3>
@@ -190,7 +192,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 <button id="leg2Abrir" hidden>Atendentes</button>
 <button id="simBtn" hidden>Simular cliente</button>
 <section id="simPainel" hidden aria-label="Simulador de WhatsApp">
-  <header><b>WhatsApp</b><input id="simNome" placeholder="Seu nome" aria-label="Nome do cliente"><button id="simNovo" type="button">Nova conversa</button><button id="simFechar" aria-label="Fechar">×</button></header>
+  <header><b id="simTitulo">WhatsApp</b><input id="simNome" placeholder="Seu nome" aria-label="Nome do cliente"><button id="simNovo" type="button">Nova conversa</button><button id="simFechar" aria-label="Fechar">×</button></header>
   <p id="simErro" class="ia-erro" hidden></p>
   <p id="simEspera" hidden>⏳ Esta conversa está com a equipe. Você é o dono: responda em <b>Esperando você</b>, no painel Atendentes.</p>
   <p id="simAviso" hidden>Para conversar, abra a página pelo servidor no computador (bash iniciar.command). Aqui está rodando só o exemplo.</p>
@@ -957,7 +959,7 @@ cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 cv.addEventListener('pointerup', e => {
   if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) {
     const h = roboEm(e.clientX, e.clientY);
-    if (h) h.andar === 2 ? abrirFicha2(h.robo) : abrirFicha(h.robo);
+    if (h) h.andar >= 2 ? abrirFicha2(h.andar, h.robo) : abrirFicha(h.robo);
   }
   down = null;
 });
@@ -969,7 +971,7 @@ cv.addEventListener('pointermove', e => {
   cv.style.cursor = 'pointer';
   tip.textContent = '';
   const i = h.robo, b = document.createElement('b');
-  if (h.andar === 2) { b.textContent = ROBOS2[i].nome + ' · ' + ROBOS2[i].funcao; tip.append(b, document.createTextNode(statusAtend(ROBOS2[i].id) + ' · clique para ver a ficha')); }
+  if (h.andar >= 2) { const A = ANDARES[h.andar], d = A.defs[i]; b.textContent = d.nome + ' · ' + d.funcao; tip.append(b, document.createTextNode(statusAtend(A, d.id) + ' · clique para ver a ficha')); }
   else { b.textContent = ROBOS[i].nome; tip.append(b, document.createTextNode(statusTxt(estado[ROBOS[i].id]) + ' · clique para ver a ficha')); }
   tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
   tip.hidden = false;
@@ -1089,86 +1091,119 @@ somBtn.addEventListener('click', () => {
 });
 { const inicial = urlYouTube(new URLSearchParams(location.search).get('tv')); if (inicial) definirTV('yt', { url: inicial }); }
 
-// ================= 2º andar: atendimento de WhatsApp =================
-// Cada robô é uma função do atendimento. O estado vem do servidor (/ws/atendimento);
-// sem servidor, roda um exemplo com conversas fictícias para demonstração.
-const ANDAR2_Y = -60;
-const ROBOS2 = [
-  { id: 'recepcao', nome: 'Bia', funcao: 'Recepção', cor: 0x19c3d6, corNome: 'ciano', faz: 'Recebe cada mensagem, entende o que o cliente quer e responde dúvidas gerais (endereço, horário de funcionamento, formas de pagamento).' },
-  { id: 'agenda', nome: 'Léo', funcao: 'Agenda', cor: 0x25d366, corNome: 'verde', faz: 'Consulta os horários livres de cada profissional, marca, troca e cancela horários.' },
-  { id: 'orcamentos', nome: 'Duda', funcao: 'Orçamentos', cor: 0xffd23f, corNome: 'amarelo', faz: 'Explica serviços, preços e duração, sempre com os dados cadastrados do salão.' },
-  { id: 'lembretes', nome: 'Rafa', funcao: 'Lembretes', cor: 0xff6b6b, corNome: 'coral', faz: 'Manda lembrete na véspera e registra quem confirmou ou cancelou. Evita faltas.' },
-  { id: 'humano', nome: 'Sol', funcao: 'Ajuda humana', cor: 0xd9d9e6, corNome: 'prata', faz: 'Quando a IA não deve responder (reclamação, pedido fora do comum, cliente pedindo uma pessoa), passa a conversa para o dono e levanta a mão até ele responder.' },
-];
-let atend = { modo: 'exemplo', negocio: { nome: 'Studio Navalha & Cia' }, robos: {}, numeros: {}, agenda_hoje: [], eventos: [], pendencias: [], chat_sim: {} };
-ROBOS2.forEach(d => atend.robos[d.id] = { status: 'livre', cliente: null, ultima: '', hoje: 0 });
-const statusAtend = id => ({ atendendo: 'Atendendo ' + (atend.robos[id].cliente || ''), mao: 'Precisa do dono', livre: 'Livre' })[(atend.robos[id] || {}).status || 'livre'];
-
-// ----- o escritório do 2º andar -----
-const andar2 = new THREE.Group(); andar2.position.y = ANDAR2_Y; scene.add(andar2);
-const c2 = (w, h, d, mat, x, y, z) => caixa(w, h, d, mat, x, y, z, andar2);
-{
-  const pisoMad = texMadeira('#8a6a4a', '#4a3420'); pisoMad.repeat.set(4, 3);
-  c2(34, .4, 28, M(0xffffff, { map: pisoMad }), 0, -.2, 0);
-  const tapete = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), M(0x1f5f52)); tapete.rotation.x = -Math.PI / 2; tapete.position.set(8, .01, -8.6); tapete.receiveShadow = true; andar2.add(tapete);
-  const parede = M(0xe7ecf2);
-  c2(34, 5, .4, parede, 0, 2.5, -13.2);
-  c2(.4, 5, 27, parede, 17, 2.5, -.5);
-  c2(34, .25, .5, M(0x25d366), 0, 4.9, -12.9);                       // faixa verde (cor do WhatsApp)
-  // parede de vidro à esquerda com a cidade à noite
-  const cid = texCanvas(512, 256);
-  { const g = cid.g; const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0b1240'); gr.addColorStop(1, '#2a3a8a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 40; i++) { const w = rnd(14, 40), h = rnd(60, 200), x = rnd(0, 512); g.fillStyle = '#121a44'; g.fillRect(x, 256 - h, w, h);
-      for (let k = 0; k < 30; k++) { g.fillStyle = Math.random() < .5 ? '#ffd98a' : '#2a3570'; g.fillRect(x + 3 + (k % 3) * (w / 3), 256 - h + 6 + Math.floor(k / 3) * 12, 4, 6); } }
-    cid.t.needsUpdate = true; }
-  tela(26, 4.6, telaMat(cid.t), -16.9, 2.5, -.5, Math.PI / 2, andar2);
-  for (let z = -13; z <= 12; z += 4.2) c2(.12, 4.8, .12, M(0x2a2f3a), -16.8, 2.4, z);
-  // recepção com o nome do salão
-  c2(5, 1.1, 1.2, M(0x25352f), -10, .55, 6);
-  c2(5.2, .08, 1.4, M(0xd8cfc0), -10, 1.14, 6);
-  const logo = texCanvas(512, 128);
-  { const g = logo.g; g.fillStyle = '#25352f'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#25d366'; g.font = `700 40px ${FONTE}`; g.textAlign = 'center'; g.fillText('STUDIO NAVALHA & CIA', 256, 62); g.fillStyle = '#cfe9dc'; g.font = `500 24px ${FONTE}`; g.fillText('atendimento por WhatsApp', 256, 100); logo.t.needsUpdate = true; }
-  tela(4.6, 1.15, telaMat(logo.t), -10, .58, 6.62, 0, andar2);
-  // cafeteira e bebedouro
-  c2(.9, 1.6, .7, M(0x222831), 16.2, .8, 1); c2(.6, .3, .2, M(0x25d366, { emissive: 0x0a5a2a }), 15.85, 1.3, 1);
-  c2(.6, 1.1, .6, M(0xdfe6ee), 16.2, .55, 4); const galao = mesh(new THREE.CylinderGeometry(.25, .25, .6, 16), M(0x6fc3ff, { transparent: true, opacity: .7 })); galao.position.set(16.2, 1.4, 4); andar2.add(galao);
-  // sofá e mesinha
-  const sofa = M(0x2e4a6b, { roughness: .9 });
-  c2(6.4, .45, 1.2, sofa, 8, .38, -5.5); c2(6.4, .9, .32, sofa, 8, .85, -4.95); c2(.35, .7, 1.2, sofa, 4.65, .6, -5.5); c2(.35, .7, 1.2, sofa, 11.35, .6, -5.5);
-  c2(1.6, .4, .8, M(0x8a6a4a), 8, .2, -8.6);
-  [[-15, 10], [15.5, 10], [-4, 11]].forEach(([x, z]) => { c2(1, .7, 1, M(0xd8cfc0), x, .35, z); const b = mesh(new THREE.IcosahedronGeometry(.8, 0), M(0x3f9a4a, { flatShading: true })); b.position.set(x, 1.4, z); andar2.add(b); });
-  // luz de escritório
-  [[-8, -8], [8, -6], [0, 4], [-10, 5]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff2dd, .7, 16); l.position.set(x, 4.6, z); andar2.add(l); });
+// ================= andares de atendimento (2º: salão · 3º: loja de material de construção) =================
+// O mesmo código serve para qualquer negócio: cada andar tem os seus robôs, a sua decoração e os seus dados.
+// O estado vem do servidor (/ws/<slug>); sem servidor, cada andar mostra um exemplo com dados fictícios.
+const ANDARES = {
+  2: { y: -60, slug: 'atendimento', titulo: 'Atendentes do WhatsApp', destaque: '#25d366', destaqueHex: 0x25d366, tvFundo: ['#0f3d2e', '#06180f'],
+       parede: 0xe7ecf2, piso: ['#8a6a4a', '#4a3420'], logo: ['STUDIO NAVALHA & CIA', 'atendimento por WhatsApp'], hash: '#atendimento',
+       nomeExemplo: 'Studio Navalha & Cia', botao: 'Simular cliente', decor: 'salao',
+       defs: [
+         { id: 'recepcao', nome: 'Bia', funcao: 'Recepção', cor: 0x19c3d6, corNome: 'ciano', faz: 'Recebe cada mensagem, entende o que o cliente quer e responde dúvidas gerais (endereço, horário, pagamento).' },
+         { id: 'agenda', nome: 'Léo', funcao: 'Agenda', cor: 0x25d366, corNome: 'verde', faz: 'Consulta os horários livres de cada profissional, marca, troca e cancela horários.' },
+         { id: 'orcamentos', nome: 'Duda', funcao: 'Orçamentos', cor: 0xffd23f, corNome: 'amarelo', faz: 'Explica serviços, preços e duração, sempre com os dados cadastrados do salão.' },
+         { id: 'lembretes', nome: 'Rafa', funcao: 'Lembretes', cor: 0xff6b6b, corNome: 'coral', faz: 'Manda lembrete na véspera e registra quem confirmou ou cancelou. Evita faltas.' },
+         { id: 'humano', nome: 'Sol', funcao: 'Ajuda humana', cor: 0xd9d9e6, corNome: 'prata', faz: 'Quando precisa de uma pessoa (cliente insistiu, reclamação séria, decisão do dono), passa a conversa para você e levanta a mão até você responder.' },
+       ] },
+  3: { y: -120, slug: 'loja', titulo: 'Vendedores da loja', destaque: '#ff8c1a', destaqueHex: 0xff8c1a, tvFundo: ['#4a2a0a', '#1a0f04'],
+       parede: 0xefe6d8, piso: ['#9a9a9a', '#6a6a6a'], logo: ['CASA & OBRA', 'material de construção'], hash: '#loja',
+       nomeExemplo: 'Casa & Obra Materiais', botao: 'Simular cliente', decor: 'loja',
+       defs: [
+         { id: 'recepcao', nome: 'Beto', funcao: 'Atendimento', cor: 0x19c3d6, corNome: 'ciano', faz: 'Conversa com o cliente, entende a obra (medidas, ambiente, bairro) e recomenda os produtos certos e os complementares.' },
+         { id: 'catalogo', nome: 'Nina', funcao: 'Estoque', cor: 0x25d366, corNome: 'verde', faz: 'Procura no catálogo (entende sinônimos e erros de digitação), confere preço e estoque e sugere similares.' },
+         { id: 'orcamentos', nome: 'Caio', funcao: 'Orçamentos', cor: 0xffd23f, corNome: 'amarelo', faz: 'Converte medidas em quantidade (m² → caixas, sacos, latas, tijolos, com perda) e monta o orçamento com número, validade e link para PDF.' },
+         { id: 'entregas', nome: 'Lia', funcao: 'Entregas', cor: 0xff6b6b, corNome: 'coral', faz: 'Calcula o frete pelo bairro e pelo peso (carro ou caminhão), aplica frete grátis acima do valor da loja e informa o prazo.' },
+         { id: 'humano', nome: 'Seu Zé', funcao: 'Vendedor', cor: 0xd9d9e6, corNome: 'prata', faz: 'O vendedor de verdade: entra para desconto acima do limite, pedido grande ou de empresa e negociação. Levanta a mão quando precisa de você.' },
+       ] },
+};
+const LISTA_ANDARES = [ANDARES[2], ANDARES[3]];
+function estadoVazio(A) {
+  const robos = {}; A.defs.forEach(d => robos[d.id] = { status: 'livre', cliente: null, ultima: '', hoje: 0 });
+  return { modo: 'exemplo', negocio: { nome: A.nomeExemplo }, robos, hud: [], tv: { titulo: '', linhas: [], rodape: '' }, painel: { titulo: '', grande: '', sub: '' }, eventos: [], pendencias: [], chat_sim: {} };
 }
-// mesas de atendimento (mesma posição das do terraço, para os robôs usarem o mesmo caminho)
-const monitores2 = [], placas2 = [];
-function desenharPlaca2(i) {
-  const { g, t } = placas2[i], d = ROBOS2[i];
+LISTA_ANDARES.forEach(A => { A.estado = estadoVazio(A); A.robos = []; A.rotulos = []; A.monitores = []; A.placas = []; A.hub = V(3, -.5); });
+const andarDe = n => ANDARES[n] || null;
+const statusAtend = (A, id) => ({ atendendo: 'Atendendo ' + ((A.estado.robos[id] || {}).cliente || ''), mao: 'Precisa de você', livre: 'Livre' })[(A.estado.robos[id] || {}).status || 'livre'];
+
+// ----- construção de um andar -----
+function construirAndar(A) {
+  const g = new THREE.Group(); g.position.y = A.y; scene.add(g); A.grupo = g;
+  const c = (w, h, d, mat, x, y, z) => caixa(w, h, d, mat, x, y, z, g);
+  const pisoT = texMadeira(A.piso[0], A.piso[1]); pisoT.repeat.set(4, 3);
+  c(34, .4, 28, M(0xffffff, { map: pisoT }), 0, -.2, 0);
+  const tapete = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), M(A.decor === 'loja' ? 0x5a4a3a : 0x1f5f52)); tapete.rotation.x = -Math.PI / 2; tapete.position.set(8, .01, -8.6); tapete.receiveShadow = true; g.add(tapete);
+  const parede = M(A.parede);
+  c(34, 5, .4, parede, 0, 2.5, -13.2); c(.4, 5, 27, parede, 17, 2.5, -.5);
+  c(34, .25, .5, M(A.destaqueHex), 0, 4.9, -12.9);
+  const cid = texCanvas(512, 256);
+  { const q = cid.g; const gr = q.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0b1240'); gr.addColorStop(1, '#2a3a8a'); q.fillStyle = gr; q.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 40; i++) { const w = rnd(14, 40), h = rnd(60, 200), x = rnd(0, 512); q.fillStyle = '#121a44'; q.fillRect(x, 256 - h, w, h);
+      for (let k = 0; k < 30; k++) { q.fillStyle = Math.random() < .5 ? '#ffd98a' : '#2a3570'; q.fillRect(x + 3 + (k % 3) * (w / 3), 256 - h + 6 + Math.floor(k / 3) * 12, 4, 6); } }
+    cid.t.needsUpdate = true; }
+  tela(26, 4.6, telaMat(cid.t), -16.9, 2.5, -.5, Math.PI / 2, g);
+  for (let z = -13; z <= 12; z += 4.2) c(.12, 4.8, .12, M(0x2a2f3a), -16.8, 2.4, z);
+  // balcão com o nome do negócio
+  c(5, 1.1, 1.2, M(0x25352f), -10, .55, 6); c(5.2, .08, 1.4, M(0xd8cfc0), -10, 1.14, 6);
+  const logo = texCanvas(512, 128);
+  { const q = logo.g; q.fillStyle = '#25352f'; q.fillRect(0, 0, 512, 128); q.fillStyle = A.destaque; q.font = `700 40px ${FONTE}`; q.textAlign = 'center'; q.fillText(A.logo[0], 256, 62); q.fillStyle = '#e8e2d8'; q.font = `500 24px ${FONTE}`; q.fillText(A.logo[1], 256, 100); logo.t.needsUpdate = true; }
+  tela(4.6, 1.15, telaMat(logo.t), -10, .58, 6.62, 0, g);
+  if (A.decor === 'loja') {
+    // prateleiras com material na parede da direita, palete de tijolos e sacos de cimento
+    for (const z of [-1, 4]) {
+      c(1.2, 3.2, 3.4, M(0x4a4f5a), 16.3, 1.6, z);
+      for (let n = 0; n < 3; n++) for (let k = 0; k < 4; k++) {
+        const cor = [0xb8b2a6, 0xd9534f, 0xf2f2f2, 0x6c8ebf][(n + k) % 4];
+        c(.8, .55, .7, M(cor), 15.8, .6 + n * 1, z - 1.2 + k * .8);
+      }
+    }
+    c(2, .25, 2, M(0x8a6a4a), 11, .12, 9);
+    for (let a = 0; a < 4; a++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) c(.42, .25, .2, M(0xb5562c), 10.3 + i * .46, .4 + a * .26, 8.3 + j * .46);
+    for (let a = 0; a < 3; a++) for (let i = 0; i < 2; i++) c(.9, .32, .6, M(0xc9c1b0), 13.6 + i * 1, .3 + a * .33, 9);
+  } else {
+    c(.9, 1.6, .7, M(0x222831), 16.2, .8, 1); c(.6, .3, .2, M(0x25d366, { emissive: 0x0a5a2a }), 15.85, 1.3, 1);
+    c(.6, 1.1, .6, M(0xdfe6ee), 16.2, .55, 4); const gal = mesh(new THREE.CylinderGeometry(.25, .25, .6, 16), M(0x6fc3ff, { transparent: true, opacity: .7 })); gal.position.set(16.2, 1.4, 4); g.add(gal);
+  }
+  const sofa = M(A.decor === 'loja' ? 0x5a4636 : 0x2e4a6b, { roughness: .9 });
+  c(6.4, .45, 1.2, sofa, 8, .38, -5.5); c(6.4, .9, .32, sofa, 8, .85, -4.95); c(.35, .7, 1.2, sofa, 4.65, .6, -5.5); c(.35, .7, 1.2, sofa, 11.35, .6, -5.5);
+  c(1.6, .4, .8, M(0x8a6a4a), 8, .2, -8.6);
+  [[-15, 10], [-4, 11]].forEach(([x, z]) => { c(1, .7, 1, M(0xd8cfc0), x, .35, z); const b = mesh(new THREE.IcosahedronGeometry(.8, 0), M(0x3f9a4a, { flatShading: true })); b.position.set(x, 1.4, z); g.add(b); });
+  [[-8, -8], [8, -6], [0, 4], [-10, 5]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff2dd, .7, 16); l.position.set(x, 4.6, z); g.add(l); });
+  // mesas
+  MESA_X.forEach((x, i) => {
+    const mad = M(0xf1ede6, { roughness: .6 });
+    c(2.3, .12, 1.15, mad, x, .95, -10.2); c(2.3, .82, .06, M(0x20302a), x, .5, -9.66);
+    c(.08, .9, 1, mad, x - 1.1, .45, -10.2); c(.08, .9, 1, mad, x + 1.1, .45, -10.2);
+    c(.7, .1, .65, M(0x1f2a33), x, .55, -11.4); c(.7, .8, .1, M(0x1f2a33), x, 1, -11.8); c(.08, .5, .08, M(0x55555f), x, .28, -11.4);
+    c(.6, .03, .2, M(0xdedede), x + .1, 1.03, -10.05);
+    const mon = new THREE.Group(); mon.position.set(x - .62, 0, -10.35); mon.rotation.y = -.5; g.add(mon);
+    caixa(.08, .4, .08, M(0x333340), 0, 1.2, 0, mon); caixa(.5, .03, .3, M(0x55555f), 0, 1.03, 0, mon); caixa(1.04, .64, .05, M(0x0c0c14), 0, 1.62, 0, mon);
+    const tx = texCanvas(320, 190), mt = telaMat(tx.t);
+    tela(.96, .57, mt, 0, 1.62, .03, 0, mon); tela(.96, .57, mt, 0, 1.62, -.03, Math.PI, mon);
+    A.monitores.push(tx);
+    const pl = texCanvas(512, 96); A.placas.push(pl); desenharPlacaAtend(A, i);
+    tela(2, .38, telaMat(pl.t), x, .62, -9.62, 0, g);
+  });
+  A.tv = texCanvas(640, 360); A.painel = texCanvas(800, 250);
+  c(5, 2.9, .12, M(0x0a0a10), 8, 2.9, -12.95); tela(4.8, 2.7, telaMat(A.tv.t), 8, 2.9, -12.88, 0, g);
+  c(7.4, 2.4, .1, M(0x0c0c14), -8, 3.4, -12.95); tela(7.2, 2.25, telaMat(A.painel.t), -8, 3.4, -12.89, 0, g);
+  // lugares dos robôs (os mesmos nos dois andares)
+  A.spots = [];
+  MESA_X.forEach((x, i) => A.spots.push({ tipo: 'mesa', dono: i, pos: V(x, -11.35), face: 0, entrada: [V(x + 1.6, -7.6), V(x + 1.6, -11.35)], hy: .6 }));
+  [5.7, 7.2, 8.8, 10.3].forEach(x => A.spots.push({ tipo: 'sofa', pos: V(x, -5.55), face: Math.PI, entrada: [V(12.5, -2.5), V(12.5, -6.9), V(x, -6.9)], hy: .6 }));
+  A.spots.push({ tipo: 'cafe', pos: V(14.9, 1), face: Math.PI / 2, entrada: [V(12.8, 1)], hy: 0 });
+  A.spots.push({ tipo: 'agua', pos: V(14.9, 4), face: Math.PI / 2, entrada: [V(12.8, 4)], hy: 0 });
+  [-1, 3].forEach(z => A.spots.push({ tipo: 'janela', pos: V(-15.4, z), face: -Math.PI / 2, entrada: [V(-12, z)], hy: 0 }));
+}
+function desenharPlacaAtend(A, i) {
+  const { g, t } = A.placas[i], d = A.defs[i];
   g.fillStyle = '#20302a'; g.fillRect(0, 0, 512, 96);
-  g.strokeStyle = '#25d366'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
+  g.strokeStyle = A.destaque; g.lineWidth = 6; g.strokeRect(4, 4, 504, 88);
   g.fillStyle = corCSS(d.cor); g.fillRect(16, 16, 22, 64);
-  g.fillStyle = '#e8fff1'; g.textAlign = 'center'; g.font = `700 38px ${FONTE}`;
+  g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.font = `700 38px ${FONTE}`;
   g.fillText(d.nome + ' · ' + d.funcao, 270, 62);
   t.needsUpdate = true;
 }
-MESA_X.forEach((x, i) => {
-  const mad = M(0xf1ede6, { roughness: .6 });
-  c2(2.3, .12, 1.15, mad, x, .95, -10.2); c2(2.3, .82, .06, M(0x20302a), x, .5, -9.66);
-  c2(.08, .9, 1, mad, x - 1.1, .45, -10.2); c2(.08, .9, 1, mad, x + 1.1, .45, -10.2);
-  c2(.7, .1, .65, M(0x1f2a33), x, .55, -11.4); c2(.7, .8, .1, M(0x1f2a33), x, 1, -11.8); c2(.08, .5, .08, M(0x55555f), x, .28, -11.4);
-  c2(.6, .03, .2, M(0xdedede), x + .1, 1.03, -10.05);
-  const mon = new THREE.Group(); mon.position.set(x - .62, 0, -10.35); mon.rotation.y = -.5; andar2.add(mon);
-  caixa(.08, .4, .08, M(0x333340), 0, 1.2, 0, mon); caixa(.5, .03, .3, M(0x55555f), 0, 1.03, 0, mon); caixa(1.04, .64, .05, M(0x0c0c14), 0, 1.62, 0, mon);
-  const tx = texCanvas(320, 190), mt = telaMat(tx.t);
-  tela(.96, .57, mt, 0, 1.62, .03, 0, mon); tela(.96, .57, mt, 0, 1.62, -.03, Math.PI, mon);
-  monitores2.push(tx);
-  const pl = texCanvas(512, 96); placas2.push(pl); desenharPlaca2(i);
-  tela(2, .38, telaMat(pl.t), x, .62, -9.62, 0, andar2);
-});
-// TV com a agenda do dia e painel com os números
-const tv2 = texCanvas(640, 360), painel2 = texCanvas(800, 250);
-c2(5, 2.9, .12, M(0x0a0a10), 8, 2.9, -12.95); tela(4.8, 2.7, telaMat(tv2.t), 8, 2.9, -12.88, 0, andar2);
-c2(7.4, 2.4, .1, M(0x0c0c14), -8, 3.4, -12.95); tela(7.2, 2.25, telaMat(painel2.t), -8, 3.4, -12.89, 0, andar2);
+LISTA_ANDARES.forEach(construirAndar);
 
 function quebrar(g, txt, x, y, larg, alt, max) {
   const pal = String(txt || '').split(/\s+/); let linha = '', n = 0;
@@ -1178,13 +1213,13 @@ function quebrar(g, txt, x, y, larg, alt, max) {
   }
   if (linha && n < max) g.fillText(linha, x, y + n * alt);
 }
-function desenharMonitor2(i) {
-  const { g, t } = monitores2[i], d = ROBOS2[i], r = atend.robos[d.id] || {};
+function desenharMonitorAtend(A, i) {
+  const { g, t } = A.monitores[i], d = A.defs[i], r = A.estado.robos[d.id] || {};
   g.fillStyle = '#0b141a'; g.fillRect(0, 0, 320, 190);
   g.fillStyle = '#202c33'; g.fillRect(0, 0, 320, 38);
-  g.fillStyle = '#25d366'; g.font = `600 18px ${FONTE}`; g.fillText('WhatsApp', 12, 26);
-  g.fillStyle = r.status === 'mao' ? '#ffb020' : r.status === 'atendendo' ? '#25d366' : '#8696a0'; g.textAlign = 'right';
-  g.fillText(r.status === 'mao' ? 'chamando o dono' : r.status === 'atendendo' ? 'atendendo' : 'livre', 308, 26); g.textAlign = 'left';
+  g.fillStyle = A.destaque; g.font = `600 18px ${FONTE}`; g.fillText('WhatsApp', 12, 26);
+  g.fillStyle = r.status === 'mao' ? '#ffb020' : r.status === 'atendendo' ? A.destaque : '#8696a0'; g.textAlign = 'right';
+  g.fillText(r.status === 'mao' ? 'chamando você' : r.status === 'atendendo' ? 'atendendo' : 'livre', 308, 26); g.textAlign = 'left';
   if (r.status !== 'livre' && r.ultima) {
     g.fillStyle = '#e9edef'; g.font = `600 17px ${FONTE}`; g.fillText(r.cliente || 'Cliente', 12, 64);
     g.fillStyle = '#005c4b'; g.fillRect(10, 76, 300, 100);
@@ -1192,89 +1227,84 @@ function desenharMonitor2(i) {
   } else { g.fillStyle = '#8696a0'; g.font = `500 17px ${FONTE}`; g.fillText('esperando mensagem…', 12, 110); }
   t.needsUpdate = true;
 }
-const brl = v => 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function desenharTV2() {
-  const { g, t } = tv2;
-  const gr = g.createLinearGradient(0, 0, 0, 360); gr.addColorStop(0, '#0f3d2e'); gr.addColorStop(1, '#06180f'); g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
-  g.fillStyle = '#25d366'; g.font = `700 30px ${FONTE}`; g.fillText('AGENDA DE HOJE', 24, 48);
-  g.fillStyle = '#cfe9dc'; g.font = `500 18px ${FONTE}`; g.textAlign = 'right'; g.fillText(atend.negocio.nome, 616, 46); g.textAlign = 'left';
-  const ag = atend.agenda_hoje || [];
-  if (!ag.length) { g.fillStyle = '#9fc9b5'; g.font = `500 24px ${FONTE}`; g.fillText('Nenhum horário marcado ainda hoje.', 24, 130); }
-  ag.slice(0, 7).forEach((a, k) => {
+function desenharTVAtend(A) {
+  const { g, t } = A.tv, tv = A.estado.tv || {};
+  const gr = g.createLinearGradient(0, 0, 0, 360); gr.addColorStop(0, A.tvFundo[0]); gr.addColorStop(1, A.tvFundo[1]); g.fillStyle = gr; g.fillRect(0, 0, 640, 360);
+  g.fillStyle = A.destaque; g.font = `700 30px ${FONTE}`; g.fillText(tv.titulo || '', 24, 48);
+  g.fillStyle = '#e8e2d8'; g.font = `500 18px ${FONTE}`; g.textAlign = 'right'; g.fillText(A.estado.negocio.nome || '', 616, 46); g.textAlign = 'left';
+  const ls = tv.linhas || [];
+  if (!ls.length) { g.fillStyle = '#c9c1b0'; g.font = `500 24px ${FONTE}`; g.fillText(tv.vazio || '', 24, 130); }
+  ls.slice(0, 7).forEach((l, k) => {
     const y = 96 + k * 34;
     g.fillStyle = k % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)'; g.fillRect(16, y - 24, 608, 32);
-    g.fillStyle = '#fff'; g.font = `700 22px ${FONTE}`; g.fillText(a.hora, 26, y);
-    g.font = `500 21px ${FONTE}`; g.fillText(String(a.cliente).split(' ')[0] + ' · ' + a.servico, 110, y);
-    g.fillStyle = a.status === 'confirmado' ? '#25d366' : '#cfe9dc'; g.textAlign = 'right'; g.fillText(a.profissional + (a.status === 'confirmado' ? ' ✓' : ''), 612, y); g.textAlign = 'left';
+    g.fillStyle = '#fff'; g.font = `700 22px ${FONTE}`; g.fillText(l.a, 26, y);
+    g.font = `500 21px ${FONTE}`; g.fillText(l.b, 132, y);
+    g.fillStyle = l.ok ? A.destaque : '#e8e2d8'; g.textAlign = 'right'; g.fillText(l.c + (l.ok ? ' ✓' : ''), 612, y); g.textAlign = 'left';
   });
-  const n = atend.numeros || {};
-  g.fillStyle = '#25d366'; g.fillRect(0, 316, 640, 44);
-  g.fillStyle = '#062b16'; g.font = `700 22px ${FONTE}`;
-  g.fillText(`${n.horarios_hoje || 0} horários hoje · ${brl(n.receita_do_dia)} · ${n.confirmados || 0} confirmados`, 24, 346);
+  g.fillStyle = A.destaque; g.fillRect(0, 316, 640, 44);
+  g.fillStyle = '#111'; g.font = `700 22px ${FONTE}`; g.fillText(tv.rodape || '', 24, 346);
   t.needsUpdate = true;
 }
-function desenharPainel2() {
-  const { g, t } = painel2, n = atend.numeros || {};
-  g.fillStyle = '#071510'; g.fillRect(0, 0, 800, 250);
-  g.strokeStyle = '#25d366'; g.lineWidth = 4; g.strokeRect(6, 6, 788, 238);
-  g.fillStyle = '#9fc9b5'; g.font = `600 24px ${FONTE}`; g.fillText('ATENDIMENTO · marcado hoje pelos robôs', 28, 50);
-  g.fillStyle = '#25d366'; g.font = `700 76px ${FONTE}`; g.fillText(brl(n.receita_agendada), 28, 148);
-  g.fillStyle = '#e8c35a'; g.font = `600 26px ${FONTE}`;
-  g.fillText(`${n.agendados_hoje || 0} horários marcados · ${n.clientes_hoje || 0} clientes atendidos · ${(atend.pendencias || []).length} esperando o dono`, 28, 210);
+function desenharPainelAtend(A) {
+  const { g, t } = A.painel, p = A.estado.painel || {};
+  g.fillStyle = '#0a0d10'; g.fillRect(0, 0, 800, 250);
+  g.strokeStyle = A.destaque; g.lineWidth = 4; g.strokeRect(6, 6, 788, 238);
+  g.fillStyle = '#c9c1b0'; g.font = `600 24px ${FONTE}`; g.fillText(p.titulo || '', 28, 50);
+  g.fillStyle = A.destaque; g.font = `700 76px ${FONTE}`; g.fillText(p.grande || '', 28, 148);
+  g.fillStyle = '#e8c35a'; g.font = `600 24px ${FONTE}`; quebrar(g, p.sub || '', 28, 204, 744, 28, 2);
   t.needsUpdate = true;
 }
 
-// ----- lugares e cérebro dos robôs do 2º andar -----
-const HUB2 = V(3, -.5);
-const spots2 = [];
-MESA_X.forEach((x, i) => spots2.push({ tipo: 'mesa', dono: i, pos: V(x, -11.35), face: 0, entrada: [V(x + 1.6, -7.6), V(x + 1.6, -11.35)], hy: .6 }));
-[5.7, 7.2, 8.8, 10.3].forEach(x => spots2.push({ tipo: 'sofa', pos: V(x, -5.55), face: Math.PI, entrada: [V(12.5, -2.5), V(12.5, -6.9), V(x, -6.9)], hy: .6 }));
-spots2.push({ tipo: 'cafe', pos: V(15.1, 1), face: Math.PI / 2, entrada: [V(12.8, 1)], hy: 0 });
-spots2.push({ tipo: 'agua', pos: V(15.1, 4), face: Math.PI / 2, entrada: [V(12.8, 4)], hy: 0 });
-[-1, 3].forEach(z => spots2.push({ tipo: 'janela', pos: V(-15.4, z), face: -Math.PI / 2, entrada: [V(-12, z)], hy: 0 }));
-let robos2 = [], rotulos2 = [];
-function cerebro2(r) {
+// ----- cérebro dos robôs dos andares de atendimento -----
+function cerebroAtend(A, r) {
   if (r.path.length) return;
-  const st = (atend.robos[r.def.id] || {}).status || 'livre';
+  const st = (A.estado.robos[r.def.id] || {}).status || 'livre';
   const naMesa = r.spot && r.spot.tipo === 'mesa';
-  if (st !== 'livre' && !naMesa) { r.acao = null; irPara(r, spots2[r.i]); return; }
+  if (st !== 'livre' && !naMesa) { r.acao = null; irPara(r, A.spots[r.i]); return; }
   if (st === 'mao' && naMesa) { r.acao = 'Wave'; r.acaoAte = relogio + 1; return; }
   if (r.acao === 'Wave') r.acao = null;
-  if (st === 'livre' && naMesa) { irPara(r, lazerLivre(spots2)); return; }
-  if (st === 'livre' && relogio > r.proxTroca) { r.proxTroca = relogio + rnd(30, 60); if (Math.random() < .5) irPara(r, lazerLivre(spots2)); }
+  if (st === 'livre' && naMesa) { irPara(r, lazerLivre(A.spots)); return; }
+  if (st === 'livre' && relogio > r.proxTroca) { r.proxTroca = relogio + rnd(30, 60); if (Math.random() < .5) irPara(r, lazerLivre(A.spots)); }
 }
-function criarRotulos2() {
-  rotulos2 = robos2.map(r => {
+function criarRotulosAtend(A, n) {
+  A.rotulos = A.robos.map(r => {
     const el = document.createElement('div'); el.className = 'tag';
     const dot = document.createElement('i'), nome = document.createElement('span'), val = document.createElement('b');
     nome.textContent = r.def.nome; val.textContent = r.def.funcao; val.className = 'func';
     el.append(dot, nome, val); el.style.setProperty('--c', corCSS(r.def.cor)); el.style.display = 'none';
-    el.addEventListener('click', () => abrirFicha2(r.i));
+    el.addEventListener('click', () => abrirFicha2(n, r.i));
     camadaRotulos.appendChild(el);
     return { el };
   });
 }
 
-// ----- painéis do 2º andar -----
-const legLinhas2 = ROBOS2.map((d, i) => {
-  const b = document.createElement('button'); b.className = 'leg'; b.type = 'button';
-  const bola = document.createElement('span'); bola.className = 'bola'; bola.style.background = corCSS(d.cor);
-  const nome = document.createElement('b'); nome.textContent = d.nome;
-  const f = document.createElement('small'); f.textContent = d.funcao; nome.append(f);
-  const st = document.createElement('span'); st.className = 'estr';
-  const hj = document.createElement('span'); hj.className = 'rec';
-  b.append(bola, nome, st, hj);
-  b.addEventListener('click', () => abrirFicha2(i));
-  $('#legLista2').append(b);
-  return { st, hj };
-});
-function atualizarPendencias(alvo) {
-  const p = atend.pendencias || [];
-  const chave = JSON.stringify(p.map(x => [x.telefone, x.ultima]));
-  if (alvo.dataset.chave === chave) return;          // não reconstrói enquanto o dono digita
+// ----- painéis (os mesmos para os andares de atendimento; mostram o andar atual) -----
+let legLinhas2 = [], legendaDoAndar = null;
+function montarLegenda(A, n) {
+  $('#leg2Titulo').textContent = A.titulo;
+  $('#legLista2').textContent = '';
+  legLinhas2 = A.defs.map((d, i) => {
+    const b = document.createElement('button'); b.className = 'leg'; b.type = 'button';
+    const bola = document.createElement('span'); bola.className = 'bola'; bola.style.background = corCSS(d.cor);
+    const nome = document.createElement('b'); nome.textContent = d.nome;
+    const f = document.createElement('small'); f.textContent = d.funcao; nome.append(f);
+    const st = document.createElement('span'); st.className = 'estr';
+    const hj = document.createElement('span'); hj.className = 'rec';
+    b.append(bola, nome, st, hj);
+    b.addEventListener('click', () => abrirFicha2(n, i));
+    $('#legLista2').append(b);
+    return { st, hj };
+  });
+  legendaDoAndar = n;
+  $('#pendLista').dataset.chave = '';
+}
+function atualizarPendencias(alvo, A) {
+  const p = A.estado.pendencias || [];
+  const chave = A.slug + JSON.stringify(p.map(x => [x.telefone, x.ultima]));
+  if (alvo.dataset.chave === chave) return;          // não reconstrói enquanto você digita
   alvo.dataset.chave = chave;
   alvo.textContent = '';
-  if (!p.length) { const v = document.createElement('p'); v.className = 'nota'; v.textContent = 'Ninguém esperando. Quando um cliente pedir uma pessoa, aparece aqui.'; alvo.append(v); return; }
+  if (!p.length) { const v = document.createElement('p'); v.className = 'nota'; v.textContent = 'Ninguém esperando. Quando um cliente precisar de uma pessoa, aparece aqui.'; alvo.append(v); return; }
   p.forEach(x => {
     const box = document.createElement('div'); box.className = 'pend';
     const t = document.createElement('b'); t.textContent = x.nome;
@@ -1283,142 +1313,184 @@ function atualizarPendencias(alvo) {
     const inp = document.createElement('input'); inp.placeholder = 'Responder como dono…'; inp.setAttribute('aria-label', 'Resposta para ' + x.nome);
     const env = document.createElement('button'); env.textContent = 'Enviar';
     f.append(inp, env);
-    f.addEventListener('submit', async ev => { ev.preventDefault(); if (!inp.value.trim()) return; await chamarAPI('/api/atendimento/dono/responder', { telefone: x.telefone, texto: inp.value }); inp.value = ''; });
+    f.addEventListener('submit', async ev => { ev.preventDefault(); if (!inp.value.trim()) return; await chamarAPI(A, '/dono/responder', { telefone: x.telefone, texto: inp.value }); inp.value = ''; });
     const dev = document.createElement('button'); dev.type = 'button'; dev.className = 'devolver'; dev.textContent = 'Devolver para o robô';
-    dev.addEventListener('click', () => chamarAPI('/api/atendimento/dono/resolver', { telefone: x.telefone }));
+    dev.addEventListener('click', () => chamarAPI(A, '/dono/resolver', { telefone: x.telefone }));
     box.append(t, m, f, dev); alvo.append(box);
   });
 }
-async function chamarAPI(url, corpo) {
+async function chamarAPI(A, caminho, corpo) {
   if (!wsURL) { $('#simAviso').hidden = false; return null; }
-  try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); return await r.json(); }
+  try { const r = await fetch('/api/' + A.slug + caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); return await r.json(); }
   catch (_) { return null; }
 }
-function atualizarHUD2() {
-  const n = atend.numeros || {};
-  $('#h2Clientes').textContent = n.clientes_hoje || 0;
-  $('#h2Msgs').textContent = `${n.mensagens_hoje || 0} mensagens recebidas`;
-  $('#h2Receita').textContent = brl(n.receita_agendada);
-  $('#h2Marcados').textContent = `${n.agendados_hoje || 0} horários marcados hoje`;
-  $('#h2Agenda').textContent = `${n.horarios_hoje || 0} horários · ${brl(n.receita_do_dia)}`;
-  $('#h2Conf').textContent = `${n.confirmados || 0} confirmados · ${(atend.pendencias || []).length} esperando você`;
+let ficha2Aberta = null, ficha2Andar = 2, pendAntes = 0;
+function atualizarAtend() {
+  const A = andarDe(andarAtual);
+  if (!A) return;
+  if (legendaDoAndar !== andarAtual) montarLegenda(A, andarAtual);
+  const e = A.estado;
+  (e.hud || []).forEach((h, k) => {
+    const i = k + 1;
+    $('#h2r' + i).textContent = h.rotulo; $('#h2v' + i).textContent = h.valor; $('#h2s' + i).textContent = h.sub;
+    $('#h2v' + i).className = h.cor === 'up' ? 'up' : ''; $('#h2v' + i).style.fontSize = h.pequeno ? '22px' : '';
+  });
   const b = $('#h2Modo');
-  b.textContent = atend.modo === 'ia' ? 'IA ligada · ' + String(atend.provedor || 'Claude').split(' (')[0] : atend.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
-  b.classList.toggle('live', atend.modo === 'ia' && !atend.erro_ia);
-  b.classList.toggle('erro', !!atend.erro_ia);
-  if (atend.erro_ia) b.textContent = 'IA com erro: veja o aviso';
-  const txtErro = atend.erro_ia ? '⚠️ A IA deu erro (' + atend.erro_ia + '). O cliente recebeu o menu de demonstração no lugar. Confira a chave, o modelo e o endereço, ou rode o teste: atendimento/backend/testar_ia.py' : '';
+  b.textContent = e.modo === 'ia' ? 'IA ligada · ' + String(e.provedor || 'Claude').split(' (')[0] : e.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
+  b.classList.toggle('live', e.modo === 'ia' && !e.erro_ia);
+  b.classList.toggle('erro', !!e.erro_ia);
+  if (e.erro_ia) b.textContent = 'IA com erro: veja o aviso';
+  const txtErro = e.erro_ia ? '⚠️ A IA deu erro (' + e.erro_ia + '). O cliente recebeu o menu de demonstração no lugar. Confira a chave, o modelo e o endereço, ou rode o teste: atendimento/backend/testar_ia.py' : '';
   for (const q of ['#iaErro', '#simErro']) { $(q).hidden = !txtErro; $(q).textContent = txtErro; }
-  ROBOS2.forEach((d, i) => { legLinhas2[i].st.textContent = statusAtend(d.id); legLinhas2[i].hj.textContent = `${(atend.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
-  atualizarPendencias($('#pendLista'));
-  const pend = atend.pendencias || [];
-  $('#simEspera').hidden = !pend.some(x => x.telefone === 'sim-' + simTel);
-  $('#leg2Abrir').textContent = pend.length ? `Atendentes · ${pend.length} esperando` : 'Atendentes';
+  A.defs.forEach((d, i) => { if (!legLinhas2[i]) return; legLinhas2[i].st.textContent = statusAtend(A, d.id); legLinhas2[i].hj.textContent = `${(e.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
+  atualizarPendencias($('#pendLista'), A);
+  const pend = e.pendencias || [];
+  $('#simEspera').hidden = !pend.some(x => x.telefone === 'sim-' + simTel(A));
+  $('#leg2Abrir').textContent = pend.length ? `${A.defs.length} robôs · ${pend.length} esperando` : 'Robôs deste andar';
   $('#leg2Abrir').classList.toggle('alerta', pend.length > 0);
-  if (pend.length > pendAntes && andarAtual === 2 && innerWidth > 640 && $('#legenda2').hidden) {   // chegou alguém: mostra o painel
-    $('#legenda2').hidden = false; $('#leg2Abrir').hidden = true;
-  }
+  if (pend.length > pendAntes && innerWidth > 640 && $('#legenda2').hidden) { $('#legenda2').hidden = false; $('#leg2Abrir').hidden = true; }
   pendAntes = pend.length;
   if (ficha2Aberta !== null) preencherFicha2();
+  $('#simTitulo').textContent = e.negocio.nome || 'WhatsApp';
   desenharChat();
 }
-let ficha2Aberta = null, pendAntes = 0;
-function abrirFicha2(i) { ficha2Aberta = i; $('#ficha2').hidden = false; if (innerWidth <= 640) { $('#legenda2').hidden = true; $('#simPainel').hidden = true; } preencherFicha2(); }
+function abrirFicha2(n, i) { ficha2Andar = n; ficha2Aberta = i; $('#ficha2').hidden = false; if (innerWidth <= 640) { $('#legenda2').hidden = true; $('#simPainel').hidden = true; } preencherFicha2(); }
 $('#fechar2').addEventListener('click', () => { $('#ficha2').hidden = true; ficha2Aberta = null; });
 function preencherFicha2() {
-  const d = ROBOS2[ficha2Aberta], r = atend.robos[d.id] || {};
+  const A = andarDe(ficha2Andar), d = A.defs[ficha2Aberta], r = A.estado.robos[d.id] || {};
   $('#f2Nome').textContent = d.nome; $('#f2Func').textContent = d.funcao + ' · ' + d.corNome;
   $('#f2Dot').style.background = corCSS(d.cor);
-  $('#f2Status').textContent = statusAtend(d.id); $('#f2Hoje').textContent = (r.hoje || 0) + ' respostas';
+  $('#f2Status').textContent = statusAtend(A, d.id); $('#f2Hoje').textContent = (r.hoje || 0) + ' respostas';
   $('#f2Faz').textContent = d.faz;
   const lista = $('#f2Eventos'); lista.textContent = '';
-  const nomes = { recebida: 'mensagem', resposta: 'respondeu', agendou: 'marcou', cancelou: 'cancelou', confirmou: 'confirmou', lembrete: 'lembrete', chamou_humano: 'chamou o dono', para_dono: 'para o dono', dono_respondeu: 'dono respondeu', resolvido: 'resolvido' };
-  const evs = (atend.eventos || []).filter(e => e.robo === d.id).slice(0, 8);
+  const nomes = { recebida: 'mensagem', resposta: 'respondeu', agendou: 'marcou', cancelou: 'cancelou', confirmou: 'confirmou', lembrete: 'lembrete', chamou_humano: 'chamou você', para_dono: 'para você', dono_respondeu: 'você respondeu', resolvido: 'resolvido', orcamento: 'orçamento', ferramenta: 'trabalhou', erro_ia: 'erro da IA' };
+  const evs = (A.estado.eventos || []).filter(e => e.robo === d.id).slice(0, 8);
   if (!evs.length) { const li = document.createElement('li'); li.className = 'nota'; li.textContent = 'Nada ainda hoje.'; lista.append(li); }
   evs.forEach(e => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = `${e.ts} · ${e.cliente} · ${nomes[e.tipo] || e.tipo}`; const p = document.createElement('span'); p.textContent = e.texto; li.append(b, p); lista.append(li); });
   $('#f2Pend').hidden = d.id !== 'humano';
-  if (d.id === 'humano') atualizarPendencias($('#f2PendLista'));
+  if (d.id === 'humano') atualizarPendencias($('#f2PendLista'), A);
 }
 
-// ----- simulador de WhatsApp -----
-let simTel = (() => { try { return localStorage.getItem('simTel') || String(Math.floor(Math.random() * 1e6)); } catch (_) { return String(Math.floor(Math.random() * 1e6)); } })();
+// ----- simulador de WhatsApp (uma conversa por andar) -----
+const simTels = {};
+function simTel(A) {
+  if (!simTels[A.slug]) { try { simTels[A.slug] = localStorage.getItem('simTel-' + A.slug); } catch (_) {} }
+  if (!simTels[A.slug]) { simTels[A.slug] = String(Math.floor(Math.random() * 1e6)); try { localStorage.setItem('simTel-' + A.slug, simTels[A.slug]); } catch (_) {} }
+  return simTels[A.slug];
+}
+function textoComLinks(el, texto) {        // transforma "/orcamento/xxxx" em link clicável (sem HTML do texto)
+  const partes = String(texto).split(/(\S*\/orcamento\/[A-Za-z0-9_-]+)/);
+  partes.forEach((p, k) => {
+    if (k % 2 && /\/orcamento\/[A-Za-z0-9_-]+$/.test(p)) {
+      const a = document.createElement('a'); a.textContent = p; a.href = p.slice(p.indexOf('/orcamento/')); a.target = '_blank'; a.rel = 'noopener'; el.append(a);
+    } else el.append(document.createTextNode(p));
+  });
+}
 function desenharChat() {
-  const box = $('#simMsgs'), msgs = (atend.chat_sim || {})['sim-' + simTel] || [];
-  if (box.dataset.n === String(msgs.length)) return;
-  box.dataset.n = msgs.length; box.textContent = '';
-  if (!msgs.length) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = 'Mande "oi" como se fosse um cliente do salão.'; box.append(p); }
-  msgs.forEach(m => { const b = document.createElement('div'); b.className = 'bolha ' + (m.de === 'cliente' ? 'eu' : 'loja'); b.textContent = m.texto; const h = document.createElement('small'); h.textContent = m.hora; b.append(h); box.append(b); });
+  const A = andarDe(andarAtual); if (!A) return;
+  const box = $('#simMsgs'), msgs = (A.estado.chat_sim || {})['sim-' + simTel(A)] || [];
+  const chave = A.slug + ':' + msgs.length;
+  if (box.dataset.n === chave) return;
+  box.dataset.n = chave; box.textContent = '';
+  if (!msgs.length) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = A.decor === 'loja' ? 'Escreva como um cliente da loja (ex.: "quanto fica piso para uma sala de 4 por 5?").' : 'Mande "oi" como se fosse um cliente do salão.'; box.append(p); }
+  msgs.forEach(m => { const b = document.createElement('div'); b.className = 'bolha ' + (m.de === 'cliente' ? 'eu' : 'loja'); textoComLinks(b, m.texto); const h = document.createElement('small'); h.textContent = m.hora; b.append(h); box.append(b); });
   box.scrollTop = box.scrollHeight;
 }
 $('#simForm').addEventListener('submit', async e => {
   e.preventDefault();
+  const A = andarDe(andarAtual); if (!A) return;
   const inp = $('#simTexto'), texto = inp.value.trim();
   if (!texto) return;
   if (!wsURL) { $('#simAviso').hidden = false; return; }
   inp.value = ''; $('#simEnviar').disabled = true;
-  const lista = (atend.chat_sim['sim-' + simTel] = atend.chat_sim['sim-' + simTel] || []);
+  const chave = 'sim-' + simTel(A);
+  const lista = (A.estado.chat_sim[chave] = A.estado.chat_sim[chave] || []);
   lista.push({ de: 'cliente', texto, hora: new Date().toTimeString().slice(0, 5) }); desenharChat();
-  await chamarAPI('/api/atendimento/simulador', { telefone: simTel, nome: $('#simNome').value.trim(), texto });
+  await chamarAPI(A, '/simulador', { telefone: simTel(A), nome: $('#simNome').value.trim(), texto });
   $('#simEnviar').disabled = false; inp.focus();
 });
-$('#simNovo').addEventListener('click', () => { simTel = String(Math.floor(Math.random() * 1e6)); try { localStorage.setItem('simTel', simTel); } catch (_) {} $('#simMsgs').dataset.n = ''; desenharChat(); });
-try { localStorage.setItem('simTel', simTel); } catch (_) {}
+$('#simNovo').addEventListener('click', () => { const A = andarDe(andarAtual); if (!A) return; simTels[A.slug] = String(Math.floor(Math.random() * 1e6)); try { localStorage.setItem('simTel-' + A.slug, simTels[A.slug]); } catch (_) {} $('#simMsgs').dataset.n = ''; desenharChat(); });
 $('#simBtn').addEventListener('click', () => { const p = $('#simPainel'); p.hidden = !p.hidden; if (!p.hidden) { if (innerWidth <= 640) { $('#ficha2').hidden = true; $('#legenda2').hidden = true; } desenharChat(); $('#simTexto').focus(); } });
 $('#simFechar').addEventListener('click', () => { $('#simPainel').hidden = true; });
 $('#leg2Fechar').addEventListener('click', () => { $('#legenda2').hidden = true; $('#leg2Abrir').hidden = false; });
 $('#leg2Abrir').addEventListener('click', () => { $('#legenda2').hidden = false; $('#leg2Abrir').hidden = true; if (innerWidth <= 640) { $('#ficha2').hidden = true; $('#simPainel').hidden = true; } });
 
 // ----- dados: servidor ou exemplo -----
-function iniciarAtendimentoWS(url) {
+function iniciarAndarWS(A, url) {
   const ws = new WebSocket(url);
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (_) { return; } if (m.tipo === 'atendimento') atend = m; };
-  ws.onclose = () => setTimeout(() => iniciarAtendimentoWS(url), 3000);
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (_) { return; } if (m.tipo === 'atendimento') A.estado = m; };
+  ws.onclose = () => setTimeout(() => iniciarAndarWS(A, url), 3000);
 }
-function exemploAtendimento() {   // sem servidor: conversas fictícias para demonstração
-  const roteiros = [
-    ['recepcao', 'Juliana', 'Vocês abrem no sábado?'], ['orcamentos', 'Marcos', 'Quanto custa corte + barba?'],
-    ['agenda', 'Patrícia', 'Tem horário amanhã de tarde pra escova?'], ['agenda', 'Diego', 'Quero trocar meu horário de quinta'],
-    ['lembretes', 'Fernanda', 'Lembrete: hidratação amanhã às 15:00. Confirma?'], ['humano', 'Roberto', 'Quero falar com o dono sobre o último corte'],
-  ];
-  const servs = [['Corte masculino', 45, 'Rui'], ['Escova', 60, 'Carla'], ['Corte + barba', 70, 'Téo'], ['Hidratação', 80, 'Carla']];
-  const n = atend.numeros = { clientes_hoje: 7, mensagens_hoje: 23, agendados_hoje: 4, receita_agendada: 255, horarios_hoje: 6, receita_do_dia: 395, confirmados: 3 };
-  atend.agenda_hoje = [['09:30', 'Carlos', 0], ['10:00', 'Ana', 1], ['11:00', 'Bruno', 2], ['14:00', 'Lívia', 3], ['16:30', 'Paulo', 0], ['18:00', 'Rita', 1]]
-    .map(([h, c, k]) => ({ hora: h, cliente: c, servico: servs[k][0], profissional: servs[k][2], status: Math.random() < .5 ? 'confirmado' : 'marcado', preco: servs[k][1] }));
+const brl = v => 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function exemploAndar(A) {   // sem servidor: conversas fictícias para demonstração
+  const e = A.estado;
+  const n = { clientes: 7, msgs: 23, qtd: 4, valor: A.decor === 'loja' ? 4870 : 255 };
+  const roteiros = A.decor === 'loja'
+    ? [['recepcao', 'Marcos', 'Vou reformar o banheiro, 6 m² de piso e parede. O que preciso?'], ['catalogo', 'Juliana', 'Tem porcelanato cinza 60x60?'],
+       ['orcamentos', 'Pedro', 'Quantas latas de tinta para 80 m², 2 demãos?'], ['entregas', 'Sandra', 'Quanto fica a entrega no Bela Vista?'],
+       ['orcamentos', 'Construtora Silva', 'Fecha o orçamento com 40 sacos de cimento e 3 m³ de areia'], ['humano', 'Roberto', 'Consegue 10% de desconto no Pix?']]
+    : [['recepcao', 'Juliana', 'Vocês abrem no sábado?'], ['orcamentos', 'Marcos', 'Quanto custa corte + barba?'],
+       ['agenda', 'Patrícia', 'Tem horário amanhã de tarde pra escova?'], ['agenda', 'Diego', 'Quero trocar meu horário de quinta'],
+       ['lembretes', 'Fernanda', 'Lembrete: hidratação amanhã às 15:00. Confirma?'], ['humano', 'Roberto', 'Quero falar com o dono sobre o último corte']];
+  const linhas = A.decor === 'loja'
+    ? [['nº 1021', 'Carlos · Jardim América', 'R$ 1.538,58', true], ['nº 1022', 'Ana · retirada', 'R$ 312,40', false], ['nº 1023', 'Silva · Centro', 'R$ 2.410,00', false], ['nº 1024', 'Rita · Vila Nova', 'R$ 609,02', true]]
+    : [['09:30', 'Carlos · Corte masculino', 'Rui', true], ['10:00', 'Ana · Escova', 'Carla', false], ['11:00', 'Bruno · Corte + barba', 'Téo', true], ['14:00', 'Lívia · Hidratação', 'Carla', false], ['16:30', 'Paulo · Corte masculino', 'Rui', true]];
+  const montar = () => {
+    e.hud = A.decor === 'loja'
+      ? [{ rotulo: 'Clientes hoje', valor: String(n.clientes), sub: `${n.msgs} mensagens recebidas` },
+         { rotulo: 'Orçado hoje', valor: brl(n.valor), sub: `${n.qtd} orçamentos · ticket médio ${brl(n.valor / n.qtd)}`, cor: 'up' },
+         { rotulo: 'Catálogo', valor: '64 produtos', sub: `0 em falta · ${(e.pendencias || []).length} esperando o vendedor`, pequeno: true }]
+      : [{ rotulo: 'Clientes hoje', valor: String(n.clientes), sub: `${n.msgs} mensagens recebidas` },
+         { rotulo: 'Receita agendada hoje', valor: brl(n.valor), sub: `${n.qtd} horários marcados hoje`, cor: 'up' },
+         { rotulo: 'Agenda de hoje', valor: `5 horários · ${brl(395)}`, sub: `3 confirmados · ${(e.pendencias || []).length} esperando você`, pequeno: true }];
+    e.tv = { titulo: A.decor === 'loja' ? 'ORÇAMENTOS DE HOJE' : 'AGENDA DE HOJE', linhas: linhas.map(([a, b, c, ok]) => ({ a, b, c, ok })),
+             rodape: A.decor === 'loja' ? `${n.qtd} orçamentos · ${brl(n.valor)} orçados hoje` : `5 horários hoje · ${brl(395)} · 3 confirmados` };
+    e.painel = { titulo: A.decor === 'loja' ? 'LOJA · orçado hoje pelos robôs' : 'ATENDIMENTO · marcado hoje pelos robôs', grande: brl(n.valor),
+                 sub: `${n.qtd} ${A.decor === 'loja' ? 'orçamentos' : 'horários marcados'} · ${n.clientes} clientes atendidos · ${(e.pendencias || []).length} esperando` };
+  };
+  montar();
   setInterval(() => {
     const [rid, cli, txt] = roteiros[Math.floor(Math.random() * roteiros.length)];
-    const r = atend.robos[rid];
-    if (rid === 'humano') { r.status = 'mao'; r.cliente = cli; r.ultima = txt; atend.pendencias = [{ telefone: 'exemplo', nome: cli, ultima: txt }];
-      setTimeout(() => { r.status = 'livre'; atend.pendencias = []; }, 30000); }
+    const r = e.robos[rid];
+    if (rid === 'humano') { r.status = 'mao'; r.cliente = cli; r.ultima = txt; e.pendencias = [{ telefone: 'exemplo', nome: cli, ultima: txt }];
+      setTimeout(() => { r.status = 'livre'; e.pendencias = []; }, 30000); }
     else { r.status = 'atendendo'; r.cliente = cli; r.ultima = txt; setTimeout(() => { if (r.ultima === txt) r.status = 'livre'; }, 25000); }
-    r.hoje = (r.hoje || 0) + 1; n.mensagens_hoje += 2;
-    if (rid === 'agenda' && Math.random() < .6) { n.agendados_hoje++; n.receita_agendada += 60; }
-    atend.eventos.unshift({ ts: new Date().toTimeString().slice(0, 5), robo: rid, tipo: 'resposta', cliente: cli, texto: txt });
-    atend.eventos.length = Math.min(atend.eventos.length, 30);
-  }, 7000);
+    r.hoje = (r.hoje || 0) + 1; n.msgs += 2;
+    if (rid === 'orcamentos' || rid === 'agenda') { if (Math.random() < .6) { n.qtd++; n.valor += A.decor === 'loja' ? 640 : 60; } }
+    e.eventos.unshift({ ts: new Date().toTimeString().slice(0, 5), robo: rid, tipo: 'resposta', cliente: cli, texto: txt });
+    e.eventos.length = Math.min(e.eventos.length, 30);
+    montar();
+  }, 7000 + Math.random() * 2000);
 }
-if (wsURL) iniciarAtendimentoWS(wsURL.replace(/\/ws$/, '/ws/atendimento')); else exemploAtendimento();
-window.escritorio.atendimento = () => atend;   // para conferir pelo console do navegador
+LISTA_ANDARES.forEach(A => wsURL ? iniciarAndarWS(A, wsURL.replace(/\/ws$/, '/ws/' + A.slug)) : exemploAndar(A));
+window.escritorio.atendimento = (n = 2) => ANDARES[n].estado;   // para conferir pelo console do navegador
 
 // ----- elevador -----
 let andarAtual = 1, elevadorAte = 0, legenda1Visivel = null;
+const baseDo = n => (n === 1 ? 0 : ANDARES[n].y);
 const fundo1 = scene.background, neblina1 = scene.fog.color.getHex();
 const fundo2 = (() => { const { g, t } = texCanvas(16, 256); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0d1b2a'); gr.addColorStop(1, '#1d3a3a'); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); return t; })();
 scene.add(lua.target);
 function irAoAndar(n, instantaneo) {
-  if (n === andarAtual) return;
-  const dy = n === 2 ? ANDAR2_Y : -ANDAR2_Y;
+  if (n === andarAtual || !(n === 1 || ANDARES[n])) return;
+  const dy = baseDo(n) - baseDo(andarAtual);
+  const vinhaDoTerraco = andarAtual === 1;
   andarAtual = n;
   if (instantaneo) { controls.target.y += dy; camera.position.y += dy; }
   else { elevadorDy = dy; elevadorMovido = 0; elevadorAte = relogio + 1.4; }
   lua.position.y += dy; lua.target.position.y += dy;
-  scene.background = n === 2 ? fundo2 : fundo1; scene.fog.color.setHex(n === 2 ? 0x1a2a2e : neblina1);
-  const um = n === 1;
-  if (!um) {                                   // saindo do terraço: guarda a legenda e fecha os painéis de lá
-    legenda1Visivel = !$('#legenda').hidden;
-    ['#hud', '#legenda', '#legAbrir', '#tvBtn', '#tvPainel', '#ficha'].forEach(q => { $(q).hidden = true; });
-    fichaAberta = null; seguindo = null;
+  scene.background = n === 1 ? fundo1 : fundo2; scene.fog.color.setHex(n === 1 ? neblina1 : 0x1a2a2e);
+  if (n !== 1) {
+    if (vinhaDoTerraco) {                     // saindo do terraço: guarda a legenda e fecha os painéis de lá
+      legenda1Visivel = !$('#legenda').hidden;
+      ['#hud', '#legenda', '#legAbrir', '#tvBtn', '#tvPainel', '#ficha'].forEach(q => { $(q).hidden = true; });
+      fichaAberta = null; seguindo = null;
+    }
+    $('#ficha2').hidden = true; ficha2Aberta = null; $('#simPainel').hidden = true; pendAntes = 0;
     $('#hud2').hidden = false; $('#simBtn').hidden = false;
     $('#legenda2').hidden = innerWidth <= 640; $('#leg2Abrir').hidden = !$('#legenda2').hidden;
+    $('#simMsgs').dataset.n = '';
+    atualizarAtend();
   } else {
     $('#hud').hidden = false; $('#tvBtn').hidden = false;
     $('#legenda').hidden = !legenda1Visivel; $('#legAbrir').hidden = !!legenda1Visivel;
@@ -1426,8 +1498,8 @@ function irAoAndar(n, instantaneo) {
     ficha2Aberta = null;
   }
   document.querySelectorAll('#elevador button').forEach(b => { b.classList.toggle('sel', +b.dataset.andar === n); b.setAttribute('aria-pressed', String(+b.dataset.andar === n)); });
-  $('#hint').textContent = um ? 'Arraste para girar · role para zoom · clique num robô para ver a ficha' : 'Atendimento de WhatsApp · clique num robô para ver o que ele faz';
-  try { history.replaceState(null, '', um ? location.pathname + location.search : location.pathname + location.search + '#atendimento'); } catch (_) {}
+  $('#hint').textContent = n === 1 ? 'Arraste para girar · role para zoom · clique num robô para ver a ficha' : (ANDARES[n].titulo + ' · clique num robô para ver o que ele faz');
+  try { history.replaceState(null, '', location.pathname + location.search + (n === 1 ? '' : ANDARES[n].hash)); } catch (_) {}
 }
 let elevadorDy = 0, elevadorMovido = 0;
 function animarElevador() {
@@ -1438,8 +1510,9 @@ function animarElevador() {
   controls.target.y += passo; camera.position.y += passo;
   if (resta === 0) elevadorDy = 0;
 }
+const andarDoHash = () => (LISTA_ANDARES.find(A => A.hash === location.hash) ? +Object.keys(ANDARES).find(k => ANDARES[k].hash === location.hash) : 1);
 document.querySelectorAll('#elevador button').forEach(b => b.addEventListener('click', () => irAoAndar(+b.dataset.andar)));
-addEventListener('hashchange', () => irAoAndar(location.hash === '#atendimento' ? 2 : 1));
+addEventListener('hashchange', () => irAoAndar(andarDoHash()));
 
 // ================= laço principal =================
 const clock = new THREE.Clock();
@@ -1449,16 +1522,16 @@ function loop() {
   const dt = Math.min(clock.getDelta(), .05);
   relogio += dt;
   robos.forEach(r => { cerebro(r); animarRobo(r, dt); });
-  robos2.forEach(r => { cerebro2(r); animarRobo(r, dt); });
+  LISTA_ANDARES.forEach(A => A.robos.forEach(r => { cerebroAtend(A, r); animarRobo(r, dt); }));
   animarElevador();
   if (seguindo !== null) { const p = robos[seguindo].root.position; controls.target.lerp(tmp.set(p.x, .8, p.z), .08); }
   controls.update();
   agua.t.offset.x += dt * .02; agua.t.offset.y += dt * .013;
   brilhoTV.intensity = .45 + Math.sin(relogio * 7) * .08;
   for (const k in acc) acc[k] += dt;
-  if (acc.hud > .5) { acc.hud = 0; atualizarHUD(); desenharPainel(); atualizarHUD2(); desenharPainel2(); }
-  if (acc.mon > .5) { acc.mon = 0; monitores.forEach((_, i) => desenharMonitor(i)); monitores2.forEach((_, i) => desenharMonitor2(i)); }
-  if (acc.tv2 > 1) { acc.tv2 = 0; desenharTV2(); }
+  if (acc.hud > .5) { acc.hud = 0; atualizarHUD(); desenharPainel(); atualizarAtend(); LISTA_ANDARES.forEach(desenharPainelAtend); }
+  if (acc.mon > .5) { acc.mon = 0; monitores.forEach((_, i) => desenharMonitor(i)); LISTA_ANDARES.forEach(A => A.monitores.forEach((_, i) => desenharMonitorAtend(A, i))); }
+  if (acc.tv2 > 1) { acc.tv2 = 0; LISTA_ANDARES.forEach(desenharTVAtend); }
   if (acc.tv > .08) { if (tvModo === 'sim') desenharTV(acc.tv); acc.tv = 0; }
   if (acc.fl > .14) { acc.fl = 0; fliperamas.forEach((_, i) => desenharFliper(i, relogio)); }
   renderer.render(scene, camera);
@@ -1471,11 +1544,11 @@ function loop() {
     el.style.display = '';
     el.style.transform = `translate(-50%,-100%) translate(${(tmp.x + 1) / 2 * innerWidth}px, ${(1 - tmp.y) / 2 * innerHeight}px)`;
   });
-  rotular(robos, rotulos, 1); rotular(robos2, rotulos2, 2);
+  rotular(robos, rotulos, 1); LISTA_ANDARES.forEach(A => rotular(A.robos, A.rotulos, +Object.keys(ANDARES).find(k => ANDARES[k] === A)));
   requestAnimationFrame(loop);
 }
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { desenharPainel(); monitores.forEach((_, i) => desenharMonitor(i)); placas2.forEach((_, i) => desenharPlaca2(i)); });
-if (location.hash === '#atendimento') irAoAndar(2, true);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { desenharPainel(); monitores.forEach((_, i) => desenharMonitor(i)); LISTA_ANDARES.forEach(A => A.placas.forEach((_, i) => desenharPlacaAtend(A, i))); });
+if (andarDoHash() !== 1) irAoAndar(andarDoHash(), true);
 loop();
 // carrega o modelo 3D embutido e cria os robôs
 try {
@@ -1484,9 +1557,11 @@ try {
     robos = ROBOS.map((d, i) => criarRobo(d, i, gltf));
     robos.forEach(r => colocar(r, estado[r.def.id].aberto ? spots[r.i] : lazerLivre()));
     criarRotulos();
-    robos2 = ROBOS2.map((d, i) => { const r = criarRobo(d, i, gltf, 2); r.base = ANDAR2_Y; r.hub = HUB2; return r; });
-    robos2.forEach(r => colocar(r, lazerLivre(spots2)));
-    criarRotulos2();
+    Object.entries(ANDARES).forEach(([n, A]) => {
+      A.robos = A.defs.map((d, i) => { const r = criarRobo(d, i, gltf, +n); r.base = A.y; r.hub = A.hub; return r; });
+      A.robos.forEach(r => colocar(r, lazerLivre(A.spots)));
+      criarRotulosAtend(A, +n);
+    });
   }, err => { $('#hint').textContent = 'Não foi possível carregar o modelo dos robôs.'; console.error(err); });
 } catch (err) { $('#hint').textContent = 'Modelo dos robôs não encontrado (modelos/robo-modelo.js).'; console.error(err); }
 }
