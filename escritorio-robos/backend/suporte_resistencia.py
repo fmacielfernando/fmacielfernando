@@ -93,6 +93,7 @@ class Ciclo:
     fim: int = 0
     retorno: float = 0.0
     caminho: str = ""      # "segurou", "rompeu→voltou", "2ª compra→vendeu", "stop", "aberto"
+    falso: bool = False    # stop seguido de volta ao suporte rompido em até 30 dias (o stop "errou")
 
 
 @dataclass
@@ -125,7 +126,24 @@ class Relatorio:
         return pior
 
 
-def simular(v4: list[Vela], v1d: list[Vela], v1w: list[Vela], variante: str = "A") -> Relatorio:
+def fecha_periodo(t_fim: int, itv: str) -> bool:
+    """A vela de 4h que termina em t_fim fecha também um dia/semana? (Binance: dia às 00:00 UTC, semana na segunda)"""
+    if itv == "4h":
+        return True
+    if itv == "1d":
+        return t_fim % MS["1d"] == 0
+    return (t_fim - 4 * MS["1d"]) % MS["1w"] == 0      # 01/01/1970 foi quinta; +4 dias = segunda
+
+
+def simular(v4: list[Vela], v1d: list[Vela], v1w: list[Vela], variante: str = "A",
+            stop: Optional[float] = None, stop_tf: str = "4h", filtro: Optional[bool] = None,
+            cache: Optional[dict] = None) -> Relatorio:
+    """variante A/B/C, ou parâmetros livres: stop = distância abaixo do 2º suporte (0.05 = 5%),
+    confirmado no fechamento de stop_tf (4h, 1d ou 1w); filtro = só começa ciclo com tendência diária de alta."""
+    if stop is None and variante in ("B", "C"):
+        stop = TOL
+    if filtro is None:
+        filtro = variante == "C"
     pvs = pivos(v4, "4h") + pivos(v1d, "1d") + pivos(v1w, "1w")
     # média de 200 dias conhecida em cada momento (só dias já fechados)
     mm200 = ema([x.c for x in v1d], 200)
@@ -160,13 +178,18 @@ def simular(v4: list[Vela], v1d: list[Vela], v1w: list[Vela], variante: str = "A
     for i in range(inicio, len(v4)):
         x = v4[i]
         if (i - inicio) % 6 == 0 or fase == "livre" and not nv:   # níveis atualizados 1x por dia
-            nv = niveis(pvs, x.t)
+            if cache is not None and x.t in cache:
+                nv = cache[x.t]
+            else:
+                nv = niveis(pvs, x.t)
+                if cache is not None:
+                    cache[x.t] = nv
         while jd + 1 < len(fech_d) and fech_d[jd + 1][0] <= x.t:
             jd += 1
         tendencia_alta = fech_d[jd][2] is not None and fech_d[jd][1] > fech_d[jd][2]
 
         if fase == "livre":
-            pode = variante != "C" or tendencia_alta
+            pode = not filtro or tendencia_alta
             s1 = suporte_abaixo(nv, x.o * (1 - TOL / 2)) if pode else None
             if s1 and x.l <= s1:
                 r1 = resistencia_acima(nv, s1 * (1 + 3 * TOL)) or s1 * 1.08
@@ -189,8 +212,11 @@ def simular(v4: list[Vela], v1d: list[Vela], v1w: list[Vela], variante: str = "A
         if fase == "cheia":
             if x.h >= s1 and x.o < s1 * 1.5:
                 vender_tudo(max(x.o, s1), "2ª compra→vendeu", x.t)
-            elif variante in ("B", "C") and x.c < s2 * (1 - TOL):
+            elif stop is not None and fecha_periodo(x.t + MS["4h"], stop_tf) and x.c < s2 * (1 - stop):
+                alvo_volta = s1
                 vender_tudo(x.c, "stop", x.t)
+                fut = v4[i + 1 : i + 1 + 180]                 # 30 dias de velas de 4h
+                rel.ciclos[-1].falso = any(y.h >= alvo_volta for y in fut)
 
         if qtd:
             rel.velas_posicionado += 1
