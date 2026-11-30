@@ -1,0 +1,332 @@
+"""
+O atendente: recebe a mensagem de um cliente e devolve a resposta.
+
+Dois modos:
+  ia     Claude responde com as informações do negócio e usa ferramentas (ver horários, agendar,
+         cancelar, chamar o dono). Precisa de ANTHROPIC_API_KEY (ou login com `ant auth login`).
+  demo   menu guiado (1 a 4), sem IA e sem custo. Também é o plano B se a IA falhar.
+
+Cada função do atendimento aparece como um robô no escritório:
+  recepcao (recebe e entende), agenda (horários), orcamentos (serviços e preços),
+  lembretes (confirma presença no dia anterior) e humano (chama o dono).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import unicodedata
+from datetime import datetime, timedelta
+
+from agenda import NOMES_DIAS, Agenda, ErroAgenda
+
+MODELO = os.environ.get("ATENDIMENTO_MODELO", "claude-opus-5-5")
+NOVA_CONVERSA_APOS_HORAS = 12       # depois disso a conversa recomeça do zero (sem editar histórico antigo)
+MAX_PASSOS_FERRAMENTAS = 8
+
+
+def normal(t: str) -> str:
+    t = unicodedata.normalize("NFKD", t.lower()).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def moeda(v: float) -> str:
+    return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def dia_bonito(data: str) -> str:
+    d = datetime.strptime(data, "%Y-%m-%d")
+    return f"{NOMES_DIAS[d.weekday()]} {d:%d/%m}"
+
+
+# ---------------- ferramentas que a IA pode usar ----------------
+def _esquema(props: dict) -> dict:
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+
+
+FERRAMENTAS = [
+    {"name": "listar_servicos", "strict": True,
+     "description": "Lista os serviços do salão com id, preço, duração e quem faz. Use antes de falar de preço ou duração.",
+     "input_schema": _esquema({})},
+    {"name": "horarios_livres", "strict": True,
+     "description": "Horários livres de um dia para um serviço. Sempre consulte antes de oferecer ou marcar um horário.",
+     "input_schema": _esquema({
+         "data": {"type": "string", "description": "Dia no formato AAAA-MM-DD."},
+         "servico_id": {"type": "string", "description": "id do serviço (de listar_servicos)."},
+         "profissional": {"type": "string", "description": "Nome do profissional preferido, ou vazio para qualquer um."}})},
+    {"name": "agendar", "strict": True,
+     "description": "Marca o horário. Só use depois que o cliente confirmou serviço, dia, hora e o nome dele.",
+     "input_schema": _esquema({
+         "servico_id": {"type": "string"},
+         "data": {"type": "string", "description": "AAAA-MM-DD"},
+         "hora": {"type": "string", "description": "HH:MM, um dos horários livres."},
+         "profissional": {"type": "string", "description": "Nome, ou vazio para qualquer um."},
+         "nome_cliente": {"type": "string", "description": "Nome que o cliente informou."}})},
+    {"name": "meus_agendamentos", "strict": True,
+     "description": "Próximos horários marcados por ESTE cliente (com o id de cada um).",
+     "input_schema": _esquema({})},
+    {"name": "cancelar_agendamento", "strict": True,
+     "description": "Cancela um horário deste cliente. Confirme com ele antes. Para trocar de horário: cancele e marque outro.",
+     "input_schema": _esquema({"agendamento_id": {"type": "integer"}})},
+    {"name": "confirmar_presenca", "strict": True,
+     "description": "Registra que o cliente confirmou que vai comparecer a um horário dele.",
+     "input_schema": _esquema({"agendamento_id": {"type": "integer"}})},
+    {"name": "chamar_humano", "strict": True,
+     "description": ("Passa a conversa para o dono do salão. Use para reclamações, pedidos fora do comum, "
+                     "dúvidas que as informações não respondem, ou quando o cliente pedir para falar com uma pessoa."),
+     "input_schema": _esquema({"motivo": {"type": "string", "description": "Resumo curto para o dono."}})},
+]
+ROBO_DA_FERRAMENTA = {"listar_servicos": "orcamentos", "horarios_livres": "agenda", "agendar": "agenda",
+                      "meus_agendamentos": "agenda", "cancelar_agendamento": "agenda",
+                      "confirmar_presenca": "lembretes", "chamar_humano": "humano"}
+
+
+def instrucoes(neg: dict) -> str:
+    """Texto fixo (não muda a cada mensagem, para aproveitar o cache da API)."""
+    dados = json.dumps({k: neg[k] for k in ("nome", "tipo", "endereco", "telefone", "horario", "profissionais", "servicos", "politicas")},
+                       ensure_ascii=False, sort_keys=True)
+    return f"""Você é o atendente virtual do {neg['nome']} ({neg['tipo']}) no WhatsApp.
+
+Seu trabalho: tirar dúvidas, marcar, trocar e cancelar horários, e confirmar presença. Tom: {neg['tom']}.
+
+Regras:
+- Responda em português do Brasil, com mensagens curtas, como numa conversa de WhatsApp. Sem listas longas.
+- Use só as informações abaixo e as ferramentas. Nunca invente preço, serviço, profissional ou horário.
+- Antes de oferecer horários, consulte horarios_livres. Ofereça poucas opções (2 ou 3).
+- Antes de marcar, confirme com o cliente: serviço, dia, hora e o nome dele. Depois de marcar, repita o resumo.
+- Datas: a mensagem de sistema de cada vez traz a data e a hora de agora; converta "amanhã", "sábado" etc. para AAAA-MM-DD.
+- Para trocar um horário: cancele o antigo e marque o novo, sempre com a confirmação do cliente.
+- Nunca fale de horários ou dados de outros clientes.
+- Se não souber responder, se houver reclamação, ou se o cliente pedir uma pessoa, use chamar_humano e avise que o dono vai responder.
+- Se o assunto não tiver nada a ver com o salão, diga com gentileza que só pode ajudar com o atendimento do salão.
+
+Informações do negócio (JSON):
+{dados}"""
+
+
+class Atendente:
+    def __init__(self, neg: dict, agenda: Agenda, aviso=lambda robo, tipo, tel, nome, texto: None, usar_ia: bool | None = None):
+        self.neg, self.ag, self.aviso = neg, agenda, aviso
+        self.estado_demo: dict = {}            # telefone -> passo do menu
+        self.cliente = None
+        self.erro_ia = None
+        if usar_ia is None:
+            usar_ia = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+        if usar_ia:
+            try:
+                import anthropic
+                self.anthropic = anthropic
+                self.cliente = anthropic.Anthropic()
+            except Exception as erro:
+                self.erro_ia = f"IA indisponível ({erro}); usando o modo demonstração."
+        self.sistema = instrucoes(neg)
+
+    @property
+    def modo(self) -> str:
+        return "ia" if self.cliente else "demo"
+
+    # ---------------- entrada única ----------------
+    def responder(self, telefone: str, nome: str, texto: str) -> str | None:
+        """Devolve o texto da resposta (ou None se a conversa estiver com o dono)."""
+        self.aviso("recepcao", "recebida", telefone, nome, texto)
+        conv = self.ag.conversa(telefone)
+        if nome and conv["nome"] != nome:          # guarda o nome do contato (aparece no painel do dono)
+            self.ag.salvar_conversa(telefone, nome, conv["mensagens"])
+        if conv["pausada"]:
+            self.aviso("humano", "para_dono", telefone, nome, texto)
+            return None
+        # resposta rápida a um lembrete ("sim" / "cancelar") sem gastar IA
+        rapido = self._resposta_ao_lembrete(telefone, nome, texto)
+        if rapido:
+            return rapido
+        if self.cliente:
+            try:
+                return self._responder_ia(telefone, nome, texto, conv)
+            except self.anthropic.AuthenticationError:
+                self.cliente = None
+                self.erro_ia = "Chave da API recusada: usando o modo demonstração."
+            except (self.anthropic.RateLimitError, self.anthropic.APIConnectionError, self.anthropic.APIStatusError) as erro:
+                self.aviso("humano", "chamou_humano", telefone, nome, f"IA fora do ar ({type(erro).__name__})")
+                self.ag.pausar(telefone, True)
+                return "Tive um probleminha aqui 😅 Já avisei a equipe e alguém te responde em instantes."
+        return self._responder_demo(telefone, nome, texto)
+
+    def _resposta_ao_lembrete(self, telefone, nome, texto) -> str | None:
+        t = normal(texto)
+        pend = self.ag.aguardando_confirmacao(telefone)
+        if not pend:
+            return None
+        if t in ("sim", "s", "confirmo", "confirmado", "confirmar", "vou sim", "ok", "pode confirmar"):
+            self.ag.confirmar(telefone, pend["id"])
+            self.aviso("lembretes", "confirmou", telefone, nome, f"{pend['servico_nome']} {pend['quando']}")
+            return f"Perfeito, {pend['nome'].split()[0]}! Presença confirmada: {pend['servico_nome']} {pend['quando']}. Até lá! ✂️"
+        if t in ("cancelar", "cancela", "nao vou", "nao posso", "desmarcar"):
+            self.ag.cancelar(telefone, pend["id"])
+            self.aviso("lembretes", "cancelou", telefone, nome, f"{pend['servico_nome']} {pend['quando']}")
+            return f"Tudo bem, cancelei seu horário de {pend['quando']}. Quando quiser remarcar é só mandar uma mensagem."
+        return None
+
+    # ---------------- modo IA ----------------
+    def _executar(self, telefone: str, nome: str, ferramenta: str, entrada: dict) -> tuple[str, bool]:
+        """Roda uma ferramenta. O telefone vem do canal, nunca da IA (ela só mexe nos horários deste cliente)."""
+        try:
+            if ferramenta == "listar_servicos":
+                out = [{**s, "profissionais": self.ag.profissionais_para(s["id"])} for s in self.neg["servicos"]]
+            elif ferramenta == "horarios_livres":
+                out = self.ag.horarios_livres(entrada["data"], entrada["servico_id"], entrada.get("profissional", ""))
+                out = {"data": entrada["data"], "dia": dia_bonito(entrada["data"]), "livres": out[:12],
+                       "observacao": "lista cortada nos 12 primeiros" if len(out) > 12 else ""}
+            elif ferramenta == "agendar":
+                a = self.ag.agendar(telefone, entrada["nome_cliente"] or nome, entrada["servico_id"], entrada["data"],
+                                    entrada["hora"], entrada.get("profissional", ""))
+                self.aviso("agenda", "agendou", telefone, a["nome"], f"{a['servico_nome']} {a['quando']} com {a['profissional']} ({moeda(a['preco'])})")
+                out = a
+            elif ferramenta == "meus_agendamentos":
+                out = self.ag.do_cliente(telefone)
+            elif ferramenta == "cancelar_agendamento":
+                a = self.ag.cancelar(telefone, int(entrada["agendamento_id"]))
+                self.aviso("agenda", "cancelou", telefone, nome, f"{a['servico_nome']} {a['quando']}")
+                out = a
+            elif ferramenta == "confirmar_presenca":
+                a = self.ag.confirmar(telefone, int(entrada["agendamento_id"]))
+                self.aviso("lembretes", "confirmou", telefone, nome, f"{a['servico_nome']} {a['quando']}")
+                out = a
+            elif ferramenta == "chamar_humano":
+                self.ag.pausar(telefone, True)
+                self.aviso("humano", "chamou_humano", telefone, nome, entrada["motivo"])
+                out = {"ok": True, "aviso": "O dono foi avisado e vai responder por aqui."}
+            else:
+                return f"Ferramenta desconhecida: {ferramenta}", True
+            return json.dumps(out, ensure_ascii=False), False
+        except ErroAgenda as e:
+            return str(e), True
+        except (KeyError, ValueError, TypeError) as e:
+            return f"Entrada inválida: {e}", True
+
+    def _responder_ia(self, telefone, nome, texto, conv) -> str:
+        msgs = conv["mensagens"]
+        if conv["atualizado_em"]:
+            parado = self.ag.agora() - datetime.strptime(conv["atualizado_em"], "%Y-%m-%d %H:%M")
+            if parado > timedelta(hours=NOVA_CONVERSA_APOS_HORAS):
+                msgs = []            # recomeça: o histórico só cresce dentro de uma conversa (nunca é editado)
+        agora = self.ag.agora()
+        msgs = msgs + [
+            {"role": "user", "content": texto},
+            {"role": "system", "content": (f"Agora: {NOMES_DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M}. "
+                                           f"Cliente: {nome or 'sem nome informado'}.")},
+        ]
+        robo, resposta = "recepcao", ""
+        for _ in range(MAX_PASSOS_FERRAMENTAS):
+            r = self.cliente.beta.messages.create(
+                model=MODELO,
+                max_tokens=8000,
+                system=[{"type": "text", "text": self.sistema, "cache_control": {"type": "ephemeral"}}],
+                tools=FERRAMENTAS,
+                messages=msgs,
+                output_config={"effort": "low"},          # conversa curta: esforço baixo responde rápido
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",                      # se o modelo recusar, a API tenta outro sozinha
+            )
+            msgs.append({"role": "assistant", "content": [b.to_dict() for b in r.content]})  # devolvida sem alterar
+            if r.stop_reason == "refusal":
+                self._executar(telefone, nome, "chamar_humano", {"motivo": "A IA não quis responder esta mensagem."})
+                robo, resposta = "humano", "Vou pedir para alguém da equipe te responder, tá bom?"
+                break
+            if r.stop_reason == "pause_turn":
+                continue
+            usos = [b for b in r.content if b.type == "tool_use"]
+            if r.stop_reason == "tool_use" and usos:
+                resultados = []
+                for u in usos:
+                    robo = ROBO_DA_FERRAMENTA.get(u.name, robo) if robo != "humano" else robo
+                    saida, erro = self._executar(telefone, nome, u.name, u.input)
+                    resultados.append({"type": "tool_result", "tool_use_id": u.id, "content": saida, "is_error": erro})
+                msgs.append({"role": "user", "content": resultados})
+                continue
+            resposta = "\n".join(b.text for b in r.content if b.type == "text").strip()
+            break
+        if not resposta:
+            resposta = "Desculpe, não consegui terminar agora. Pode repetir?"
+        self.ag.salvar_conversa(telefone, nome, msgs)
+        self.aviso(robo, "resposta", telefone, nome, resposta)
+        return resposta
+
+    # ---------------- modo demonstração (menu) ----------------
+    MENU = ("Oi{nome}! Aqui é o atendimento do {loja} 👋\nResponda com o número:\n"
+            "1 - Serviços e preços\n2 - Marcar horário\n3 - Meus horários / cancelar\n4 - Falar com a equipe")
+
+    def _menu(self, nome):
+        return self.MENU.format(nome=f", {nome.split()[0]}" if nome else "", loja=self.neg["nome"])
+
+    def _responder_demo(self, telefone, nome, texto) -> str:
+        t = normal(texto)
+        st = self.estado_demo.get(telefone, {"passo": "menu"})
+        robo, resp = "recepcao", None
+        if t in ("menu", "voltar", "0", "oi", "ola", "bom dia", "boa tarde", "boa noite"):
+            st = {"passo": "menu"}
+        passo = st["passo"]
+        if passo == "menu" and t == "1":
+            robo = "orcamentos"
+            linhas = [f"• {s['nome']}: {moeda(s['preco'])} ({s['duracao']} min)" for s in self.neg["servicos"]]
+            resp = "Nossos serviços:\n" + "\n".join(linhas) + "\n\nPara marcar, responda 2."
+        elif passo == "menu" and t == "2":
+            robo, st = "agenda", {"passo": "servico"}
+            resp = "Qual serviço?\n" + "\n".join(f"{i} - {s['nome']} ({moeda(s['preco'])})" for i, s in enumerate(self.neg["servicos"], 1))
+        elif passo == "servico" and t.isdigit() and 1 <= int(t) <= len(self.neg["servicos"]):
+            robo = "agenda"
+            s = self.neg["servicos"][int(t) - 1]
+            dias = self.ag.proximos_dias_abertos(s["id"])
+            st = {"passo": "dia", "servico": s["id"], "dias": dias}
+            resp = f"{s['nome']}, ótimo! Qual dia?\n" + "\n".join(f"{i} - {dia_bonito(d)}" for i, d in enumerate(dias, 1))
+        elif passo == "dia" and t.isdigit() and 1 <= int(t) <= len(st["dias"]):
+            robo = "agenda"
+            data = st["dias"][int(t) - 1]
+            livres = [x["hora"] for x in self.ag.horarios_livres(data, st["servico"])][:8]
+            st.update(passo="hora", data=data, horas=livres)
+            resp = f"Horários livres na {dia_bonito(data)}:\n" + "\n".join(f"{i} - {h}" for i, h in enumerate(livres, 1))
+        elif passo == "hora" and t.isdigit() and 1 <= int(t) <= len(st["horas"]):
+            robo = "agenda"
+            st.update(passo="nome" if not nome else "confirmar", hora=st["horas"][int(t) - 1], nome=nome)
+            resp = "Qual o seu nome?" if not nome else self._resumo_demo(st)
+        elif passo == "nome" and len(t) >= 2:
+            robo = "agenda"
+            st.update(passo="confirmar", nome=texto.strip()[:40])
+            resp = self._resumo_demo(st)
+        elif passo == "confirmar" and t in ("sim", "s", "confirmar", "ok"):
+            robo = "agenda"
+            try:
+                a = self.ag.agendar(telefone, st["nome"], st["servico"], st["data"], st["hora"])
+                self.aviso("agenda", "agendou", telefone, a["nome"], f"{a['servico_nome']} {a['quando']} com {a['profissional']} ({moeda(a['preco'])})")
+                resp = f"Marcado! ✅ {a['servico_nome']} {a['quando']} com {a['profissional']}. Te mando um lembrete na véspera."
+            except ErroAgenda as e:
+                resp = f"{e} Responda 2 para escolher outro."
+            st = {"passo": "menu"}
+        elif passo == "menu" and t == "3":
+            robo = "agenda"
+            meus = self.ag.do_cliente(telefone)
+            if not meus:
+                resp = "Você não tem horários marcados. Responda 2 para marcar."
+            else:
+                st = {"passo": "cancelar", "ids": [a["id"] for a in meus]}
+                resp = ("Seus horários:\n" + "\n".join(f"{i} - {a['servico_nome']} {a['quando']}" for i, a in enumerate(meus, 1))
+                        + "\n\nPara cancelar, responda o número. Para voltar, responda 0.")
+        elif passo == "cancelar" and t.isdigit() and 1 <= int(t) <= len(st["ids"]):
+            robo = "agenda"
+            a = self.ag.cancelar(telefone, st["ids"][int(t) - 1])
+            self.aviso("agenda", "cancelou", telefone, nome, f"{a['servico_nome']} {a['quando']}")
+            resp, st = f"Cancelado: {a['servico_nome']} {a['quando']}.", {"passo": "menu"}
+        elif passo == "menu" and t == "4":
+            robo = "humano"
+            self.ag.pausar(telefone, True)
+            self.aviso("humano", "chamou_humano", telefone, nome, "Cliente pediu para falar com a equipe.")
+            resp = "Chamei a equipe! Alguém te responde por aqui em instantes."
+        if resp is None:
+            resp, st = self._menu(nome), {"passo": "menu"}
+        self.estado_demo[telefone] = st
+        self.aviso(robo, "resposta", telefone, nome, resp)
+        return resp
+
+    def _resumo_demo(self, st) -> str:
+        s = self.ag.servico(st["servico"])
+        return (f"Confirma? {s['nome']} na {dia_bonito(st['data'])} às {st['hora']}, para {st['nome']} "
+                f"({moeda(s['preco'])}). Responda SIM para marcar.")

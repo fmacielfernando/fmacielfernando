@@ -33,6 +33,7 @@ import json
 import random
 import re
 import socket
+import sys
 import threading
 import urllib.request
 import webbrowser
@@ -64,12 +65,19 @@ ROBOS = [
 SALDO_INICIAL_SIM = 10000.0
 PASTA = Path(__file__).resolve().parent
 
+ATENDIMENTO = None          # andar do atendimento de WhatsApp (atendimento/backend/servico.py)
+
+
 @asynccontextmanager
 async def ciclo_de_vida(_app):
-    tarefa = asyncio.create_task(laco()) if fonte is not None else None
+    tarefas = []
+    if fonte is not None:
+        tarefas.append(asyncio.create_task(laco()))
+    if ATENDIMENTO is not None:
+        tarefas.append(asyncio.create_task(ATENDIMENTO.laco()))
     yield
-    if tarefa:
-        tarefa.cancel()
+    for t in tarefas:
+        t.cancel()
 
 
 app = FastAPI(lifespan=ciclo_de_vida)
@@ -110,7 +118,7 @@ button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a13
 
 @app.middleware("http")
 async def exigir_senha(request: Request, call_next):
-    if SENHA is None or request.url.path == "/entrar" or autorizado(request.cookies):
+    if SENHA is None or request.url.path in ("/entrar", "/webhook/whatsapp") or autorizado(request.cookies):
         return await call_next(request)
     if request.url.path.startswith("/api/"):
         return JSONResponse({"erro": "senha necessária"}, status_code=401)
@@ -665,6 +673,7 @@ if __name__ == "__main__":
     ap.add_argument("--senha", default=os.environ.get("ESCRITORIO_SENHA"),
                     help="senha para abrir a página (ou variável ESCRITORIO_SENHA)")
     ap.add_argument("--abrir", action="store_true", help="abre o navegador sozinho")
+    ap.add_argument("--sem-atendimento", action="store_true", help="não liga o andar do atendimento de WhatsApp")
     ap.add_argument("--banco", default=str(PASTA / "historico.db"), help="arquivo SQLite do histórico")
     args = ap.parse_args()
     banco = Banco(args.banco)
@@ -676,6 +685,15 @@ if __name__ == "__main__":
         print(f"Modo {args.modo}: robôs operando as estratégias de estrategias.py")
     else:
         fonte = FonteSimulada(banco)
+
+    # 2º andar: atendimento de WhatsApp (pula sem quebrar os robôs de cripto se faltar algo)
+    if not args.sem_atendimento:
+        try:
+            sys.path.insert(0, str(PASTA.parent / "atendimento" / "backend"))
+            import servico as servico_atendimento
+            ATENDIMENTO = servico_atendimento.registrar(app, os.path.dirname(os.path.abspath(args.banco)), autorizado)
+        except Exception as erro:
+            print("Atendimento desligado:", erro)
 
     # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")

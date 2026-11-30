@@ -7,3 +7,5 @@ node_modules/
 .venv/
 historico_estrategias.json
 telegram.json
+atendimento.db*
+escritorio-robos/atendimento/whatsapp.json
