@@ -101,6 +101,45 @@ def registrar(app: FastAPI, pasta: Path, raiz: Path, eh_admin):
         except Exception as e:
             return JSONResponse({"erro": f"Não consegui os dados de {moeda} na Binance ({str(e)[:100]})."}, status_code=502)
 
+    # ---------- laboratório: testar as próprias regras no passado ----------
+    import radar_lab
+    lab = radar_lab.Laboratorio(pasta)
+
+    @app.get("/radar/lab")
+    async def lab_pagina(request: Request):
+        return negar(request) or FileResponse(raiz / "radar-lab.html", media_type="text/html")
+
+    @app.get("/api/radar/lab")
+    async def lab_info(request: Request):
+        return negar(request) or {"catalogo": radar_lab.CATALOGO, "exemplos": radar_lab.EXEMPLOS, "moedas": motor.moedas(),
+                                  "tempos": {k: v[0] for k, v in radar_lab.TEMPOS_LAB.items()}, "salvas": lab.salvas()}
+
+    @app.post("/api/radar/lab/{acao}")
+    async def lab_acao(request: Request, acao: str):
+        if negar(request):
+            return negar(request)
+        d = await request.json()
+        try:
+            if acao == "testar":
+                return await asyncio.to_thread(lab.testar, d.get("regra") or {})
+            if acao == "comparar":
+                from concurrent.futures import ThreadPoolExecutor
+                regra = d.get("regra") or {}
+                radar_lab.limpar_regra(regra)
+                def todas():
+                    with ThreadPoolExecutor(5) as ex:
+                        return list(ex.map(lambda m: lab.comparar(regra, [m])[0], motor.moedas()))
+                return {"linhas": await asyncio.to_thread(todas)}
+            if acao == "salvar":
+                return {"salvas": lab.salvar(d.get("regra") or {})}
+            if acao == "apagar":
+                return {"salvas": lab.apagar(str(d.get("id", "")))}
+        except ValueError as e:
+            return JSONResponse({"erro": str(e)}, status_code=400)
+        except Exception as e:
+            return JSONResponse({"erro": f"Não consegui testar: {str(e)[:150]}"}, status_code=502)
+        return JSONResponse({"erro": "ação desconhecida"}, status_code=400)
+
     # ---------- alertas no Telegram ----------
     import radar_alertas
     alertas = radar_alertas.Alertas(pasta, motor)

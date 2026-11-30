@@ -183,6 +183,16 @@ Só para o administrador (atalho na página inicial e em Admin › Resumo). Com 
 
 Tudo é descrito como fato ("o preço está testando o suporte"), sem compra, venda, nota ou ranking.
 
+**Laboratório** (`/radar/lab`, botão 🧪 no Radar): monte uma regra com até 4 condições de compra (todas valem) e
+3 de venda (basta uma), mais stop, alvo e número máximo de velas, e veja como ela teria se saído desde 2017 no gráfico
+de 4 horas, diário ou semanal. Condições: preço acima/abaixo de uma média, cruzamento de médias, RSI (nível ou
+cruzamento), rompimento da máxima/mínima de N velas, queda ou alta de X% em N velas, cruzamento do MACD, banda de
+Bollinger e velas seguidas da mesma cor. Mostra o resultado contra comprar e segurar, ganho ao ano, pior queda,
+acerto, fator de lucro, resultado por ano e cada operação; "Testar nas 20 moedas" roda a mesma regra em todas.
+As regras podem ser salvas, e há texto e imagem 1080×1350 prontos para post. Mesmas regras honestas do backtest
+do terraço: sinal no fechamento, compra na abertura seguinte, 0,1% de taxa em cada lado e o stop ganha do alvo
+quando os dois cabem na mesma vela. Teste no Terminal: `python backend/radar_lab.py`.
+
 **Alertas no Telegram** (botão 🔔 Alertas): conecte o seu bot pela própria tela (crie no @BotFather, mande "oi" para
 ele e cole o token). Depois:
 - **resumo do dia** no horário escolhido (diário e/ou semanal), pronto para postar;
