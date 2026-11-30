@@ -58,6 +58,20 @@ td:last-child,th:last-child{text-align:right}
 #fSeguir{margin-top:14px;width:100%;height:44px;border-radius:10px;border:1.5px solid var(--edge);background:rgba(232,195,90,.12);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #fSeguir:hover,#fechar:hover{background:rgba(232,195,90,.22)}
 .nota{font-size:12px;color:var(--mute);margin-top:10px}
+#css{position:fixed;inset:0;overflow:hidden;background:var(--bg)}
+#tvBtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--edge);background:var(--panel);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+#tvPainel{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 64px);width:min(340px,calc(100% - 32px));background:var(--panel);border:1.5px solid var(--edge);border-radius:16px;padding:14px 16px 16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#tvPainel h3{margin:0 0 10px;font:700 18px 'Chakra Petch',system-ui,sans-serif}
+.tvModos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tvModos button,#somBtn,.linha button{min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:transparent;color:var(--ink);font:500 13px Inter,system-ui,sans-serif;cursor:pointer;padding:4px 6px}
+.tvModos button.sel{border-color:var(--gold);background:rgba(232,195,90,.16);color:var(--gold)}
+#ytForm{margin-top:12px}
+#ytForm label{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+.linha{display:flex;gap:6px}
+.linha input{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:var(--ink);font:16px Inter,system-ui,sans-serif;padding:0 10px}
+.linha button{padding:0 12px;border-color:var(--gold);color:var(--gold)}
+#somBtn{width:100%;margin-top:12px}
+#somBtn:disabled{opacity:.4;cursor:default}
 @media(max-width:640px){
 #hud{grid-template-columns:1fr 1fr;gap:8px}
 .card{padding:7px 10px;border-radius:12px}
@@ -70,6 +84,7 @@ td:last-child,th:last-child{text-align:right}
 </style>
 </head>
 <body>
+<div id="css"></div>
 <div id="scene"></div>
 <div id="labels"></div>
 <header id="hud">
@@ -79,6 +94,23 @@ td:last-child,th:last-child{text-align:right}
 </header>
 <div id="hint">Arraste para girar · role para zoom · clique num robô para ver a ficha</div>
 <div id="tip" hidden></div>
+<button id="tvBtn" aria-expanded="false" aria-controls="tvPainel">Canal da TV</button>
+<section id="tvPainel" hidden>
+  <h3>Canal da TV</h3>
+  <div class="tvModos">
+    <button type="button" data-modo="sim" class="sel">Notícias simuladas</button>
+    <button type="button" data-modo="yt">YouTube</button>
+    <button type="button" data-modo="arquivo">Vídeo do aparelho</button>
+  </div>
+  <form id="ytForm" hidden>
+    <label for="ytLink">Link de um vídeo ou live do YouTube</label>
+    <div class="linha"><input id="ytLink" placeholder="youtube.com/watch?v=…" autocomplete="off" inputmode="url"><button type="submit">Assistir</button></div>
+    <p class="nota">Também aceita youtube.com/channel/UC… (mostra a live atual do canal). O YouTube só abre com a página servida por http, como explica o README. Onde ele for bloqueado, use "Vídeo do aparelho".</p>
+  </form>
+  <input type="file" id="arquivo" accept="video/*" hidden>
+  <button type="button" id="somBtn" disabled>Ligar som</button>
+  <p class="nota" id="tvStatus">Passando: notícias simuladas.</p>
+</section>
 <aside id="ficha" hidden>
   <button id="fechar" aria-label="Fechar ficha">×</button>
   <div class="fh"><span id="fDot"></span><h2 id="fNome">Robô</h2></div>
@@ -97,6 +129,7 @@ td:last-child,th:last-child{text-align:right}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/renderers/CSS3DRenderer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="modelos/robo-modelo.js"></script>
@@ -171,7 +204,8 @@ function iniciarWS(url) {
   };
   ws.onclose = () => setTimeout(() => iniciarWS(url), 3000);
 }
-const wsURL = new URLSearchParams(location.search).get('ws');
+let wsURL = new URLSearchParams(location.search).get('ws');
+if (wsURL === 'auto') wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
 if (wsURL) {
   const b = $('#modo'); b.textContent = 'Ao vivo · ' + wsURL.replace(/^wss?:\/\//, ''); b.classList.add('live');
   $('#fNota').textContent = 'Dados recebidos do servidor de estado.';
@@ -180,7 +214,7 @@ if (wsURL) {
 
 // ================= cena =================
 const host = $('#scene');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // alpha: a tela da TV vira um "buraco" para o YouTube aparecer por trás
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -199,6 +233,11 @@ controls.enableDamping = true;
 controls.maxPolarAngle = 1.38;
 controls.minDistance = 6; controls.maxDistance = 75;
 controls.update();
+// camada CSS3D (atrás do canvas) onde fica o iframe do YouTube
+const cssScene = new THREE.Scene();
+const cssRenderer = new THREE.CSS3DRenderer();
+cssRenderer.setSize(innerWidth, innerHeight);
+$('#css').appendChild(cssRenderer.domElement);
 window.escritorio = { camera, controls }; // para brincar pelo console do navegador
 
 function texCanvas(w, h) {
@@ -305,7 +344,17 @@ tela(7.2, 2.25, telaMat(painel.t), -8, 3.4, -12.89);
 // ----- sala de TV -----
 const tv = texCanvas(640, 360);
 caixa(5, 2.9, .12, M(0x0a0a10), 8, 2.9, -12.95);
-tela(4.8, 2.7, telaMat(tv.t), 8, 2.9, -12.88);
+const tvTela = tela(4.8, 2.7, telaMat(tv.t), 8, 2.9, -12.88);
+const tvMatSim = tvTela.material;
+// material "buraco": escreve pixels transparentes, revelando o iframe que está atrás do canvas
+const tvMatFuro = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, fog: false, toneMapped: false });
+const ytFrame = document.createElement('iframe');
+ytFrame.allow = 'autoplay; encrypted-media; picture-in-picture';
+ytFrame.title = 'TV';
+ytFrame.style.cssText = 'width:960px;height:540px;border:0;background:#000;display:block';
+const ytObj = new THREE.CSS3DObject(ytFrame);
+ytObj.position.copy(tvTela.position); ytObj.scale.setScalar(4.8 / 960); ytObj.visible = false;
+cssScene.add(ytObj);
 const brilhoTV = new THREE.PointLight(0x6f8cff, .5, 9); brilhoTV.position.set(8, 2.5, -10.5); scene.add(brilhoTV);
 const sofaMat = M(0xefeee8, { roughness: .9 });
 caixa(6.4, .45, 1.2, sofaMat, 8, .38, -5.5);
@@ -653,7 +702,72 @@ cv.addEventListener('pointerleave', () => { tip.hidden = true; });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  cssRenderer.setSize(innerWidth, innerHeight);
 });
+
+// ================= canal da TV =================
+let tvModo = 'sim', video = null, somLigado = false;
+const tvStatus = $('#tvStatus'), somBtn = $('#somBtn');
+function urlYouTube(txt) {
+  txt = (txt || '').trim();
+  const base = 'autoplay=1&mute=1&playsinline=1&enablejsapi=1&rel=0&controls=0' + (location.origin.startsWith('http') ? '&origin=' + encodeURIComponent(location.origin) : '');
+  let m = txt.match(/(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/) || txt.match(/^([\w-]{11})$/);
+  if (m) return `https://www.youtube.com/embed/${m[1]}?${base}&loop=1&playlist=${m[1]}`;
+  m = txt.match(/channel\/(UC[\w-]{22})/) || txt.match(/^(UC[\w-]{22})$/);
+  if (m) return `https://www.youtube.com/embed/live_stream?channel=${m[1]}&${base}`;
+  return null;
+}
+function ytComando(func, args = []) {
+  if (ytFrame.contentWindow) ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+}
+ytFrame.addEventListener('load', () => { if (ytFrame.contentWindow) ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'tv' }), '*'); });
+function definirTV(modo, opts = {}) {
+  tvModo = modo; somLigado = false;
+  if (modo !== 'yt') { ytObj.visible = false; ytFrame.removeAttribute('src'); }
+  if (modo !== 'arquivo' && video) { video.pause(); URL.revokeObjectURL(video.src); video = null; }
+  if (modo === 'sim') { tvTela.material = tvMatSim; tvStatus.textContent = 'Passando: notícias simuladas.'; }
+  if (modo === 'yt') { ytFrame.src = opts.url; ytObj.visible = true; tvTela.material = tvMatFuro; tvStatus.textContent = 'Passando: YouTube (sem som até você ligar).'; }
+  if (modo === 'arquivo') { tvTela.material = new THREE.MeshBasicMaterial({ map: opts.tex, toneMapped: false }); tvStatus.textContent = 'Passando: ' + opts.nome; }
+  document.querySelectorAll('.tvModos button').forEach(b => b.classList.toggle('sel', b.dataset.modo === modo));
+  somBtn.disabled = modo === 'sim'; somBtn.textContent = 'Ligar som';
+}
+$('#tvBtn').addEventListener('click', () => { const p = $('#tvPainel'); p.hidden = !p.hidden; $('#tvBtn').setAttribute('aria-expanded', String(!p.hidden)); });
+document.querySelectorAll('.tvModos button').forEach(b => b.addEventListener('click', () => {
+  const m = b.dataset.modo;
+  $('#ytForm').hidden = m !== 'yt';
+  if (m === 'sim') definirTV('sim');
+  if (m === 'arquivo') $('#arquivo').click();
+  if (m === 'yt') { try { $('#ytLink').value = $('#ytLink').value || localStorage.getItem('tvYoutube') || ''; } catch (_) {} $('#ytLink').focus(); }
+}));
+$('#ytForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#ytLink').value, url = urlYouTube(v);
+  if (!url) { tvStatus.textContent = 'Não reconheci esse link. Cole o endereço de um vídeo, de uma live ou de um canal (channel/UC…).'; return; }
+  try { localStorage.setItem('tvYoutube', v); } catch (_) {}
+  definirTV('yt', { url });
+});
+$('#arquivo').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const v = document.createElement('video');
+  v.src = URL.createObjectURL(f); v.loop = true; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+  const tex = new THREE.VideoTexture(v); tex.encoding = THREE.sRGBEncoding;
+  v.addEventListener('loadedmetadata', () => { // preenche a tela 16:9 cortando as sobras
+    const a = v.videoWidth / v.videoHeight, T = 16 / 9;
+    if (a > T) { tex.repeat.set(T / a, 1); tex.offset.set((1 - T / a) / 2, 0); } else { tex.repeat.set(1, a / T); tex.offset.set(0, (1 - a / T) / 2); }
+  });
+  v.addEventListener('error', () => { definirTV('sim'); tvStatus.textContent = 'Este navegador não conseguiu abrir esse vídeo. Tente um .mp4 ou .webm.'; });
+  v.play().catch(() => {});
+  video = v;
+  definirTV('arquivo', { tex, nome: f.name });
+});
+somBtn.addEventListener('click', () => {
+  somLigado = !somLigado;
+  if (tvModo === 'yt') { ytComando(somLigado ? 'unMute' : 'mute'); if (somLigado) ytComando('setVolume', [80]); ytComando('playVideo'); }
+  if (tvModo === 'arquivo' && video) { video.muted = !somLigado; video.play().catch(() => {}); }
+  somBtn.textContent = somLigado ? 'Desligar som' : 'Ligar som';
+});
+{ const inicial = urlYouTube(new URLSearchParams(location.search).get('tv')); if (inicial) definirTV('yt', { url: inicial }); }
 
 // ================= laço principal =================
 const clock = new THREE.Clock();
@@ -670,9 +784,10 @@ function loop() {
   for (const k in acc) acc[k] += dt;
   if (acc.hud > .5) { acc.hud = 0; atualizarHUD(); desenharPainel(); }
   if (acc.mon > .5) { acc.mon = 0; monitores.forEach((_, i) => desenharMonitor(i)); }
-  if (acc.tv > .08) { desenharTV(acc.tv); acc.tv = 0; }
+  if (acc.tv > .08) { if (tvModo === 'sim') desenharTV(acc.tv); acc.tv = 0; }
   if (acc.fl > .14) { acc.fl = 0; fliperamas.forEach((_, i) => desenharFliper(i, relogio)); }
   renderer.render(scene, camera);
+  if (ytObj.visible) cssRenderer.render(cssScene, camera);
   robos.forEach((r, i) => {
     tmp.copy(r.root.position); tmp.y += 4.9 * ESCALA; tmp.project(camera);
     const el = rotulos[i].el;

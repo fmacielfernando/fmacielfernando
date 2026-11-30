@@ -16,6 +16,26 @@ Clique em um robô (ou na plaquinha dele) para abrir a **ficha**: saldo, realiza
 Abra `index.html` no navegador (ele carrega o modelo de `modelos/robo-modelo.js`, então mantenha a pasta junto) (precisa de internet para baixar o Three.js do CDN).
 Sem parâmetros ele usa **dados simulados** (aleatórios, média zero).
 
+## TV com vídeo de verdade
+
+No botão **Canal da TV** (canto inferior direito):
+
+- **Notícias simuladas**: o padrão, desenhado pela própria página.
+- **YouTube**: cole o link de um vídeo ou de uma live (`watch?v=…`, `youtu.be/…`, `/live/…`).
+  Um link `youtube.com/channel/UC…` mostra a live que estiver no ar naquele canal.
+  O vídeo começa sem som (regra dos navegadores para autoplay); use **Ligar som**.
+  Dá para abrir já sintonizado: `http://localhost:8000/?tv=LINK_DO_YOUTUBE`.
+- **Vídeo do aparelho**: escolhe um vídeo do computador ou da galeria do celular. Funciona em qualquer lugar.
+
+O YouTube **só funciona com a página servida por http** (ele recusa tocar em páginas abertas com dois cliques, `file://`).
+Para isso use o próprio servidor, `python backend/servidor.py`, e abra `http://localhost:8000/?ws=auto`.
+Ou, sem backend, rode `python -m http.server 8000` dentro de `escritorio-robos/`.
+Alguns visualizadores, como o link de prévia do Claude, bloqueiam iframes; ali use "Vídeo do aparelho".
+
+Como funciona: o iframe do YouTube fica numa camada `CSS3DRenderer` **atrás** do canvas 3D.
+A tela da TV é desenhada com um material que deixa os pixels transparentes, abrindo um "buraco" por onde o vídeo aparece.
+Por isso os robôs que passam na frente da TV continuam cobrindo a imagem.
+
 ## Ligar em dados de verdade
 
 ```
@@ -29,7 +49,7 @@ escritorio-robos/
 
 1. `pip install -r backend/requirements.txt`
 2. Simulação no servidor: `python backend/servidor.py --modo sim`
-3. Abra `index.html?ws=ws://localhost:8000/ws`
+3. Abra `http://localhost:8000/?ws=auto` (o servidor também entrega a página)
 
 Para ler uma conta MetaTrader 5 (ex.: conta **demo** da Exness), no Windows:
 
@@ -52,7 +72,6 @@ Qualquer outra fonte (prop firm de futuros, corretora de cripto) pode alimentar 
 
 ## Próximos passos
 
-- Pôr um vídeo de verdade na TV (`THREE.VideoTexture`).
 - Guardar o histórico num banco para o gráfico sobreviver a recarregar a página.
 
 > Aviso: isto é uma visualização. Resultado de robô depende da estratégia e do risco; teste em conta demo.

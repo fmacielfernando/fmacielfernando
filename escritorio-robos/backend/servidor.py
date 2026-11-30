@@ -9,7 +9,9 @@ Modos:
   python servidor.py --modo sim   # dados aleatórios, funciona em qualquer PC
   python servidor.py --modo mt5   # lê um terminal MetaTrader 5 aberto (só Windows)
 
-Depois abra:  index.html?ws=ws://localhost:8000/ws
+Depois abra:  http://localhost:8000/?ws=auto
+(o próprio servidor entrega a página; servir por http também é o que
+permite o YouTube tocar na TV do escritório)
 
 No modo mt5 cada robô é identificado pelo "magic number" que o EA usa nas
 ordens. Ajuste a lista ROBOS abaixo (os ids precisam ser os mesmos do index.html).
@@ -20,8 +22,10 @@ import json
 import random
 import time
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 ROBOS = [
@@ -158,4 +162,7 @@ if __name__ == "__main__":
     async def iniciar():
         asyncio.create_task(laco(fonte))
 
+    # entrega index.html e modelos/ (registrado depois do /ws para não encobri-lo)
+    app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent, html=True), name="pagina")
+    print(f"Abra http://localhost:{args.porta}/?ws=auto")
     uvicorn.run(app, host="127.0.0.1", port=args.porta)
