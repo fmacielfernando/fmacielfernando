@@ -9,6 +9,10 @@ Painel do Dono (/painel): o dono do negócio configura tudo pelo celular, sem me
   GET  /api/painel/{slug}/whatsapp       situação do WhatsApp (sem mostrar o token) e o endereço do webhook
   POST /api/painel/{slug}/whatsapp       salva whatsapp.json (campo vazio = mantém o que já estava)
   POST /api/painel/{slug}/whatsapp/testar pergunta à Meta qual número é esse (confere token e ID)
+  GET  /api/painel/{slug}/conversas      lista de conversas (?busca=)
+  GET  /api/painel/{slug}/conversa       ?telefone= : todas as mensagens + orçamentos/horários do cliente
+  POST /api/painel/{slug}/ensinar        {pergunta, resposta}: acrescenta ao conhecimento.md (o robô aprende)
+  POST /api/painel/{slug}/orcamento      {numero, status}: vendido (fechado), não fechou (perdido) ou aberto
   GET  /api/painel/ia                    qual IA está ligada (sem mostrar a chave)
   POST /api/painel/ia                    {provedor, chave, modelo}: testa, salva no ia.json e religa a IA
 
@@ -228,7 +232,8 @@ def registrar_painel(app: FastAPI, servicos: list):
              "espera_dono_minutos": n.get("espera_dono_minutos", 10)}
         if d["ramo"] == "loja":
             d.update({k: n.get(k, v) for k, v in (("desconto_maximo_percentual", 5), ("frete_gratis_acima", 0),
-                                                   ("validade_orcamento_dias", 5), ("perda_padrao_percentual", 10))})
+                                                   ("validade_orcamento_dias", 5), ("perda_padrao_percentual", 10),
+                                                   ("cobrar_orcamento_horas", 20))})
         else:
             d["servicos"] = [{"id": x["id"], "nome": x["nome"], "preco": x["preco"], "duracao": x["duracao"]} for x in n.get("servicos", [])]
         return d
@@ -259,7 +264,8 @@ def registrar_painel(app: FastAPI, servicos: list):
             novo["horario"] = h
         if n.get("ramo") == "loja":
             for k, lo, hi in (("desconto_maximo_percentual", 0, 50), ("frete_gratis_acima", 0, 1e7),
-                              ("validade_orcamento_dias", 1, 60), ("perda_padrao_percentual", 0, 50)):
+                              ("validade_orcamento_dias", 1, 60), ("perda_padrao_percentual", 0, 50),
+                              ("cobrar_orcamento_horas", 0, 24 * 30)):
                 if k in d:
                     v = _num(d[k], n.get(k, 0), lo, hi)
                     novo[k] = int(v) if float(v).is_integer() else v
@@ -342,7 +348,7 @@ def registrar_painel(app: FastAPI, servicos: list):
         base = s.neg.get("url_publica") or str(request.base_url).rstrip("/")
         return {"ligado": bool(s.wa), "phone_number_id": c.get("phone_number_id", ""), "token": _mascara(c.get("token", "")),
                 "app_secret": _mascara(c.get("app_secret", "")), "verify_token": c.get("verify_token", ""),
-                "versao": c.get("versao", "v21.0"), "webhook": base.rstrip("/") + rota_webhook(s),
+                "versao": c.get("versao", "v21.0"), "modelo_cobranca": c.get("modelo_cobranca", ""), "webhook": base.rstrip("/") + rota_webhook(s),
                 "publico": base.startswith("https://"), "url_publica": s.neg.get("url_publica", "")}
 
     @app.post("/api/painel/{slug}/whatsapp")
@@ -364,6 +370,8 @@ def registrar_painel(app: FastAPI, servicos: list):
             v = re.sub(r"\s+", "", str(d.get(k, "")))
             if v:
                 c[k] = v[:600]
+        if "modelo_cobranca" in d:
+            c["modelo_cobranca"] = re.sub(r"[^a-z0-9_]", "", str(d["modelo_cobranca"]).strip().lower())[:60]
         if not c.get("verify_token"):
             c["verify_token"] = "robos-" + secrets.token_urlsafe(9)
         c.setdefault("versao", "v21.0")
@@ -419,6 +427,63 @@ def registrar_painel(app: FastAPI, servicos: list):
         else:
             dica = "A Meta não respondeu como esperado."
         return {"ok": False, "mensagem": f"{dica} (Meta: {msg[:160]})"}
+
+    # ---------------- conversas (histórico) ----------------
+    @app.get("/api/painel/{slug}/conversas")
+    async def conversas(slug: str, busca: str = ""):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        return {"conversas": s.ag.lista_conversas(busca.strip()[:60])}
+
+    @app.get("/api/painel/{slug}/conversa")
+    async def conversa(slug: str, telefone: str):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        out = {"telefone": telefone, "mensagens": s.ag.mensagens_de(telefone), "teste": telefone.startswith("sim-")}
+        if hasattr(s.ag, "orcamentos_do_telefone"):
+            out["orcamentos"] = s.ag.orcamentos_do_telefone(telefone)
+        else:
+            out["horarios"] = [{"id": a["id"], "quando": a.get("quando", a["inicio"]), "servico": a["servico_nome"],
+                                "profissional": a["profissional"], "status": a["status"]} for a in s.ag.do_cliente(telefone)]
+        return out
+
+    @app.post("/api/painel/{slug}/ensinar")
+    async def ensinar(slug: str, request: Request):
+        s = achar(slug)
+        if not s:
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        d = await request.json()
+        pergunta, resposta = _texto(d.get("pergunta"), 500), _texto(d.get("resposta"), 1500)
+        if not resposta:
+            return JSONResponse({"erro": "Escreva a resposta certa."}, status_code=400)
+        arq = s.base / "conhecimento.md"
+        atual = arq.read_text(encoding="utf-8") if arq.exists() else ""
+        titulo = "## Respostas ensinadas pelo dono"
+        if titulo not in atual:
+            atual = atual.rstrip() + f"\n\n{titulo}\n(quando o cliente perguntar algo parecido, responda assim)\n"
+        linha = (f"- Pergunta: \"{pergunta}\"\n  Resposta certa: {resposta}\n" if pergunta else f"- {resposta}\n")
+        _salvar_texto(arq, atual.rstrip("\n") + "\n" + linha)
+        s.at.recarregar_instrucoes()
+        return {"ok": True, "mensagem": "Aprendido! Da próxima vez o robô responde assim. Está no fim de \"O que o atendente sabe\" (aba Cérebro)."}
+
+    @app.post("/api/painel/{slug}/orcamento")
+    async def status_orcamento(slug: str, request: Request):
+        s = achar(slug)
+        if not s or not hasattr(s.ag, "mudar_status"):
+            return nao_achei()
+        if not escrita_ok(request):
+            return recusa()
+        d = await request.json()
+        try:
+            r = s.ag.mudar_status(int(d.get("numero", 0)), str(d.get("status", "")))
+        except Exception as erro:
+            return JSONResponse({"erro": str(erro)}, status_code=400)
+        await avisar(s)
+        return {"ok": True, **r}
 
     # ---------------- IA ----------------
     @app.get("/api/painel/ia")

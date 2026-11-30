@@ -44,6 +44,11 @@ class Agenda:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,
                 robo TEXT NOT NULL, tipo TEXT NOT NULL, telefone TEXT, nome TEXT, texto TEXT
             );
+            CREATE TABLE IF NOT EXISTS mensagens (               -- histórico completo, para o dono ler no painel
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, telefone TEXT NOT NULL,
+                nome TEXT, de TEXT NOT NULL, texto TEXT NOT NULL      -- de: cliente | robo | dono | sistema
+            );
+            CREATE INDEX IF NOT EXISTS ix_msg_tel ON mensagens (telefone, id);
             """
         )
 
@@ -248,6 +253,51 @@ class Agenda:
             self.con.execute("INSERT INTO eventos (ts, robo, tipo, telefone, nome, texto) VALUES (?,?,?,?,?,?)",
                              (self.agora().strftime("%Y-%m-%d %H:%M:%S"), robo, tipo, telefone, nome, texto[:500]))
             self.con.commit()
+
+    # ---------- histórico de conversas ----------
+    def registrar_mensagem(self, telefone: str, nome: str | None, de: str, texto: str):
+        with self.trava:
+            self.con.execute("INSERT INTO mensagens (ts, telefone, nome, de, texto) VALUES (?,?,?,?,?)",
+                             (self.agora().strftime("%Y-%m-%d %H:%M:%S"), telefone, nome, de, texto[:4000]))
+            self.con.commit()
+
+    def lista_conversas(self, busca: str = "", limite: int = 60) -> list[dict]:
+        """Uma linha por cliente, a mais recente primeiro (busca por nome, telefone ou texto)."""
+        filtro, args = "", []
+        if busca:
+            filtro = "WHERE telefone IN (SELECT telefone FROM mensagens WHERE texto LIKE ? OR nome LIKE ? OR telefone LIKE ?)"
+            args = [f"%{busca}%"] * 3
+        with self.trava:
+            rows = self.con.execute(
+                f"SELECT telefone, MAX(id) AS ultimo, COUNT(*) AS n, MIN(ts) AS inicio FROM mensagens {filtro} "
+                "GROUP BY telefone ORDER BY ultimo DESC LIMIT ?", (*args, limite)).fetchall()
+            out = []
+            for r in rows:
+                u = self.con.execute("SELECT ts, de, texto FROM mensagens WHERE id = ?", (r["ultimo"],)).fetchone()
+                nome = self.con.execute("SELECT nome FROM mensagens WHERE telefone = ? AND nome IS NOT NULL AND nome != '' "
+                                        "ORDER BY id DESC LIMIT 1", (r["telefone"],)).fetchone()
+                pausada = self.con.execute("SELECT pausada FROM conversas WHERE telefone = ?", (r["telefone"],)).fetchone()
+                out.append({"telefone": r["telefone"], "nome": nome[0] if nome else "", "mensagens": r["n"], "inicio": r["inicio"],
+                            "ultima_hora": u["ts"], "ultima_de": u["de"], "ultima": u["texto"][:140],
+                            "esperando_voce": bool(pausada and pausada[0])})
+        return out
+
+    def mensagens_de(self, telefone: str, limite: int = 400) -> list[dict]:
+        with self.trava:
+            rows = self.con.execute("SELECT id, ts, de, nome, texto FROM mensagens WHERE telefone = ? ORDER BY id DESC LIMIT ?",
+                                    (telefone, limite)).fetchall()
+        return [dict(r) for r in reversed(rows)]
+
+    def ultima_do_cliente(self, telefone: str) -> datetime | None:
+        with self.trava:
+            r = self.con.execute("SELECT ts FROM mensagens WHERE telefone = ? AND de = 'cliente' ORDER BY id DESC LIMIT 1",
+                                 (telefone,)).fetchone()
+        return datetime.strptime(r[0], "%Y-%m-%d %H:%M:%S") if r else None
+
+    def aberto_agora(self) -> bool:
+        agora = self.agora()
+        e = self.expediente(agora)
+        return bool(e and e[0] <= agora <= e[1])
 
     def eventos_recentes(self, n: int = 40) -> list[dict]:
         with self.trava:

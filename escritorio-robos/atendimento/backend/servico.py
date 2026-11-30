@@ -74,10 +74,16 @@ class Servico:
             print("Atendimento:", self.at.erro_ia)
 
     # ---------- eventos do atendente -> robôs, banco, Telegram ----------
+    NOTAS_NO_HISTORICO = {"agendou": "📅 Marcou: ", "cancelou": "🗑️ Cancelou: ", "orcamento": "🧾 Orçamento: ",
+                          "chamou_humano": "🙋 Chamou você: ", "erro_ia": "⚠️ Erro da IA: ", "confirmou": "✅ Confirmou: ",
+                          "cobranca": "🔁 Acompanhamento do orçamento"}
+
     def _aviso(self, robo, tipo, tel, nome, texto):
         self.ag.evento(robo, tipo, tel, nome, texto)
+        if tel and tipo in self.NOTAS_NO_HISTORICO:
+            self.ag.registrar_mensagem(tel, nome, "sistema", self.NOTAS_NO_HISTORICO[tipo] + (texto if tipo != "cobranca" else ""))
         quem = nome or mascarar(tel or "")
-        if tipo in ("recebida", "resposta", "agendou", "cancelou", "confirmou", "lembrete", "orcamento", "ferramenta"):
+        if tipo in ("recebida", "resposta", "agendou", "cancelou", "confirmou", "lembrete", "orcamento", "ferramenta", "cobranca"):
             r = self.robos.get(robo) or self.robos["recepcao"]
             r.update(status="atendendo", cliente=quem, ultima=texto[:120], ate=time.time() + TEMPO_NA_MESA)
         if tipo == "chamou_humano":
@@ -96,23 +102,74 @@ class Servico:
         except Exception:
             return None
 
-    def enviar(self, telefone: str, texto: str):
-        """Manda a mensagem pelo canal certo: simulador (telefone 'sim-...') ou WhatsApp."""
+    def enviar(self, telefone: str, texto: str, de: str = "robo"):
+        """Manda a mensagem pelo canal certo: simulador (telefone 'sim-...') ou WhatsApp. Fica no histórico."""
+        self.ag.registrar_mensagem(telefone, None, de, texto)
         if telefone.startswith("sim-") or not self.wa:
             self.chat_sim.setdefault(telefone, []).append({"de": "loja", "texto": texto, "hora": time.strftime("%H:%M")})
             return
         url = f"https://graph.facebook.com/{self.wa.get('versao', 'v21.0')}/{self.wa['phone_number_id']}/messages"
-        corpo = json.dumps({"messaging_product": "whatsapp", "to": telefone, "type": "text", "text": {"body": texto}}).encode()
-        req = urllib.request.Request(url, data=corpo, headers={"Authorization": f"Bearer {self.wa['token']}", "Content-Type": "application/json"})
+        self._postar_whatsapp({"messaging_product": "whatsapp", "to": telefone, "type": "text", "text": {"body": texto}})
+
+    def _postar_whatsapp(self, dados: dict) -> bool:
+        url = f"https://graph.facebook.com/{self.wa.get('versao', 'v21.0')}/{self.wa['phone_number_id']}/messages"
+        req = urllib.request.Request(url, data=json.dumps(dados).encode(),
+                                     headers={"Authorization": f"Bearer {self.wa['token']}", "Content-Type": "application/json"})
         try:
             urllib.request.urlopen(req, timeout=15).read()
+            return True
         except Exception as erro:
             print("WhatsApp: falha ao enviar:", erro)
+            return False
+
+    # ---------- loja: acompanhamento de orçamentos sem resposta ----------
+    def texto_cobranca(self, o: dict) -> str:
+        primeiro = (o["nome"] or "").split()[0] if o["nome"] and o["nome"] != "Cliente" else ""
+        base = (self.neg.get("url_publica") or "").rstrip("/")
+        validade = o["validade"][8:10] + "/" + o["validade"][5:7]
+        return (f"Oi{', ' + primeiro if primeiro else ''}! Aqui é o {self.neg.get('atendente', 'atendimento')} da {self.neg['nome']}. "
+                f"Ficou alguma dúvida no orçamento nº {o['numero']} ({moeda(o['total'])})? Ele vale até {validade}. "
+                f"Se quiser, ajusto as quantidades ou fecho o pedido por aqui 🙂 {base}/orcamento/{o['token']}")
+
+    def cobrar_orcamentos(self) -> int:
+        """Chamado pelo laço a cada minuto. Só no horário da loja. No WhatsApp, a Meta só deixa mandar texto livre até
+        24 h depois da última mensagem do cliente; depois disso precisa de um modelo aprovado (whatsapp.json: modelo_cobranca)."""
+        horas = self.neg.get("cobrar_orcamento_horas", 20)
+        if not hasattr(self.ag, "para_cobrar") or not horas or not self.ag.aberto_agora():
+            return 0
+        n = 0
+        for o in self.ag.para_cobrar(horas):
+            tel, texto = o["telefone"], self.texto_cobranca(o)
+            ultima = self.ag.ultima_do_cliente(tel)
+            dentro_24h = ultima is not None and (self.ag.agora() - ultima) < timedelta(hours=23, minutes=30)
+            if tel.startswith("sim-") or not self.wa or dentro_24h:
+                self.enviar(tel, texto)
+            elif (self.wa.get("modelo_cobranca") or "").strip():
+                primeiro = (o["nome"] or "cliente").split()[0]
+                ok = self._postar_whatsapp({"messaging_product": "whatsapp", "to": tel, "type": "template", "template": {
+                    "name": self.wa["modelo_cobranca"].strip(), "language": {"code": self.wa.get("idioma_modelo", "pt_BR")},
+                    "components": [{"type": "body", "parameters": [{"type": "text", "text": v} for v in
+                                                                   (primeiro, str(o["numero"]), moeda(o["total"]))]}]}})
+                self.ag.registrar_mensagem(tel, None, "robo", f"[modelo {self.wa['modelo_cobranca']}] {texto}")
+                if not ok:
+                    continue
+            else:
+                self.ag.marcar_cobrado(o["id"], " sem envio")
+                self.ag.registrar_mensagem(tel, o["nome"], "sistema", f"🔁 Orçamento nº {o['numero']} sem resposta, mas já passou de 24 h:"
+                                           " o WhatsApp só deixa mandar com um modelo de mensagem aprovado (veja a aba WhatsApp).")
+                continue
+            self.ag.marcar_cobrado(o["id"])
+            self.at.contexto[tel] = (f"Você mandou ao cliente esta mensagem de acompanhamento do orçamento nº {o['numero']}: \"{texto}\". "
+                                     "Ele pode estar respondendo a ela; use meus_orcamentos se precisar dos detalhes.")
+            self._aviso("orcamentos", "cobranca", tel, o["nome"], f"Nº {o['numero']} · {moeda(o['total'])}")
+            n += 1
+        return n
 
     def receber(self, telefone: str, nome: str, texto: str) -> str | None:
         """Mensagem de cliente (de qualquer canal). Roda fora do laço principal: a IA pode demorar alguns segundos."""
         if telefone.startswith("sim-"):
             self.chat_sim.setdefault(telefone, []).append({"de": "cliente", "texto": texto, "hora": time.strftime("%H:%M")})
+        self.ag.registrar_mensagem(telefone, nome, "cliente", texto)
         resp = self.at.responder(telefone, nome, texto)
         if resp:
             self.enviar(telefone, resp)
@@ -203,6 +260,7 @@ class Servico:
                     ultimo_lembrete = time.time()
                     await asyncio.to_thread(self.lembretes)
                     await asyncio.to_thread(self.dono_demorou)
+                    await asyncio.to_thread(self.cobrar_orcamentos)
                 if self.clientes:
                     await self.transmitir()
             except Exception as erro:
@@ -283,7 +341,7 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
         tel, texto = str(d.get("telefone", "")), str(d.get("texto", "")).strip()[:1000]
         if not tel or not texto:
             return JSONResponse({"erro": "faltou telefone ou texto"}, status_code=400)
-        await asyncio.to_thread(s.enviar, tel, texto)
+        await asyncio.to_thread(s.enviar, tel, texto, "dono")
         s.ag.evento("humano", "dono_respondeu", tel, None, texto)
         await s.transmitir()
         return {"ok": True}
@@ -292,6 +350,7 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
     async def dono_resolver(request: Request):
         d = await request.json()
         s.at.devolver_ao_robo(str(d.get("telefone", "")))
+        s.ag.registrar_mensagem(str(d.get("telefone", "")), None, "sistema", "↩️ Você devolveu a conversa para o robô.")
         s.ag.evento("humano", "resolvido", str(d.get("telefone", "")), None, "Conversa devolvida para o robô.")
         await s.transmitir()
         return {"ok": True}

@@ -63,9 +63,18 @@ para o celular, onde o dono do negócio configura tudo sem mexer em arquivos:
 - **Robôs**: primeiros passos (fica verde quando cada um está pronto), números do dia, o que cada robô está fazendo,
   **"Esperando você"** (responder um cliente que pediu uma pessoa e devolver a conversa para o robô), um chat para
   **testar como cliente** e o botão para ver o prédio 3D.
+- **Conversas**: o histórico completo de cada cliente (o que ele escreveu, o que o robô respondeu, o que você respondeu e
+  avisos como "marcou horário" ou "orçamento enviado"), com busca. Em cada resposta do robô há **Corrigir esta resposta**:
+  você escreve como deveria ser e o robô aprende na hora (vai para o fim do "o que o atendente sabe"). Na loja, a conversa
+  mostra os orçamentos do cliente com os botões **Vendido** e **Não fechou**.
 - **Cérebro**: nome do negócio e do atendente, jeito de falar, horário de cada dia, serviços e preços (salão), regras de
   venda (loja: desconto máximo, frete grátis, validade, perda), regras da casa e o texto "o que o atendente sabe".
   Salvou, o robô já responde com as informações novas (guarda a versão anterior como `.anterior`).
+- **Acompanhamento de orçamento** (loja): se o cliente não responder um orçamento em 20 horas (muda no Cérebro; 0 desliga),
+  o vendedor manda sozinho "ficou alguma dúvida no orçamento nº ...?" com o link. Só no horário da loja, uma vez por
+  orçamento, e nunca se o cliente já voltou a falar. Pelo WhatsApp, a Meta só deixa mandar texto livre até 24 h depois da
+  última mensagem do cliente; para cobrar depois disso, crie um modelo de mensagem (categoria Utilidade, variáveis
+  {{1}} nome, {{2}} número, {{3}} total) e coloque o nome dele na aba WhatsApp. Sem modelo, o painel avisa na conversa.
 - **Planilha** (loja): baixa a planilha atual, você edita no Excel e manda o CSV de volta. O painel confere antes de
   colocar no ar: colunas que faltam, linhas sem código, preço que não é número, códigos repetidos, produtos sem estoque.
   Aceita nomes de coluna comuns (Código, Produto, Preço, Estoque) e arquivos salvos pelo Excel do Windows.

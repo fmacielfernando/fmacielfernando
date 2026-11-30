@@ -55,6 +55,10 @@ class LojaDados(Agenda):
                 );
                 """
             )
+            colunas = {r[1] for r in self.con.execute("PRAGMA table_info(orcamentos)")}
+            if "cobrado_em" not in colunas:          # bancos antigos: coluna da cobrança automática
+                self.con.execute("ALTER TABLE orcamentos ADD COLUMN cobrado_em TEXT")
+                self.con.commit()
 
     # ---------- planilhas ----------
     def _planilha(self, nome: str) -> list[dict]:
@@ -204,6 +208,52 @@ class LojaDados(Agenda):
                                     " ORDER BY id DESC LIMIT 5", (telefone,)).fetchall()
         return [{"numero": 1000 + r["id"], "total": r["total"], "validade": r["validade"], "status": r["status"],
                  "criado_em": r["criado_em"], "link": f"/orcamento/{r['token']}"} for r in rows]
+
+    # ---------- acompanhamento de orçamentos ----------
+    def para_cobrar(self, horas: float) -> list[dict]:
+        """Orçamentos abertos, ainda válidos, sem acompanhamento, feitos há pelo menos N horas e sem mensagem
+        do cliente depois deles (se o cliente voltou a falar, a conversa já está andando)."""
+        if not horas or horas <= 0:
+            return []
+        agora = self.agora()
+        limite = (agora - timedelta(hours=horas)).strftime("%Y-%m-%d %H:%M")
+        with self.trava:
+            rows = self.con.execute(
+                "SELECT * FROM orcamentos WHERE status = 'aberto' AND cobrado_em IS NULL AND criado_em <= ? AND validade >= ?",
+                (limite, agora.strftime("%Y-%m-%d"))).fetchall()
+        out = []
+        for r in rows:
+            ultima = self.ultima_do_cliente(r["telefone"])
+            if ultima and ultima.strftime("%Y-%m-%d %H:%M") > r["criado_em"]:
+                continue
+            if any(o["id"] > r["id"] for o in out if o["telefone"] == r["telefone"]):
+                continue
+            out = [o for o in out if o["telefone"] != r["telefone"]]       # só o orçamento mais novo de cada cliente
+            out.append({**dict(r), "numero": 1000 + r["id"]})
+        return out
+
+    def marcar_cobrado(self, oid: int, como: str = ""):
+        with self.trava:
+            self.con.execute("UPDATE orcamentos SET cobrado_em = ? WHERE id = ?", (self.agora().strftime("%Y-%m-%d %H:%M") + como, oid))
+            self.con.commit()
+
+    def mudar_status(self, numero: int, status: str) -> dict:
+        """O dono marca no painel: vendido (fechado), não fechou (perdido) ou de volta para aberto."""
+        if status not in ("aberto", "fechado", "perdido"):
+            raise ErroAgenda("status inválido")
+        with self.trava:
+            cur = self.con.execute("UPDATE orcamentos SET status = ? WHERE id = ?", (status, int(numero) - 1000))
+            self.con.commit()
+        if not cur.rowcount:
+            raise ErroAgenda("Orçamento não encontrado.")
+        return {"numero": int(numero), "status": status}
+
+    def orcamentos_do_telefone(self, telefone: str) -> list[dict]:
+        with self.trava:
+            rows = self.con.execute("SELECT id, total, validade, status, criado_em, token, cobrado_em FROM orcamentos "
+                                    "WHERE telefone = ? ORDER BY id DESC LIMIT 20", (telefone,)).fetchall()
+        return [{"numero": 1000 + r["id"], "total": r["total"], "validade": r["validade"], "status": r["status"],
+                 "criado_em": r["criado_em"], "cobrado_em": r["cobrado_em"], "link": f"/orcamento/{r['token']}"} for r in rows]
 
     def precisam_lembrete(self) -> list[dict]:
         return []

@@ -166,6 +166,7 @@ class Atendente:
         self.compat = None                     # Qwen ou outra API no formato da OpenAI
         self.erro_ia = None                    # problema ao ligar a IA (ex.: chave recusada)
         self.ultimo_erro = None                # último erro numa conversa: {"hora", "texto"}
+        self.contexto: dict = {}               # telefone -> nota para a próxima resposta (ex.: acompanhamento de orçamento)
         self.ligar_ia(usar_ia)
         self.sistema = self.instrucoes(neg)
 
@@ -223,14 +224,14 @@ class Atendente:
                 self.avisou_espera.add(telefone)
                 return "Já chamei a equipe 🙂 Em instantes alguém te responde por aqui."
             return None
-        nota = ""
+        nota = self.contexto.pop(telefone, "")
         if pede_pessoa(texto):
             n = self.pedidos_pessoa[telefone] = self.pedidos_pessoa.get(telefone, 0) + 1
             sem_ia = not (self.cliente or self.compat)
             if sem_ia or n >= 2 or self.neg.get("chamar_dono_na_primeira_vez"):
                 # insistiu (ou não há IA): chama o dono sem depender da IA
                 return self.chamar_dono(telefone, nome, f"Cliente pediu uma pessoa: \"{texto[:120]}\"")
-            nota = ("O cliente pediu para falar com uma pessoa. Ofereça ajuda primeiro, com simpatia: você resolve quase tudo. "
+            nota = nota + (" O cliente pediu para falar com uma pessoa. Ofereça ajuda primeiro, com simpatia: você resolve quase tudo. "
                     "Se ele insistir, use chamar_humano.")
         # resposta rápida a um lembrete ("sim" / "cancelar") sem gastar IA
         rapido = self._resposta_ao_lembrete(telefone, nome, texto)
