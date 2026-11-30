@@ -68,6 +68,9 @@ PASTA = Path(__file__).resolve().parent
 
 ATENDIMENTOS = []          # andares de atendimento (salão, loja...): atendimento/backend/servico.py
 DEMOS = []                 # negócios de exemplo da demonstração pública (/demo)
+PLAT = None                # clientes que assinam (atendimento/backend/plataforma.py); só com --senha faz sentido isolar
+ASSINANTES: dict = {}      # slug -> Servico dos clientes
+TAREFAS_CLIENTE: dict = {}
 DADOS = os.environ.get("ESCRITORIO_DADOS")       # servidor na nuvem: configurações e bancos ficam fora da pasta do programa
 ARQUIVOS_DO_NEGOCIO = ("negocio.json", "conhecimento.md", "catalogo.csv", "frete.csv")
 
@@ -93,9 +96,23 @@ async def ciclo_de_vida(_app):
         tarefas.append(asyncio.create_task(laco()))
     for a in ATENDIMENTOS + DEMOS:
         tarefas.append(asyncio.create_task(a.laco()))
+    for slug, s in list(ASSINANTES.items()):
+        TAREFAS_CLIENTE[slug] = asyncio.create_task(s.laco())
+    if PLAT is not None:
+        tarefas.append(asyncio.create_task(laco_plataforma()))
     yield
-    for t in tarefas:
+    for t in tarefas + list(TAREFAS_CLIENTE.values()):
         t.cancel()
+
+
+async def laco_plataforma():
+    """A cada 10 minutos: faturas vencidas, fim de teste, cancelamentos agendados -> liga ou pausa os robôs."""
+    while True:
+        try:
+            await asyncio.to_thread(aplicar_situacoes)
+        except Exception as erro:
+            print("Plataforma: erro ao atualizar situações:", erro)
+        await asyncio.sleep(600)
 
 
 app = FastAPI(lifespan=ciclo_de_vida)
@@ -122,7 +139,32 @@ def chave_da_senha() -> str:
 
 
 def autorizado(cookies) -> bool:
+    """O administrador (dono da plataforma)."""
     return SENHA is None or hmac.compare_digest(cookies.get("chave", ""), chave_da_senha())
+
+
+def cliente_da_sessao(cookies):
+    return PLAT.sessao(cookies.get("sessao")) if PLAT is not None else None
+
+
+def autorizado_negocio(cookies, slug) -> bool:
+    """Administrador, ou o assinante dono deste negócio."""
+    if autorizado(cookies):
+        return True
+    c = cliente_da_sessao(cookies)
+    return bool(c and c["slug"] == slug)
+
+
+CLIENTE_PODE = ("/", "/index.html", "/painel", "/painel.html", "/painel.webmanifest", "/sw-painel.js", "/icone-192.png",
+                "/icone-512.png", "/sair", "/api/painel/negocios", "/api/painel/audio", "/api/conta")
+
+
+def cliente_pode(caminho: str, metodo: str, slug: str) -> bool:
+    if caminho in CLIENTE_PODE or caminho.startswith(("/modelos/", "/api/conta/")):
+        return True
+    if caminho == "/api/painel/ia":
+        return metodo == "GET"                   # a chave da IA é da plataforma: só o administrador troca
+    return caminho.startswith((f"/api/painel/{slug}/", f"/api/{slug}/"))
 
 
 PAGINA_ENTRAR = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -130,7 +172,8 @@ PAGINA_ENTRAR = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"
 form{background:#0d1340;border:1.5px solid #c9a54a;border-radius:16px;padding:24px;width:min(320px,90vw)}h1{margin:0 0 14px;font-size:22px}
 input,button{width:100%;box-sizing:border-box;height:44px;border-radius:10px;font-size:16px}input{border:1px solid #556;background:#060a2a;color:#fff;padding:0 12px}
 button{margin-top:10px;border:1.5px solid #c9a54a;background:#c9a54a;color:#1a1300;font-weight:600}p{color:#ff8a95;min-height:1.2em;margin:8px 0 0}</style></head>
-<body><form method="post" action="/entrar"><h1>Escritório dos Robôs</h1><input type="password" name="senha" placeholder="Senha" autofocus autocomplete="current-password">
+<body><form method="post" action="/entrar"><h1>Escritório dos Robôs</h1><input type="email" name="email" placeholder="E-mail" autocomplete="username" style="margin-bottom:10px">
+<input type="password" name="senha" placeholder="Senha" autocomplete="current-password"><small style="display:block;color:#9aa3d0;margin-top:8px">Administrador: deixe o e-mail em branco.</small>
 <button>Entrar</button><p>{erro}</p></form></body></html>"""
 
 
@@ -140,8 +183,17 @@ async def exigir_senha(request: Request, call_next):
     livre = (caminho in ("/entrar", "/privacidade") or caminho.startswith(("/webhook/", "/orcamento/"))       # Meta e clientes
              or (DEMOS and (caminho in ("/demo", "/demo/", "/icone-192.png") or caminho.startswith("/modelos/")
                             or (caminho.startswith("/api/demo-") and caminho.endswith(("/simulador", "/simulador-chat"))))))
-    if SENHA is None or livre or autorizado(request.cookies):
+    request.state.admin = autorizado(request.cookies)
+    request.state.cliente = None if request.state.admin else cliente_da_sessao(request.cookies)
+    if livre or request.state.admin:
         return await call_next(request)
+    c = request.state.cliente
+    if c:
+        if cliente_pode(caminho, request.method, c["slug"]):
+            return await call_next(request)
+        if caminho.startswith("/api/"):
+            return JSONResponse({"erro": "sem permissão"}, status_code=403)
+        return RedirectResponse("/painel", status_code=303)
     if request.url.path.startswith("/api/"):
         return JSONResponse({"erro": "senha necessária"}, status_code=401)
     return RedirectResponse("/entrar", status_code=303)
@@ -155,13 +207,62 @@ async def entrar_pagina():
 @app.post("/entrar")
 async def entrar(request: Request):
     from urllib.parse import parse_qs
-    senha = parse_qs((await request.body()).decode()).get("senha", [""])[0]
+    form = parse_qs((await request.body()).decode())
+    senha, email = form.get("senha", [""])[0], form.get("email", [""])[0].strip()
+    if email:                                      # assinante
+        c = PLAT.login(email, senha) if PLAT is not None else None
+        if not c:
+            await asyncio.sleep(1)
+            return HTMLResponse(PAGINA_ENTRAR.replace("{erro}", "E-mail ou senha errados."), status_code=401)
+        r = RedirectResponse("/painel", status_code=303)
+        r.set_cookie("sessao", PLAT.criar_sessao(c["id"]), max_age=30 * 86400, httponly=True, samesite="lax",
+                     secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https")
+        r.delete_cookie("chave")
+        return r
     if SENHA is None or not hmac.compare_digest(senha, SENHA):
         await asyncio.sleep(1)                       # atrasa quem tenta adivinhar
         return HTMLResponse(PAGINA_ENTRAR.replace("{erro}", "Senha errada."), status_code=401)
     r = RedirectResponse("/?ws=auto", status_code=303)
     r.set_cookie("chave", chave_da_senha(), max_age=365 * 86400, httponly=True, samesite="lax")
     return r
+
+
+@app.get("/sair")
+async def sair():
+    r = RedirectResponse("/entrar", status_code=303)
+    r.delete_cookie("sessao")
+    r.delete_cookie("chave")
+    return r
+
+
+def aplicar_situacoes():
+    """Liga ou pausa os robôs de cada assinante conforme a assinatura (teste, em dia, atrasado, suspenso, cancelado)."""
+    for slug, pausado in PLAT.atualizar_situacoes():
+        s = ASSINANTES.get(slug)
+        if s is not None:
+            s.suspenso = pausado
+
+
+def ligar_assinante(c: dict):
+    import servico as servico_atendimento
+    pasta = PLAT.pasta_do_cliente(c["slug"])
+    s = servico_atendimento.registrar(app, str(pasta), autorizado_negocio, pasta, c["slug"])
+    ASSINANTES[c["slug"]] = s
+    return s
+
+
+async def ao_criar_assinante(c: dict):
+    s = ligar_assinante(c)
+    TAREFAS_CLIENTE[c["slug"]] = asyncio.create_task(s.laco())
+
+
+def ao_excluir_assinante(slug: str):
+    import servico as servico_atendimento
+    servico_atendimento.remover(slug)
+    ASSINANTES.pop(slug, None)
+    t = TAREFAS_CLIENTE.pop(slug, None)
+    if t:
+        t.cancel()
 
 
 @app.websocket("/ws")
@@ -732,6 +833,18 @@ if __name__ == "__main__":
                                                                   pasta_negocio("consultorio", PASTA.parent / "consultorio"), "consultorio"))  # 4º andar
             except Exception as erro:
                 print("Consultório desligado:", erro)
+        try:                                        # clientes que assinam: cada um com o seu negócio e login
+            import plataforma
+            PLAT = plataforma.Plataforma(Path(DADOS) if DADOS else Path(dados) / "plataforma", PASTA.parent)
+            for c in PLAT.clientes():              # cancelados também: o dono ainda vê o histórico (robôs pausados)
+                ligar_assinante(c)
+            aplicar_situacoes()
+            plataforma.registrar_rotas(app, PLAT, lambda r: bool(getattr(r.state, "admin", False)),
+                                       lambda r: getattr(r.state, "cliente", None), ao_criar_assinante, aplicar_situacoes, ao_excluir_assinante)
+            if ASSINANTES:
+                print(f"Plataforma: {len(ASSINANTES)} cliente(s) carregado(s)")
+        except Exception as erro:
+            print("Plataforma desligada:", erro)
         if not args.sem_demo and (PASTA.parent / "demo").exists():
             try:                                    # demonstração pública: negócios de exemplo, separados dos de verdade
                 for nome in ("salao", "loja", "consultorio"):
@@ -763,6 +876,8 @@ if __name__ == "__main__":
         print(f"  Painel do Dono:     http://localhost:{porta}/painel")
     if DEMOS:
         print(f"  Demonstração:       http://localhost:{porta}/demo   (pública, sem senha)")
+    if PLAT is not None:
+        print(f"  Administração:      http://localhost:{porta}/admin  (clientes, planos e pagamentos)")
     print()
     if args.abrir:
         threading.Timer(1.5, webbrowser.open, [f"http://localhost:{porta}/?ws=auto"]).start()

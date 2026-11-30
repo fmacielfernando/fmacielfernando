@@ -422,7 +422,10 @@ const DEMO = location.pathname.replace(/\/+$/, '') === '/demo';      // demonstr
 let wsURL = new URLSearchParams(location.search).get('ws');
 if (wsURL === 'auto' || DEMO) wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
 if (DEMO) document.body.classList.add('demo');
-if (wsURL && !DEMO) {
+const NEG = new URLSearchParams(location.search).get('n'), NEG_ANDAR = { salao: 2, loja: 3, consultorio: 4 }[new URLSearchParams(location.search).get('r')] || 2;
+const MODO_CLIENTE = !!NEG && !DEMO;                    // assinante vendo só o andar do negócio dele
+if (MODO_CLIENTE) document.body.classList.add('demo', 'cliente');
+if (wsURL && !DEMO && !MODO_CLIENTE) {
   const b = $('#modo'); b.textContent = 'Ao vivo · ' + wsURL.replace(/^wss?:\/\//, ''); b.classList.add('live');
   $('#fNota').textContent = 'Dados do servidor de estado. O histórico fica no banco SQLite do servidor.';
   $('#fApagar').hidden = true;
@@ -1162,6 +1165,7 @@ const ANDARES = {
        ] },
 };
 const LISTA_ANDARES = [ANDARES[2], ANDARES[3], ANDARES[4]];
+if (MODO_CLIENTE) ANDARES[NEG_ANDAR].slug = NEG;
 if (DEMO) { ANDARES[2].slug = 'demo-salao'; ANDARES[3].slug = 'demo-loja'; ANDARES[4].slug = 'demo-consultorio'; LISTA_ANDARES.forEach(A => { A.chatDemo = []; }); }
 function estadoVazio(A) {
   const robos = {}; A.defs.forEach(d => robos[d.id] = { status: 'livre', cliente: null, ultima: '', hoje: 0 });
@@ -1553,7 +1557,7 @@ function exemploAndar(A) {   // sem servidor: conversas fictícias para demonstr
     montar();
   }, 7000 + Math.random() * 2000);
 }
-LISTA_ANDARES.forEach(A => wsURL ? iniciarAndarWS(A, wsURL.replace(/\/ws$/, '/ws/' + A.slug)) : exemploAndar(A));
+LISTA_ANDARES.forEach(A => (wsURL && (!MODO_CLIENTE || A.slug === NEG)) ? iniciarAndarWS(A, wsURL.replace(/\/ws$/, '/ws/' + A.slug)) : exemploAndar(A));
 window.escritorio.atendimento = (n = 2) => ANDARES[n].estado;   // para conferir pelo console do navegador
 
 // ----- elevador -----
@@ -1640,6 +1644,10 @@ function loop() {
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { desenharPainel(); monitores.forEach((_, i) => desenharMonitor(i)); LISTA_ANDARES.forEach(A => A.placas.forEach((_, i) => desenharPlacaAtend(A, i))); });
 if (andarDoHash() !== 1) irAoAndar(andarDoHash(), true);
+if (MODO_CLIENTE) {
+  document.querySelectorAll('#elevador button').forEach(b => { b.hidden = +b.dataset.andar !== NEG_ANDAR; });
+  if (andarDoHash() !== NEG_ANDAR) irAoAndar(NEG_ANDAR, true);
+}
 // ----- demonstração pública -----
 async function lerChatDemo(A) {
   try {
@@ -1648,7 +1656,7 @@ async function lerChatDemo(A) {
     $('#simEspera').hidden = !r.esperando; if (A === andarDe(andarAtual)) desenharChat();
   } catch (_) {}
 }
-if (DEMO) {
+if (DEMO && !MODO_CLIENTE) {
   $('#simEspera').textContent = '⏳ O robô chamou uma pessoa da equipe. Na demonstração ninguém responde: em 2 minutos ele volta sozinho.';
   $('#simNome').placeholder = 'Seu nome (opcional)';
   $('#simAviso').textContent = '';

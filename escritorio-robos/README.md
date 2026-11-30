@@ -55,6 +55,32 @@ Segurança: assim a página não usa HTTPS (para ter https, use o `nuvem/instala
 para abrir a página no celular fora de casa é o **Tailscale** (gratuito): instale no servidor e no celular e use
 o endereço do Tailscale; assim a porta 8000 não precisa ficar aberta para a internet.
 
+## Vender assinaturas: clientes, planos e pagamentos (Administração)
+
+Com o servidor rodando com senha (`--senha`, o padrão na nuvem), o sistema vira uma plataforma: cada cliente que assina
+tem o próprio login, o próprio negócio (salão, loja ou consultório), robôs, WhatsApp e dados, separados dos outros.
+
+- **Administração (`/admin`, só você, com a senha do servidor):**
+  - **Resumo:** receita recorrente mensal, recebido no mês, a receber e vencido, clientes em teste (e quem termina em
+    3 dias), novos e cancelados no mês, taxa de cancelamento, atrasados e suspensos, gráfico do recebido por mês,
+    motivos de cancelamento e últimos acontecimentos.
+  - **Clientes:** busca e filtro por situação; **+ Novo cliente** cria o negócio a partir do exemplo do ramo e mostra a
+    senha inicial para mandar ao cliente. Na ficha: faturas, gerar fatura, marcar paga (valor e forma), estornar, trocar
+    plano (com preço especial), dar dias de teste, pausar ou reativar os robôs, gerar nova senha, cancelar (no fim do
+    período ou agora), excluir, abrir o painel do cliente para dar suporte e ver o histórico.
+  - **Pagamentos:** todas as faturas, por situação e mês. **Planos:** nome, preço e o que inclui (os 3 planos que vêm
+    prontos têm preços de exemplo: edite). **Configurações:** nome da plataforma, chave Pix para receber, suporte, dias de
+    teste, tolerância de atraso e com quantos dias de antecedência a fatura é gerada.
+- **Situações:** em teste → ativo → atrasado (fatura vencida, robôs funcionando) → suspenso (passou da tolerância: robôs
+  pausados, as mensagens vão para o dono responder pelo painel) → cancelado. Pagou, volta a ativo e os robôs voltam sozinhos.
+  A fatura do próximo mês é gerada sozinha alguns dias antes do vencimento.
+- **O assinante** entra em `/entrar` com e-mail e senha e vê só o negócio dele no Painel do Dono. A aba **Assinatura**
+  mostra plano, situação, pago até, faturas, como pagar (o seu Pix), trocar senha e **cancelar em um clique** (vale até o
+  fim do período pago, com o motivo). Ele não vê a chave da IA (é da plataforma) nem os outros clientes.
+- **Etapa 1 (esta):** você marca a fatura como paga quando recebe o Pix. **Etapa 2:** o Asaas cria as cobranças (Pix,
+  boleto, cartão recorrente), avisa o sistema quando pagam e emite a nota fiscal.
+- Os dados ficam em `plataforma.db` e na pasta `clientes/` (na nuvem, em `/var/lib/escritorio-robos`).
+
 ## Colocar na nuvem com https (recomendado para o WhatsApp de verdade)
 
 O `nuvem/instalar_nuvem.sh` instala tudo num servidor Ubuntu com **https automático e grátis** (Caddy), senha, serviço

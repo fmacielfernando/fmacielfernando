@@ -200,10 +200,21 @@ h1{font-size:24px}h2{font-size:18px;margin-top:28px}li{margin:6px 0}.nota{color:
 
 
 def registrar_painel(app: FastAPI, servicos: list):
-    por_slug = {s.slug: s for s in servicos}
+    import servico as _sv
+
+    def todos():                                    # os negócios de verdade (sem a demonstração), inclusive assinantes novos
+        return [s for s in _sv.REG.values() if not s.demo]
 
     def achar(slug):
-        return por_slug.get(slug)
+        s = _sv.REG.get(slug)
+        return s if s and not s.demo else None
+
+    def visiveis(request: Request):
+        c = getattr(request.state, "cliente", None)
+        if c:
+            s = achar(c["slug"])
+            return [s] if s else []
+        return todos()
 
     def escrita_ok(request: Request) -> bool:
         return request.headers.get("x-painel") == "1"
@@ -227,12 +238,15 @@ def registrar_painel(app: FastAPI, servicos: list):
     @app.get("/api/painel/negocios")
     async def negocios(request: Request):
         out = []
-        for s in servicos:
+        for s in visiveis(request):
             out.append({"slug": s.slug, "nome": s.neg["nome"], "ramo": s.neg.get("ramo", "salao"),
                         "atendente": s.neg.get("atendente", ""), "modo": s.at.modo, "provedor": s.at.provedor,
-                        "whatsapp": bool(s.wa), "andar": {"loja": "#loja", "consultorio": "#consultorio"}.get(s.slug, "#atendimento"),
-                        "erro_ia": s.at.erro_ia})
-        return {"negocios": out}
+                        "whatsapp": bool(s.wa), "andar": {"loja": "#loja", "consultorio": "#consultorio"}.get(s.neg.get("ramo"), "#atendimento"),
+                        "erro_ia": s.at.erro_ia, "suspenso": s.suspenso,
+                        "exemplo": s.slug in ("atendimento", "loja", "consultorio")})
+        c = getattr(request.state, "cliente", None)
+        return {"negocios": out, "admin": bool(getattr(request.state, "admin", True)), "assinante": bool(c),
+                "conta": {"negocio": c["negocio"], "status": c["status"]} if c else None}
 
     # ---------------- cérebro ----------------
     @app.get("/api/painel/{slug}/cerebro")
@@ -544,14 +558,14 @@ def registrar_painel(app: FastAPI, servicos: list):
         return {"ok": True, "mensagem": f"Apagado: {sum(n.values())} registros deste cliente.", "detalhes": n}
 
     @app.get("/privacidade")
-    async def privacidade():
+    async def privacidade(n: str = ""):
         from html import escape as e
         from fastapi.responses import HTMLResponse
         blocos = "".join(
             f"<h2>{e(s.neg['nome'])}</h2><p>{e(s.neg.get('endereco', ''))} · {e(s.neg.get('telefone', ''))}</p>"
             f"<p>Conversas guardadas por <b>{int(s.neg.get('guardar_conversas_dias', 180)) or 'tempo indeterminado'}"
             f"{' dias' if int(s.neg.get('guardar_conversas_dias', 180)) else ''}</b>; horários e orçamentos ficam como registro do negócio.</p>"
-            for s in servicos)
+            for s in ([achar(n)] if achar(n) else [x for x in todos() if x.slug in ("atendimento", "loja", "consultorio")]))
         return HTMLResponse(PAGINA_PRIVACIDADE.replace("{blocos}", blocos))
 
     @app.post("/api/painel/{slug}/sinal")
@@ -603,7 +617,8 @@ def registrar_painel(app: FastAPI, servicos: list):
     @app.get("/api/painel/ia")
     async def ver_ia():
         cfg = pc.ler_config_ia()
-        s = servicos[0] if servicos else None
+        lista = todos()
+        s = lista[0] if lista else None
         return {"provedor": cfg.get("provedor", ""), "modelo": cfg.get("modelo", ""), "chave": _mascara(cfg.get("chave", "")),
                 "endereco": cfg.get("base_url", ""), "modo": s.at.modo if s else "demo", "descricao": s.at.provedor if s else "",
                 "erro": s.at.erro_ia if s else None,
@@ -611,7 +626,7 @@ def registrar_painel(app: FastAPI, servicos: list):
 
     @app.post("/api/painel/ia")
     async def salvar_ia(request: Request):
-        if not escrita_ok(request):
+        if not escrita_ok(request) or not getattr(request.state, "admin", True):
             return recusa()
         d = await request.json()
         provedor = str(d.get("provedor", "")).lower()
@@ -619,15 +634,16 @@ def registrar_painel(app: FastAPI, servicos: list):
         modelo = _texto(d.get("modelo"), 60)
 
         def religar():
-            for s in servicos:
+            lista = todos()
+            for s in lista:
                 s.at.ligar_ia()
-            return servicos[0].at if servicos else None
+            return lista[0].at if lista else None
 
         if provedor == "nenhuma":
             if os.path.exists(pc.ARQUIVO_IA):
                 os.replace(pc.ARQUIVO_IA, pc.ARQUIVO_IA + ".anterior")
             await asyncio.to_thread(religar)
-            for s in servicos:
+            for s in todos():
                 await avisar(s)
             return {"ok": True, "mensagem": "IA desligada: os atendentes usam o menu de demonstração (sem custo)."}
         if provedor not in ("qwen", "claude"):
@@ -659,10 +675,10 @@ def registrar_painel(app: FastAPI, servicos: list):
         except OSError:
             pass
         at = await asyncio.to_thread(religar)
-        for s in servicos:
+        for s in todos():
             await avisar(s)
         if at and at.modo == "ia":
             return {"ok": True, "mensagem": f"IA ligada: {at.provedor}. Teste mandando uma mensagem na aba Robôs."}
         return {"ok": False, "mensagem": f"Salvei, mas a IA não ligou: {at.erro_ia if at else 'sem atendentes'}"}
 
-    return por_slug
+    return achar

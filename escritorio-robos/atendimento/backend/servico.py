@@ -25,7 +25,7 @@ import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 AQUI = Path(__file__).resolve().parent
@@ -51,6 +51,7 @@ class Servico:
         self.base = Path(base or AQUI.parent)
         self.slug = slug
         self.demo = demo                                 # demonstração pública: sem Telegram, sem WhatsApp, limites, limpeza
+        self.suspenso = False                            # assinatura atrasada/cancelada: robôs param, o dono responde pelo painel
         self.neg = json.load(open(self.base / "negocio.json", encoding="utf-8"))
         if self.neg.get("ramo") == "loja":
             from loja import AtendenteLoja, LojaDados
@@ -346,6 +347,16 @@ class Servico:
         if telefone.startswith("sim-"):
             self.chat_sim.setdefault(telefone, []).append({"de": "cliente", "texto": mostrar, "hora": time.strftime("%H:%M")})
         self.ag.registrar_mensagem(telefone, nome, "cliente", mostrar)
+        if self.suspenso:                                # robôs pausados (assinatura): a conversa vai para o dono
+            if not self.ag.conversa(telefone)["pausada"]:
+                self.ag.pausar(telefone, True)
+            self.ag.evento("humano", "para_dono", telefone, nome, texto)
+            if telefone not in self.at.avisou_espera:
+                self.at.avisou_espera.add(telefone)
+                resp = "Recebemos sua mensagem! Em breve alguém da equipe te responde por aqui."
+                self.enviar(telefone, resp)
+                return resp
+            return None
         if self._pedido_lgpd(texto):
             resp = (f"Pode deixar! Seu pedido para apagar seus dados foi registrado e a equipe do {self.neg['nome']} vai cuidar disso. "
                     "Se tiver um horário ou orçamento em aberto, avisamos antes.")
@@ -515,7 +526,7 @@ class Servico:
                          "texto": e["texto"]} for e in eventos],
             "pendencias": pausadas,
             "chat_sim": {} if self.demo else self.chat_sim,     # na demo cada visitante só vê a própria conversa
-            "demo": self.demo,
+            "demo": self.demo, "suspenso": self.suspenso,
             "contato": os.environ.get("ESCRITORIO_DEMO_CONTATO", "") if self.demo else "",
             "paradas": [] if self.demo else getattr(self, "paradas", []),
             "sinais": [] if self.demo else [{"id": a["id"], "nome": a["nome"], "telefone": a["telefone"], "valor": a["sinal"],
@@ -563,7 +574,7 @@ class Servico:
         ultimo_lembrete = 0.0
         while True:
             try:
-                if time.time() - ultimo_lembrete > 60:
+                if time.time() - ultimo_lembrete > 60 and not self.suspenso:
                     ultimo_lembrete = time.time()
                     await asyncio.to_thread(self.lembretes)
                     await asyncio.to_thread(self.dono_demorou)
@@ -661,16 +672,51 @@ def pagina_orcamento(s: "Servico", o: dict) -> str:
 
 
 _TODOS: list = []           # todos os negócios registrados (a página do orçamento procura em todas as lojas)
+REG: dict = {}              # slug -> Servico (também os criados pelo admin com o servidor já rodando)
+_ROTAS = {"feitas": False}
 
 
 def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str = "atendimento", demo: bool = False) -> Servico:
-    s = Servico(pasta_dados, (lambda cookies: True) if demo else autorizado, base, slug, demo=demo)
-    primeiro = not _TODOS
+    """Cria o negócio e o coloca no ar. As rotas são genéricas (/api/{slug}/...), então funciona também para clientes
+    criados depois que o servidor ligou. autorizado(cookies) ou autorizado(cookies, slug)."""
+    import inspect
+    if demo:
+        checar = lambda cookies: True
+    elif len(inspect.signature(autorizado).parameters) >= 2:
+        checar = lambda cookies: autorizado(cookies, slug)
+    else:
+        checar = autorizado
+    s = Servico(pasta_dados, checar, base, slug, demo=demo)
     _TODOS.append(s)
+    REG[slug] = s
+    if not _ROTAS["feitas"]:
+        _ROTAS["feitas"] = True
+        registrar_rotas(app)
+    return s          # o servidor principal chama s.laco() no ciclo de vida dele
 
-    @app.websocket(f"/ws/{slug}")
-    async def ws_atendimento(ws: WebSocket):
-        if not s.autorizado(ws.cookies):
+
+def remover(slug: str):
+    s = REG.pop(slug, None)
+    if s in _TODOS:
+        _TODOS.remove(s)
+    return s
+
+
+def _tel_sim(valor, n=24) -> str:
+    return "sim-" + "".join(ch for ch in str(valor or "1") if ch.isalnum())[:n]
+
+
+def registrar_rotas(app: FastAPI):
+    def achar(slug):
+        s = REG.get(slug)
+        if not s:
+            raise HTTPException(status_code=404, detail="negócio não encontrado")
+        return s
+
+    @app.websocket("/ws/{slug}")
+    async def ws_atendimento(ws: WebSocket, slug: str):
+        s = REG.get(slug)
+        if not s or not s.autorizado(ws.cookies):
             await ws.close(code=1008)
             return
         await ws.accept()
@@ -682,10 +728,11 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
         except WebSocketDisconnect:
             s.clientes.discard(ws)
 
-    @app.post(f"/api/{slug}/simulador")
-    async def simulador(request: Request):
+    @app.post("/api/{slug}/simulador")
+    async def simulador(slug: str, request: Request):
+        s = achar(slug)
         d = await request.json()
-        tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:24]
+        tel = _tel_sim(d.get("telefone"))
         texto = str(d.get("texto", "")).strip()[:300 if s.demo else 1000]
         if not texto:
             return JSONResponse({"erro": "mensagem vazia"}, status_code=400)
@@ -698,39 +745,42 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
         await s.transmitir()
         return {"resposta": resp}
 
-    if demo:
-        @app.get(f"/api/{slug}/simulador-chat")
-        async def simulador_chat(telefone: str):
-            """Só a conversa deste visitante (o código dele é longo e aleatório)."""
-            tel = "sim-" + "".join(ch for ch in telefone if ch.isalnum())[:24]
-            return {"mensagens": s.chat_sim.get(tel, [])[-60:], "esperando": any(p["telefone"] == tel for p in s._pausadas())}
+    @app.get("/api/{slug}/simulador-chat")
+    async def simulador_chat(slug: str, telefone: str):
+        """Demonstração: só a conversa deste visitante (o código dele é longo e aleatório)."""
+        s = achar(slug)
+        if not s.demo:
+            raise HTTPException(status_code=404)
+        tel = _tel_sim(telefone)
+        return {"mensagens": s.chat_sim.get(tel, [])[-60:], "esperando": any(p["telefone"] == tel for p in s._pausadas())}
 
-    @app.post(f"/api/{slug}/simulador-midia")
-    async def simulador_midia(request: Request):
+    @app.post("/api/{slug}/simulador-midia")
+    async def simulador_midia(slug: str, request: Request):
         import base64
+        s = achar(slug)
         if s.demo:
             return JSONResponse({"erro": "anexos desligados na demonstração"}, status_code=403)
         d = await request.json()
-        tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:24]
+        tel = _tel_sim(d.get("telefone"))
         try:
             dados = base64.b64decode(str(d.get("dados", "")), validate=False)
         except Exception:
             return JSONResponse({"erro": "arquivo inválido"}, status_code=400)
         mime = str(d.get("mime", "image/jpeg"))[:60]
         tipo = "document" if mime == "application/pdf" else "image"
-        if s.demo is False and tel.startswith("sim-"):
-            s.chat_sim.setdefault(tel, []).append({"de": "cliente", "texto": "📷 (foto enviada)", "hora": time.strftime("%H:%M")})
+        s.chat_sim.setdefault(tel, []).append({"de": "cliente", "texto": "📷 (foto enviada)", "hora": time.strftime("%H:%M")})
         resp = await asyncio.to_thread(s.receber_midia, tel, str(d.get("nome", ""))[:40], tipo, dados, mime)
         await s.transmitir()
         return {"resposta": resp}
 
-    @app.post(f"/api/{slug}/simulador-audio")
-    async def simulador_audio(request: Request):
+    @app.post("/api/{slug}/simulador-audio")
+    async def simulador_audio(slug: str, request: Request):
         import base64
+        s = achar(slug)
         if s.demo:
             return JSONResponse({"erro": "áudio desligado na demonstração"}, status_code=403)
         d = await request.json()
-        tel = "sim-" + "".join(ch for ch in str(d.get("telefone", "1")) if ch.isalnum())[:20]
+        tel = _tel_sim(d.get("telefone"), 20)
         try:
             dados = base64.b64decode(str(d.get("audio", "")), validate=False)
         except Exception:
@@ -742,8 +792,9 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
         await s.transmitir()
         return {"resposta": resp}
 
-    @app.post(f"/api/{slug}/dono/responder")
-    async def dono_responder(request: Request):
+    @app.post("/api/{slug}/dono/responder")
+    async def dono_responder(slug: str, request: Request):
+        s = achar(slug)
         d = await request.json()
         tel, texto = str(d.get("telefone", "")), str(d.get("texto", "")).strip()[:1000]
         if not tel or not texto:
@@ -753,8 +804,9 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
         await s.transmitir()
         return {"ok": True}
 
-    @app.post(f"/api/{slug}/dono/resolver")
-    async def dono_resolver(request: Request):
+    @app.post("/api/{slug}/dono/resolver")
+    async def dono_resolver(slug: str, request: Request):
+        s = achar(slug)
         d = await request.json()
         s.at.devolver_ao_robo(str(d.get("telefone", "")))
         s.ag.registrar_mensagem(str(d.get("telefone", "")), None, "sistema", "↩️ Você devolveu a conversa para o robô.")
@@ -762,33 +814,31 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
         await s.transmitir()
         return {"ok": True}
 
-    rota_wa = "/webhook/whatsapp" if slug == "atendimento" else f"/webhook/whatsapp-{slug}"
+    @app.get("/orcamento/{token}")
+    async def ver_orcamento(token: str):
+        from fastapi.responses import HTMLResponse
+        for loja in _TODOS:
+            if hasattr(loja.ag, "orcamento_por_token"):
+                o = loja.ag.orcamento_por_token(token)
+                if o:
+                    return HTMLResponse(pagina_orcamento(loja, o))
+        return PlainTextResponse("Orçamento não encontrado.", status_code=404)
 
-    if primeiro:
-        @app.get("/orcamento/{token}")
-        async def ver_orcamento(token: str):
-            from fastapi.responses import HTMLResponse
-            for loja in _TODOS:
-                if hasattr(loja.ag, "orcamento_por_token"):
-                    o = loja.ag.orcamento_por_token(token)
-                    if o:
-                        return HTMLResponse(pagina_orcamento(loja, o))
-            return PlainTextResponse("Orçamento não encontrado.", status_code=404)
+    def servico_do_webhook(slug):
+        s = REG.get(slug)
+        return None if (not s or s.demo) else s
 
-    if demo:
-        return s
-
-    @app.get(rota_wa)
-    async def wa_verificar(request: Request):
+    async def wa_verificar(request: Request, slug: str):
+        s = servico_do_webhook(slug)
         q = request.query_params
-        if s.wa and q.get("hub.mode") == "subscribe" and q.get("hub.verify_token") == s.wa.get("verify_token"):
+        if s and s.wa and q.get("hub.mode") == "subscribe" and q.get("hub.verify_token") == s.wa.get("verify_token"):
             return PlainTextResponse(q.get("hub.challenge", ""))
         return PlainTextResponse("recusado", status_code=403)
 
-    @app.post(rota_wa)
-    async def wa_receber(request: Request):
+    async def wa_receber(request: Request, slug: str):
+        s = servico_do_webhook(slug)
         corpo = await request.body()
-        if not s.wa or not s.assinatura_ok(corpo, request.headers.get("x-hub-signature-256", "")):
+        if not s or not s.wa or not s.assinatura_ok(corpo, request.headers.get("x-hub-signature-256", "")):
             return PlainTextResponse("recusado", status_code=403)
         dados = json.loads(corpo or b"{}")
         for entrada in dados.get("entry", []):
@@ -811,4 +861,18 @@ def registrar(app: FastAPI, pasta_dados: str, autorizado, base=None, slug: str =
                         asyncio.create_task(asyncio.to_thread(s.audio_whatsapp, tel, nomes.get(tel, ""), m["audio"]["id"]))
         return {"ok": True}
 
-    return s          # o servidor principal chama s.laco() no ciclo de vida dele
+    @app.get("/webhook/whatsapp")
+    async def wa_verificar_salao(request: Request):
+        return await wa_verificar(request, "atendimento")
+
+    @app.post("/webhook/whatsapp")
+    async def wa_receber_salao(request: Request):
+        return await wa_receber(request, "atendimento")
+
+    @app.get("/webhook/whatsapp-{slug}")
+    async def wa_verificar_slug(request: Request, slug: str):
+        return await wa_verificar(request, slug)
+
+    @app.post("/webhook/whatsapp-{slug}")
+    async def wa_receber_slug(request: Request, slug: str):
+        return await wa_receber(request, slug)

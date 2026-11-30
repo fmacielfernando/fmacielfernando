@@ -25,6 +25,7 @@ body.consultorio .sem.dinheiro{background:linear-gradient(135deg,#0b4f73,#1690c4
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.loja{--cor:#ff9d3c;--cor-fundo:#3a2814;--topo1:#4a2200;--topo2:#7a3a00}}
 :root[data-theme="dark"] body.loja{--cor:#ff9d3c;--cor-fundo:#3a2814;--topo1:#4a2200;--topo2:#7a3a00}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font-family:inherit!important}
 header{position:sticky;top:0;z-index:5;color:#fff;background:linear-gradient(135deg,var(--topo1),var(--topo2));padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
@@ -228,7 +229,7 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
 </head>
 <body>
 <header>
-  <div class="marca"><img src="icone-192.png" alt=""><div><p class="olho">Painel do Dono</p><h1 id="titulo">Seus robôs atendentes</h1></div><span class="vivo off" id="vivo">conectando</span></div>
+  <div class="marca"><img src="icone-192.png" alt=""><div><p class="olho">Painel do Dono</p><h1 id="titulo">Seus robôs atendentes</h1></div><span class="vivo off" id="vivo">conectando</span><a id="linkAdmin" href="/admin" hidden class="vivo" style="text-decoration:none;color:#fff">Admin</a><a href="/sair" id="linkSair" hidden class="vivo" style="text-decoration:none;color:#fff">Sair</a></div>
   <div id="negocios" role="tablist" aria-label="Negócio"></div>
 </header>
 
@@ -242,6 +243,11 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
 <main id="app" hidden>
   <!-- ========== ROBÔS ========== -->
   <section id="aba-robos">
+    <div class="card" id="cardSuspenso" hidden style="border:2px solid var(--erro);background:var(--erro-fundo)">
+      <h2 style="color:var(--erro)">Robôs pausados</h2>
+      <p class="ajuda" id="txtSuspenso">As mensagens continuam chegando: responda os clientes em "Esperando você".</p>
+      <div class="linha-btn"><button class="btn peq" type="button" id="irConta">Ver assinatura</button></div>
+    </div>
     <button class="btn sec" id="avisosBtn" type="button" hidden>🔔 Avisar neste aparelho quando um cliente precisar de mim</button>
     <div class="card" id="cardPend" hidden>
       <h2>Esperando você</h2>
@@ -485,6 +491,38 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
   </section>
 
   <!-- ========== IA ========== -->
+  <section id="aba-conta" hidden>
+    <div class="card">
+      <h2>Sua assinatura <span class="selo" id="contaSelo"></span></h2>
+      <p class="ajuda" id="contaPlat"></p>
+      <div class="numeros" id="contaNumeros"></div>
+      <div id="contaAviso"></div>
+    </div>
+    <div class="card" id="cardPagar">
+      <h2>Como pagar</h2>
+      <p class="ajuda" id="pagarTxt"></p>
+      <div class="copiar" id="pixBox"><input id="pixChave" readonly><button class="btn sec peq" type="button" id="copiarPix">Copiar</button></div>
+      <p class="ajuda" id="suporteTxt" style="margin-top:10px"></p>
+    </div>
+    <div class="card">
+      <h2>Faturas</h2>
+      <div id="contaFaturas"></div>
+    </div>
+    <div class="card">
+      <h2>Trocar senha</h2>
+      <div class="duas"><div><label for="senhaAtual">Senha atual</label><input id="senhaAtual" type="password" autocomplete="current-password"></div>
+      <div><label for="senhaNova">Nova senha <small>(mín. 8)</small></label><input id="senhaNova" type="password" autocomplete="new-password"></div></div>
+      <div class="linha-btn"><button class="btn sec" type="button" id="trocarSenha">Trocar</button></div><div id="msgSenha"></div>
+    </div>
+    <div class="card" id="cardCancelar">
+      <h2>Cancelar assinatura</h2>
+      <p class="ajuda">Sem multa e sem fidelidade. Os robôs funcionam até o fim do período já pago; depois param. Se quiser voltar, é só falar com o suporte.</p>
+      <label for="motivoCancel">Conta para a gente o motivo?</label><select id="motivoCancel"></select>
+      <div class="linha-btn"><button class="btn sec" type="button" id="btnCancelar" style="border-color:var(--erro);color:var(--erro)">Cancelar assinatura</button></div>
+      <div id="msgCancelar"></div>
+    </div>
+  </section>
+
   <section id="aba-ia" hidden>
     <div class="card">
       <h2>Inteligência dos atendentes <span class="selo" id="iaSelo">demonstração</span></h2>
@@ -526,6 +564,7 @@ summary{cursor:pointer;color:var(--cor);font-weight:600;font-size:14px;min-heigh
   <button data-aba="cerebro"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg></span>Cérebro</button>
   <button data-aba="planilha"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg></span>Planilha</button>
   <button data-aba="whatsapp"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/><path d="M9 10c0 3 2 5 5 5"/></svg></span>WhatsApp</button>
+  <button data-aba="conta" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>Assinatura</button>
   <button data-aba="ia"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>IA</button>
 </nav>
 
@@ -542,7 +581,7 @@ async function api(caminho, corpo, metodo) {
   const r = await fetch(caminho, op);
   if (r.status === 401) { location.href = '/entrar'; throw new Error('senha'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok && !('ok' in d)) throw new Error(d.erro || ('Erro ' + r.status));
+  if (!r.ok && !('ok' in d)) throw new Error(d.erro || d.detail || ('Erro ' + r.status));
   return d;
 }
 function mensagem(el, tipo, texto, lista) {
@@ -562,15 +601,20 @@ const negAtual = () => negocios.find(n => n.slug === atual);
 const icone = r => r === 'loja' ? '🧱 ' : r === 'consultorio' ? '🦷 ' : '✂️ ';
 // ---------------- início ----------------
 async function iniciar() {
-  try { negocios = (await api('/api/painel/negocios')).negocios; }
+  let info;
+  try { info = await api('/api/painel/negocios'); negocios = info.negocios; }
   catch (e) { if (e.message !== 'senha') $('#semServidor').hidden = false; return; }
   if (!negocios.length) { $('#semServidor').hidden = false; $('#semServidor h2').textContent = 'Nenhum negócio ligado no servidor'; return; }
   $('#app').hidden = false; $('#abas').hidden = false;
   const box = $('#negocios');
   negocios.forEach(n => box.append(el('button', { textContent: icone(n.ramo) + n.nome, onclick: () => escolher(n.slug), role: 'tab' })));
   box.querySelectorAll('button').forEach((b, i) => b.dataset.slug = negocios[i].slug);
-  const salvo = lembrar('painel-negocio');
-  escolher(negocios.some(n => n.slug === salvo) ? salvo : negocios[0].slug);
+  souAssinante = !!info.assinante;
+  $('[data-aba="conta"]').hidden = !souAssinante; $('[data-aba="ia"]').hidden = souAssinante;
+  $('#linkSair').hidden = !(info.assinante || info.admin) ; $('#linkAdmin').hidden = !info.admin || souAssinante;
+  if (souAssinante && negocios.length === 1) $('#negocios').hidden = true;
+  const pedido = new URLSearchParams(location.search).get('n'), salvo = lembrar('painel-negocio');
+  escolher(negocios.some(n => n.slug === pedido) ? pedido : negocios.some(n => n.slug === salvo) ? salvo : negocios[0].slug);
   irAba(lembrar('painel-aba') || 'robos');
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw-painel.js').catch(() => {});
 }
@@ -584,7 +628,11 @@ async function escolher(slug) {
   $('#titulo').textContent = n.nome;
   $('[data-aba="planilha"]').hidden = n.ramo !== 'loja';
   if (n.ramo !== 'loja' && abaAtual === 'planilha') irAba('robos');
-  $('#ver3d').href = 'index.html?ws=auto' + n.andar;
+  $('#ver3d').href = n.exemplo ? 'index.html?ws=auto' + n.andar : `index.html?ws=auto&n=${encodeURIComponent(n.slug)}&r=${n.ramo}`;
+  $('#cardSuspenso').hidden = !n.suspenso;
+  $('#txtSuspenso').textContent = souAssinante ? 'Sua assinatura está com pagamento em atraso ou foi cancelada. As mensagens continuam chegando: responda os clientes em "Esperando você". Pagou? Os robôs voltam sozinhos.'
+    : 'Os robôs deste negócio estão pausados (assinatura). As mensagens vão para o dono responder.';
+  $('#irConta').hidden = !souAssinante;
   $('#convBusca').value = '';
   if (abaAtual === 'conversas') { fecharConversa(); carregarConversas(); }
   conectar();
@@ -601,6 +649,7 @@ function irAba(nome) {
   $$('#abas button').forEach(b => { b.classList.toggle('sel', b.dataset.aba === nome); b.setAttribute('aria-current', b.dataset.aba === nome ? 'page' : 'false'); });
   scrollTo(0, 0);
   if (nome === 'conversas') { fecharConversa(); carregarConversas(); }
+  if (nome === 'conta') carregarConta();
 }
 $$('#abas button').forEach(b => b.addEventListener('click', () => irAba(b.dataset.aba)));
 
@@ -824,6 +873,47 @@ async function carregarAudio() {
     $('#audioAgora').textContent = ok ? 'Agora: ' + r.opcoes.join(' → ') : 'Agora: o robô pede para o cliente escrever quando recebe um áudio.';
   } catch (_) {}
 }
+
+// ---------------- assinatura (assinante) ----------------
+let souAssinante = false;
+const SIT = { teste: 'em teste', ativo: 'em dia', atrasado: 'pagamento atrasado', suspenso: 'robôs pausados', cancelado: 'cancelada',
+              pendente: 'a pagar', vencido: 'vencida', pago: 'paga', estornado: 'estornada' };
+const dBR = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—';
+async function carregarConta() {
+  let c; try { c = await api('/api/conta'); } catch (e) { return; }
+  $('#contaSelo').textContent = SIT[c.status] || c.status; $('#contaSelo').className = 'selo' + (['ativo', 'teste'].includes(c.status) ? ' on' : ' alerta');
+  $('#contaPlat').textContent = `${c.plataforma} · ${c.negocio}`;
+  const num = $('#contaNumeros'); num.textContent = '';
+  const box = (r, v) => num.append(el('div', {}, el('small', { textContent: r }), el('b', { textContent: v })));
+  box('Plano', c.plano || 'a definir'); box('Valor mensal', fmtBRL(c.preco));
+  box(c.status === 'teste' ? 'Teste grátis até' : 'Pago até', dBR(c.status === 'teste' ? c.teste_ate : c.proxima_cobranca));
+  const av = $('#contaAviso'); av.textContent = '';
+  if (c.cancelar_em) mensagem(av, 'aviso', c.status === 'cancelado' ? `Assinatura cancelada em ${dBR(c.cancelar_em)}.` : `Cancelamento agendado: os robôs funcionam até ${dBR(c.cancelar_em)}.`);
+  else if (c.status === 'atrasado') mensagem(av, 'aviso', `Há uma fatura vencida. Depois de ${c.tolerancia_dias} dias de atraso os robôs pausam.`);
+  else if (c.status === 'suspenso') mensagem(av, 'erro', 'Robôs pausados por falta de pagamento. Pague a fatura em aberto e eles voltam sozinhos.');
+  const p = c.pagamento;
+  $('#cardPagar').hidden = !p.pix_chave && !p.suporte;
+  $('#pixBox').hidden = !p.pix_chave; $('#pixChave').value = p.pix_chave || '';
+  $('#pagarTxt').textContent = p.pix_chave ? `Pague por Pix para ${p.pix_nome || c.plataforma} e mande o comprovante para o suporte. A confirmação libera a assinatura.` : '';
+  $('#suporteTxt').textContent = p.suporte ? 'Suporte: ' + p.suporte : '';
+  const fx = $('#contaFaturas'); fx.textContent = '';
+  if (!c.faturas.length) fx.append(el('p', { className: 'ajuda', textContent: c.status === 'teste' ? 'Nenhuma fatura ainda: você está no período de teste.' : 'Nenhuma fatura ainda.' }));
+  c.faturas.forEach(f => fx.append(el('div', { className: 'orc' }, el('span', { textContent: `Vence ${dBR(f.vencimento)} · ${fmtBRL(f.valor)}${f.pago_em ? ' · paga em ' + dBR(f.pago_em) : ''}` }),
+    el('span', { className: 'selo' + (f.status === 'pago' ? ' on' : ' alerta'), style: 'flex:0', textContent: SIT[f.status] || f.status }))));
+  const sel = $('#motivoCancel'); if (!sel.options.length) c.motivos.forEach(m => sel.append(el('option', { value: m, textContent: m })));
+  $('#cardCancelar').hidden = !!c.cancelar_em || c.status === 'cancelado';
+}
+$('#irConta').addEventListener('click', () => irAba('conta'));
+$('#copiarPix').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#pixChave').value); } catch (_) { $('#pixChave').select(); document.execCommand('copy'); } $('#copiarPix').textContent = 'Copiado!'; setTimeout(() => $('#copiarPix').textContent = 'Copiar', 1500); });
+$('#trocarSenha').addEventListener('click', async () => {
+  try { await api('/api/conta/senha', { atual: $('#senhaAtual').value, nova: $('#senhaNova').value }); mensagem($('#msgSenha'), 'ok', 'Senha trocada.'); $('#senhaAtual').value = $('#senhaNova').value = ''; }
+  catch (e) { mensagem($('#msgSenha'), 'erro', e.message); }
+});
+$('#btnCancelar').addEventListener('click', async () => {
+  if (!confirm('Cancelar a assinatura? Os robôs funcionam até o fim do período pago.')) return;
+  try { await api('/api/conta/cancelar', { motivo: $('#motivoCancel').value }); await carregarConta(); mensagem($('#msgCancelar'), 'ok', 'Cancelamento agendado.'); }
+  catch (e) { mensagem($('#msgCancelar'), 'erro', e.message); }
+});
 
 // ---------------- conversas ----------------
 let convAberta = null, convN = -1, convBuscaTimer = null;
