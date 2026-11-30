@@ -59,6 +59,7 @@ td[colspan]{text-align:left;color:var(--mute)}
 #fSeguir{margin-top:14px;width:100%;height:44px;border-radius:10px;border:1.5px solid var(--edge);background:rgba(232,195,90,.12);color:var(--gold);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #fSeguir:hover,#fechar:hover{background:rgba(232,195,90,.22)}
 #fEstrNome{color:var(--ink)!important;font-weight:600}
+#fSituacao{color:var(--gold)!important;margin-top:6px}
 #fAviso{color:var(--gold);margin-top:8px}
 #fApagar{display:block;margin-top:4px;padding:10px 0;border:0;background:none;color:var(--mute);font:500 12px Inter,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 #fApagar.armado{color:var(--down)}
@@ -120,7 +121,7 @@ td[colspan]{text-align:left;color:var(--mute)}
   <button id="fechar" aria-label="Fechar ficha">×</button>
   <div class="fh"><span id="fDot"></span><h2 id="fNome">Robô</h2></div>
   <p id="fConta"></p>
-  <div id="fEstr" hidden><h3>Estratégia</h3><p id="fEstrNome"></p><p class="nota" id="fRegras"></p></div>
+  <div id="fEstr" hidden><h3>Estratégia</h3><p id="fEstrNome"></p><p id="fSituacao"></p><p class="nota" id="fRegras"></p></div>
   <p class="nota" id="fAviso" hidden></p>
   <div class="fgrid">
     <div><small>Status</small><b id="fStatus">—</b></div>
@@ -725,7 +726,7 @@ function preencherFicha() {
   const d = ROBOS[fichaAberta], e = estado[d.id];
   $('#fNome').textContent = d.nome; $('#fConta').textContent = d.conta;
   $('#fEstr').hidden = !e.estrategia;
-  if (e.estrategia) { $('#fEstrNome').textContent = e.estrategia; $('#fRegras').textContent = e.regras || ''; }
+  if (e.estrategia) { $('#fEstrNome').textContent = e.estrategia; $('#fRegras').textContent = e.regras || ''; $('#fSituacao').textContent = e.situacao || ''; $('#fSituacao').hidden = !e.situacao; }
   $('#fAviso').hidden = !e.aviso; $('#fAviso').textContent = e.aviso ? 'Atenção: ' + e.aviso : '';
   $('#fDot').style.background = '#' + d.cor.toString(16).padStart(6, '0');
   $('#fStatus').textContent = statusTxt(e);

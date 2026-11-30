@@ -1,7 +1,7 @@
 """
 Backtest: como cada estratégia teria se saído no passado, já descontando taxas.
 
-  python backend/backtest.py               # 90 dias, todos os robôs
+  python backend/backtest.py               # 1200 dias, todos os robôs
   python backend/backtest.py --dias 30 --robo orion
 
 Regras da simulação (pensadas para NÃO enganar a favor):
@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, field
 
-from estrategias import ROBOS_ESTRATEGIA, Estrategia, Vela
+from estrategias import ESTRATEGIAS_4H, Estrategia, Vela
 
 TAXA = 0.001
 DESLIZE = 0.0002
@@ -88,12 +88,13 @@ def simular(est: Estrategia, velas: list[Vela], taxa: float = TAXA, deslize: flo
 
         if entrada is not None:
             res.velas_posicionado += 1
-            stop, alvo = entrada * (1 - est.stop), entrada * (1 + est.alvo)
-            if v.l <= stop:
+            stop = entrada * (1 - est.stop) if est.stop else None      # estratégias de tendência não têm stop/alvo fixos
+            alvo = entrada * (1 + est.alvo) if est.alvo else None
+            if stop is not None and v.l <= stop:
                 fechar(min(stop, v.o), "stop")          # abriu abaixo do stop: sai na abertura
-            elif v.h >= alvo:
+            elif alvo is not None and v.h >= alvo:
                 fechar(max(alvo, v.o), "alvo")
-            elif i - entrou_em >= est.max_velas:
+            elif est.max_velas and i - entrou_em >= est.max_velas:
                 fechar(v.c, "tempo")
             elif est.sair(ind, i):
                 pendente = "sair"
@@ -113,25 +114,31 @@ def main():
     import mercado
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dias", type=int, default=90)
+    ap.add_argument("--dias", type=int, default=1200)
     ap.add_argument("--robo", help="só um robô (ex.: orion)")
+    ap.add_argument("--antigas", action="store_true", help="testa as estratégias de 4h da primeira versão")
     args = ap.parse_args()
 
     print(f"\nBacktest dos últimos {args.dias} dias · taxa de 0,1% por ordem + 0,02% de deslize\n")
-    cab = f"{'Robô':<8} {'Estratégia':<34} {'Ops':>4} {'Acerto':>7} {'Média/op':>9} {'Acumulado':>10} {'Sem taxas':>10} {'Pior queda':>11} {'Segurar':>9}"
+    cab = f"{'Robô':<8} {'Estratégia':<50} {'Ops':>4} {'Acerto':>7} {'Média/op':>9} {'Acumulado':>10} {'Sem taxas':>10} {'Pior queda':>11} {'Segurar':>9}"
     print(cab)
     print("-" * len(cab))
     cache: dict = {}
-    for rid, cfg in ROBOS_ESTRATEGIA.items():
+    from robos import ROBOS_ESTRATEGIA
+    lista = ESTRATEGIAS_4H if args.antigas else ROBOS_ESTRATEGIA
+    for rid, cfg in lista.items():
         if args.robo and rid != args.robo:
             continue
         est: Estrategia = cfg["estrategia"]
+        if getattr(est, "multi_vela", False):
+            print(f"{rid:<8} {est.resumo()[:50]:<50}  → teste com: python backend/suporte_resistencia.py")
+            continue
         chave = (est.simbolo, est.intervalo)
         if chave not in cache:
             cache[chave] = mercado.historico(est.simbolo, est.intervalo, args.dias)
         r = simular(est, cache[chave])
         bruto = simular(est, cache[chave], taxa=0, deslize=0)
-        print(f"{rid:<8} {est.resumo():<34} {r.n:>4} {r.acerto:>7.0%} {pct(r.media):>9} {pct(r.acumulado):>10} {pct(bruto.acumulado):>10} {pct(r.pior_queda):>11} {pct(r.comprar_e_segurar):>9}")
+        print(f"{rid:<8} {est.resumo()[:50]:<50} {r.n:>4} {r.acerto:>7.0%} {pct(r.media):>9} {pct(r.acumulado):>10} {pct(bruto.acumulado):>10} {pct(r.pior_queda):>11} {pct(r.comprar_e_segurar):>9}")
     print("\nAcumulado: aplicando todo o capital do robô em cada operação, em sequência.")
     print("Sem taxas: o mesmo, se não houvesse taxa nem deslize (mostra quanto as taxas custam).")
     print("Segurar: quanto teria rendido só comprar no início e vender no fim do período.")

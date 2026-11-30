@@ -51,22 +51,46 @@ Como funciona: o iframe do YouTube fica numa camada `CSS3DRenderer` **atrás** d
 A tela da TV é desenhada com um material que deixa os pixels transparentes, abrindo um "buraco" por onde o vídeo aparece.
 Por isso os robôs que passam na frente da TV continuam cobrindo a imagem.
 
-## Estratégias dos robôs
+## Estratégias dos robôs (o laboratório)
 
-Cada robô roda uma estratégia clássica (só compra), definida em `backend/estrategias.py`:
+Cada robô testa uma hipótese ao vivo. A escalação fica em `backend/robos.py`:
 
 | Robô | Estratégia | Mercado |
 |---|---|---|
-| Órion | Cruzamento de médias (9/21) | BTCUSDT, velas de 4h |
-| Vega | Bandas de Bollinger (volta à média) | ETHUSDT 4h |
-| Atlas | Rompimento de canal (máxima de 20 velas) | BTCUSDT 4h |
-| Lyra | Reversão por RSI (sai da sobrevenda) | ETHUSDT 4h |
-| Sírius | Momento MACD | ETHUSDT 4h |
+| Órion | Tendência no diário: comprado com o preço acima da média de 200 dias | BTC |
+| Vega | Tendência no diário + Nasdaq acima da média de 200 dias | ETH |
+| Atlas | Suporte e resistência com preço médio (ideia do Fernando), stop 3% no fechamento diário + tendência | BTC |
+| Lyra | Tendência rápida: média de 50 dias + Nasdaq | SOL |
+| Sírius | Consenso: 4 votos (médias de 50, 100, 200 e Nasdaq); comprado com 3 ou mais | ETH |
 
-Todas só compram com o preço acima da média de 200 velas (filtro de tendência) e toda posição tem
-**stop**, **alvo** e **tempo máximo**. Cada robô para de abrir posições no dia se perder 3% do capital.
-O robô só age em velas que fecham com ele ligado (não usa sinal antigo ao iniciar), e posições abertas
-ficam no banco: se o servidor reiniciar, ele continua vigiando.
+A ficha de cada robô mostra a estratégia, as regras e a **situação** em palavras
+("Esperando o preço descer até o suporte de 58.200", "2 de 4 sinais a favor. Fora do mercado.").
+Os robôs de tendência usam a banca toda; o de suporte e resistência entra com metade e depois a outra metade.
+Cada robô para de abrir posições no dia se perder 3% do capital. O robô só age em velas que fecham com ele ligado
+(não usa sinal antigo ao iniciar), e posições abertas ficam no banco: se o servidor reiniciar, ele continua vigiando.
+O código que roda ao vivo é o mesmo do backtest (para suporte e resistência, a mesma `MaquinaSR`).
+
+As estratégias de 4h da primeira versão (cruzamento de médias, Bollinger, rompimento, RSI, MACD) continuam em
+`estrategias.py` para estudo: `backend/backtest.py --antigas`.
+
+### Tendência e o filtro da bolsa americana
+
+`backend/tendencia.py` compara, em 6 moedas desde 2017: comprar e segurar; tendência (preço acima da média);
+tendência + S&P 500; tendência + Nasdaq; e só o filtro do S&P 500. O índice vem do Yahoo Finance; o fechamento
+da bolsa (21h UTC) já é conhecido quando o dia do cripto fecha (00:00 UTC), então não há olhada no futuro.
+
+| Mediana das 6 moedas (média de 200 dias) | Retorno ao ano | Pior queda |
+|---|---|---|
+| Comprar e segurar | +15% | −87% |
+| Tendência | +30% | −75% |
+| Tendência + S&P 500 | +34% | −72% |
+| Tendência + Nasdaq | **+38%** | **−71%** |
+
+- Com médias de 50, 100, 150 ou 200 dias a tendência bateu "segurar" na mediana; a de 50 venceu em 6 de 6 moedas.
+- O filtro da Nasdaq ajudou um pouco na maioria dos casos; o do S&P 500 sozinho foi pior que a tendência.
+- **Ressalva importante:** quase toda a vantagem veio da 1ª metade (2017 a 2021). Na 2ª metade a tendência rendeu
+  +2% a +6% ao ano contra +9% de segurar (mediana). XRP perdeu com qualquer versão de tendência.
+- A pior queda continua grande (−60% a −75%): a média de 200 dias sai tarde nas quedas rápidas.
 
 ### Modos de operação
 
@@ -82,25 +106,27 @@ bash iniciar.command --modo testnet  # ordens reais na Binance de teste
   A testnet tem preços próprios, que às vezes ficam bem diferentes do mercado real.
 - Não há modo com dinheiro real, de propósito.
 
-Com velas de 4h, cada robô opera poucas vezes por semana: na maior parte do tempo eles estão no sofá.
-Isso é esperado (veja o backtest abaixo).
+Os robôs de tendência mudam de posição poucas vezes por mês e passam longos períodos fora do mercado (no sofá).
+Isso é esperado.
 
 ### Backtest
 
 ```
-.venv/bin/python backend/backtest.py --dias 365
+.venv/bin/python backend/backtest.py            # robôs atuais, 1200 dias
+.venv/bin/python backend/backtest.py --antigas  # estratégias de 4h da primeira versão
+.venv/bin/python backend/tendencia.py           # tendência e filtros de bolsa
 ```
 
 Simula cada estratégia no histórico real da Binance: o sinal sai no fechamento e a ordem entra na abertura
 seguinte, stop e alvo na mesma vela contam como stop, e há taxa de 0,1% por ordem + 0,02% de deslize.
 A coluna **Sem taxas** mostra quanto as taxas custam e **Segurar** compara com comprar e esperar.
 
-O que os testes mostraram (2 anos, separados em duas metades, num período de queda):
+O que os testes das estratégias de 4h mostraram (2 anos, separados em duas metades, num período de queda):
 - em velas de 15m/5m sem filtro, todas perderam muito: ~200 operações por trimestre e as taxas comem tudo;
 - velas de 4h + filtro de tendência perderam bem menos que segurar a moeda, principalmente por ficar fora do mercado na queda;
 - **nenhuma estratégia mostrou lucro consistente**. As poucas positivas tiveram 8 a 16 operações, pouco demais para concluir algo.
 
-Para criar a sua estratégia: copie uma classe em `estrategias.py`, mude `entrar`/`sair`, troque em `ROBOS_ESTRATEGIA`,
+Para criar a sua estratégia: copie uma classe em `estrategias.py`, mude `entrar`/`sair`, troque o robô em `robos.py`,
 rode o backtest e só depois deixe rodando em papel. Desconfie de qualquer ajuste que só melhore o passado.
 
 ### Suporte e resistência com preço médio

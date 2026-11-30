@@ -135,6 +135,71 @@ def fecha_periodo(t_fim: int, itv: str) -> bool:
     return (t_fim - 4 * MS["1d"]) % MS["1w"] == 0      # 01/01/1970 foi quinta; +4 dias = segunda
 
 
+@dataclass
+class Acao:
+    tipo: str                      # "compra" ou "venda"
+    preco: float
+    fracao: float = 1.0            # compra: fração do dinheiro livre a usar (0.5 = metade da banca)
+    caminho: str = ""              # venda: como o ciclo terminou
+    ref: Optional[float] = None    # venda: suporte rompido (para medir stop falso)
+
+
+class MaquinaSR:
+    """As regras do ciclo, vela a vela. É a MESMA peça no backtest e no robô ao vivo."""
+
+    def __init__(self, stop: Optional[float] = None, stop_tf: str = "4h", filtro: bool = False, estado: Optional[dict] = None):
+        self.stop, self.stop_tf, self.filtro = stop, stop_tf, filtro
+        self.fase = "livre"          # livre → meia → (quebrou → cheia)
+        self.s1 = self.s2 = self.r1 = None
+        if estado:
+            self.fase, self.s1, self.s2, self.r1 = estado["fase"], estado["s1"], estado["s2"], estado["r1"]
+
+    def estado(self) -> dict:
+        return {"fase": self.fase, "s1": self.s1, "s2": self.s2, "r1": self.r1}
+
+    def _venda(self, preco, caminho):
+        a = Acao("venda", preco, caminho=caminho, ref=self.s1)
+        self.fase, self.s1, self.s2, self.r1 = "livre", None, None, None
+        return a
+
+    def vela(self, x: Vela, nv: list, tendencia_alta: bool) -> list[Acao]:
+        acoes: list[Acao] = []
+        if self.fase == "livre":
+            pode = not self.filtro or tendencia_alta
+            self.s1 = suporte_abaixo(nv, x.o * (1 - TOL / 2)) if pode else None
+            if self.s1 and x.l <= self.s1:
+                self.r1 = resistencia_acima(nv, self.s1 * (1 + 3 * TOL)) or self.s1 * 1.08
+                acoes.append(Acao("compra", min(x.o, self.s1), 0.5))
+                self.fase = "meia"
+        if self.fase == "meia":
+            if x.c < self.s1 * (1 - TOL):                     # suporte rompido
+                self.fase = "quebrou"
+                self.s2 = suporte_abaixo(nv, self.s1 * (1 - 2 * TOL)) or self.s1 * 0.92
+            elif x.h >= self.r1:
+                acoes.append(self._venda(max(x.o, self.r1), "segurou"))
+        elif self.fase == "quebrou":
+            if x.l <= self.s2:
+                acoes.append(Acao("compra", min(x.o, self.s2), 1.0))
+                self.fase = "cheia"
+            elif x.h >= self.s1:
+                acoes.append(self._venda(max(x.o, self.s1), "rompeu→voltou"))
+        if self.fase == "cheia":
+            if x.h >= self.s1 and x.o < self.s1 * 1.5:
+                acoes.append(self._venda(max(x.o, self.s1), "2ª compra→vendeu"))
+            elif self.stop is not None and fecha_periodo(x.t + MS["4h"], self.stop_tf) and x.c < self.s2 * (1 - self.stop):
+                acoes.append(self._venda(x.c, "stop"))
+        return acoes
+
+
+def tendencia_diaria_em(v1d: list[Vela], t: int) -> bool:
+    """Preço diário acima da média (exponencial) de 200 dias, olhando só dias fechados antes de t."""
+    fechados = [x for x in v1d if x.t + MS["1d"] <= t]
+    if len(fechados) < 200:
+        return False
+    m = ema([x.c for x in fechados], 200)[-1]
+    return fechados[-1].c > m
+
+
 def simular(v4: list[Vela], v1d: list[Vela], v1w: list[Vela], variante: str = "A",
             stop: Optional[float] = None, stop_tf: str = "4h", filtro: Optional[bool] = None,
             cache: Optional[dict] = None) -> Relatorio:
@@ -145,39 +210,20 @@ def simular(v4: list[Vela], v1d: list[Vela], v1w: list[Vela], variante: str = "A
     if filtro is None:
         filtro = variante == "C"
     pvs = pivos(v4, "4h") + pivos(v1d, "1d") + pivos(v1w, "1w")
-    # média de 200 dias conhecida em cada momento (só dias já fechados)
-    mm200 = ema([x.c for x in v1d], 200)
+    mm200 = ema([x.c for x in v1d], 200)        # média de 200 dias conhecida em cada momento (só dias fechados)
     fech_d = [(x.t + MS["1d"], x.c, m) for x, m in zip(v1d, mm200)]
     rel = Relatorio()
     inicio = next(i for i, x in enumerate(v4) if x.t >= v4[0].t + 200 * 86_400_000)  # aquecimento de ~200 dias
     rel.segurar = v4[-1].c / v4[inicio].o - 1
 
-    caixa, qtd = 1.0, 0.0
-    fase = "livre"          # livre → meia → (quebrou → cheia)
-    s1 = s2 = r1 = None
-    metade = 0.0
+    maq = MaquinaSR(stop, stop_tf, filtro)
+    caixa, qtd, ciclo_base = 1.0, 0.0, 1.0
     ciclo: Optional[Ciclo] = None
     nv: list = []
     jd = 0
-
-    def comprar(preco, valor):
-        nonlocal caixa, qtd
-        qtd += valor * (1 - TAXA) / (preco * (1 + DESLIZE))
-        caixa -= valor
-
-    def vender_tudo(preco, caminho, t):
-        nonlocal caixa, qtd, fase, s1, s2, r1, ciclo
-        caixa += qtd * preco * (1 - DESLIZE) * (1 - TAXA)
-        qtd = 0.0
-        ciclo.fim, ciclo.caminho = t, caminho
-        ciclo.retorno = caixa / ciclo_base - 1
-        rel.ciclos.append(ciclo)
-        fase, s1, s2, r1, ciclo = "livre", None, None, None, None
-
-    ciclo_base = 1.0
     for i in range(inicio, len(v4)):
         x = v4[i]
-        if (i - inicio) % 6 == 0 or fase == "livre" and not nv:   # níveis atualizados 1x por dia
+        if (i - inicio) % 6 == 0 or maq.fase == "livre" and not nv:   # níveis atualizados 1x por dia
             if cache is not None and x.t in cache:
                 nv = cache[x.t]
             else:
@@ -188,36 +234,21 @@ def simular(v4: list[Vela], v1d: list[Vela], v1w: list[Vela], variante: str = "A
             jd += 1
         tendencia_alta = fech_d[jd][2] is not None and fech_d[jd][1] > fech_d[jd][2]
 
-        if fase == "livre":
-            pode = not filtro or tendencia_alta
-            s1 = suporte_abaixo(nv, x.o * (1 - TOL / 2)) if pode else None
-            if s1 and x.l <= s1:
-                r1 = resistencia_acima(nv, s1 * (1 + 3 * TOL)) or s1 * 1.08
-                ciclo_base, metade = caixa, caixa / 2
-                ciclo = Ciclo(inicio=x.t)
-                comprar(min(x.o, s1), metade)
-                fase = "meia"
-        if fase == "meia":
-            if x.c < s1 * (1 - TOL):                    # suporte rompido
-                fase = "quebrou"
-                s2 = suporte_abaixo(nv, s1 * (1 - 2 * TOL)) or s1 * 0.92
-            elif x.h >= r1:
-                vender_tudo(max(x.o, r1), "segurou", x.t)
-        elif fase == "quebrou":
-            if x.l <= s2:
-                comprar(min(x.o, s2), caixa)
-                fase = "cheia"
-            elif x.h >= s1:
-                vender_tudo(max(x.o, s1), "rompeu→voltou", x.t)
-        if fase == "cheia":
-            if x.h >= s1 and x.o < s1 * 1.5:
-                vender_tudo(max(x.o, s1), "2ª compra→vendeu", x.t)
-            elif stop is not None and fecha_periodo(x.t + MS["4h"], stop_tf) and x.c < s2 * (1 - stop):
-                alvo_volta = s1
-                vender_tudo(x.c, "stop", x.t)
-                fut = v4[i + 1 : i + 1 + 180]                 # 30 dias de velas de 4h
-                rel.ciclos[-1].falso = any(y.h >= alvo_volta for y in fut)
-
+        for a in maq.vela(x, nv, tendencia_alta):
+            if a.tipo == "compra":
+                if ciclo is None:
+                    ciclo_base, ciclo = caixa, Ciclo(inicio=x.t)
+                valor = caixa * a.fracao
+                qtd += valor * (1 - TAXA) / (a.preco * (1 + DESLIZE))
+                caixa -= valor
+            else:
+                caixa += qtd * a.preco * (1 - DESLIZE) * (1 - TAXA)
+                qtd = 0.0
+                ciclo.fim, ciclo.caminho, ciclo.retorno = x.t, a.caminho, caixa / ciclo_base - 1
+                if a.caminho == "stop":
+                    ciclo.falso = any(y.h >= a.ref for y in v4[i + 1 : i + 1 + 180])   # voltou em 30 dias?
+                rel.ciclos.append(ciclo)
+                ciclo = None
         if qtd:
             rel.velas_posicionado += 1
         rel.curva.append(caixa + qtd * x.c * (1 - TAXA))
@@ -302,3 +333,45 @@ def estudo_respeito(v4, v1d, v1w, alvo=0.03, horizonte=60, semente=7):
                 grupos["aleatório"][0] += r
                 grupos["aleatório"][1] += 1
     return grupos
+
+
+def fmt(v: float) -> str:
+    casas = 0 if v >= 100 else 2 if v >= 1 else 4
+    return f"{v:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+class EstrategiaSR:
+    """Embrulha a MaquinaSR para o robô ao vivo (servidor.FonteBinance)."""
+    nome = "Suporte e resistência com preço médio"
+    multi_vela = True          # usa velas de 4h, diárias e semanais ao mesmo tempo
+    intervalo = "4h"
+    aquecimento_total = 0
+
+    def __init__(self, simbolo: str, stop: Optional[float] = 0.03, stop_tf: str = "1d", filtro: bool = True):
+        self.simbolo, self.stop, self.stop_tf, self.filtro = simbolo, stop, stop_tf, filtro
+
+    def maquina(self, estado: Optional[dict] = None) -> MaquinaSR:
+        return MaquinaSR(self.stop, self.stop_tf, self.filtro, estado)
+
+    def resumo(self) -> str:
+        return f"{self.nome} · {self.simbolo}"
+
+    def regras(self) -> str:
+        quando = {"4h": "4 horas", "1d": "do dia", "1w": "da semana"}[self.stop_tf]
+        stop = (f" Se o 2º suporte também romper (fechamento {quando} {fmt(self.stop * 100)}% abaixo dele), vende tudo."
+                if self.stop is not None else " Sem stop.")
+        filtro = " Só começa um ciclo com o preço diário acima da média de 200 dias." if self.filtro else ""
+        return ("Compra metade da banca num suporte forte (4h, diário e semanal). Se o suporte segura, vende na próxima resistência. "
+                "Se romper, compra a outra metade no suporte de baixo e vende tudo quando o preço voltar ao suporte rompido." + stop + filtro)
+
+    def situacao(self, maq: MaquinaSR, tendencia_alta: bool) -> str:
+        if maq.fase == "livre":
+            if self.filtro and not tendencia_alta:
+                return "Tendência diária de baixa: sem novos ciclos por enquanto."
+            return f"Esperando o preço descer até o suporte de {fmt(maq.s1)}." if maq.s1 else "Nenhum suporte forte abaixo do preço agora."
+        if maq.fase == "meia":
+            return f"Comprou metade em {fmt(maq.s1)}. Vende tudo em {fmt(maq.r1)}; se o suporte romper, espera o próximo."
+        if maq.fase == "quebrou":
+            return f"Suporte de {fmt(maq.s1)} rompido: compra a outra metade em {fmt(maq.s2)}, ou vende se voltar a {fmt(maq.s1)}."
+        stop = f"; stop se fechar abaixo de {fmt(maq.s2 * (1 - self.stop))}" if self.stop is not None else ""
+        return f"Banca toda comprada (preço médio entre {fmt(maq.s2)} e {fmt(maq.s1)}). Vende tudo em {fmt(maq.s1)}{stop}."

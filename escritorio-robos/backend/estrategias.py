@@ -6,7 +6,7 @@ Cada estratégia olha apenas velas FECHADAS e responde duas perguntas:
   sair(ind, i)   -> vende agora?           (quando está posicionado)
 Além do sinal de saída, toda posição tem stop, alvo e tempo máximo.
 
-Para criar a sua: copie uma classe, mude as regras e coloque em ROBOS_ESTRATEGIA.
+Para criar a sua: copie uma classe, mude as regras e coloque o robô em robos.py.
 Teste sempre antes no backtest:  python backend/backtest.py --dias 90
 """
 from __future__ import annotations
@@ -158,6 +158,9 @@ class Estrategia:
     def resumo(self) -> str:
         return f"{self.nome} · {self.simbolo} {self.intervalo}"
 
+    def situacao(self, ind: dict, i: int, posicionado: bool) -> str:
+        return ""
+
     def regras(self) -> str:
         p = lambda x: f"{x * 100:.1f}%".replace(".", ",")
         filtro = f" Só compra com o preço acima da média de {self.filtro_tendencia} velas." if self.filtro_tendencia else ""
@@ -262,15 +265,123 @@ class MomentoMACD(Estrategia):
         return cruzou_abaixo(ind["macd"], ind["sinal"], i)
 
 
-# ---------------- qual robô usa qual estratégia ----------------
-# Todos em velas de 4h e com filtro de tendência (média de 200): nos testes de 2 anos, separados em
-# duas metades, isso reduziu muito as perdas em relação a 1h/15m sem filtro (menos taxas, menos
-# compras em mercado caindo). NÃO foi encontrado lucro consistente: trate como ponto de partida.
-# valor = quanto (em USDT) cada operação compra. stop/alvo em fração do preço de entrada.
-ROBOS_ESTRATEGIA = {
-    "orion": dict(estrategia=CruzamentoMedias("BTCUSDT", "4h", stop=0.03, alvo=0.06, max_velas=60), valor=100),
-    "vega": dict(estrategia=BandasBollinger("ETHUSDT", "4h", stop=0.03, alvo=0.05, max_velas=60), valor=100),
-    "atlas": dict(estrategia=RompimentoCanal("BTCUSDT", "4h", stop=0.04, alvo=0.08, max_velas=60), valor=100),
-    "lyra": dict(estrategia=ReversaoRSI("ETHUSDT", "4h", stop=0.03, alvo=0.05, max_velas=60), valor=100),
-    "sirius": dict(estrategia=MomentoMACD("ETHUSDT", "4h", stop=0.03, alvo=0.06, max_velas=60), valor=100),
+# ---------------- tendência no diário (com filtro da bolsa americana) ----------------
+_BOLSA: dict = {}
+
+
+def filtro_bolsa_atual(indice: str):
+    """Filtro 'índice acima da média de 200 dias' (Yahoo Finance), guardado por 6 horas."""
+    import time as _t
+    import mercado
+    from tendencia import filtro_bolsa
+    quando, f = _BOLSA.get(indice, (0.0, None))
+    if f is None or _t.time() - quando > 6 * 3600:
+        try:
+            f = filtro_bolsa(mercado.bolsa_diaria(indice))
+            _BOLSA[indice] = (_t.time(), f)
+        except Exception:
+            if f is None:
+                raise
+    return f
+
+
+def _data(t_ms: int) -> str:
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(t_ms / 1000, timezone.utc).strftime("%Y-%m-%d")
+
+
+class TendenciaDiaria(Estrategia):
+    nome = "Tendência no diário"
+
+    def __init__(self, simbolo: str, media: int = 200, bolsa: Optional[str] = None):
+        super().__init__(simbolo, "1d", stop=None, alvo=None, max_velas=None, filtro_tendencia=None)
+        self.media, self.bolsa = media, bolsa
+        self.aquecimento = media + 2
+
+    def preparar(self, velas):
+        from tendencia import bolsa_ok_em
+        c = [x.c for x in velas]
+        ind = {"c": c, "mm": sma(c, self.media), "bolsa": None}
+        if self.bolsa:
+            f = filtro_bolsa_atual(self.bolsa)
+            ind["bolsa"] = [bolsa_ok_em(f, _data(x.t)) for x in velas]
+        return ind
+
+    def _ok(self, ind, i):
+        mm = ind["mm"][i]
+        return mm is not None and ind["c"][i] > mm and (ind["bolsa"] is None or ind["bolsa"][i])
+
+    def entrar(self, ind, i):
+        return self._ok(ind, i)
+
+    def sair(self, ind, i):
+        return not self._ok(ind, i)
+
+    def situacao(self, ind, i, posicionado):
+        from suporte_resistencia import fmt
+        c, mm = ind["c"][i], ind["mm"][i]
+        if mm is None:
+            return ""
+        txt = f"Fechou em {fmt(c)}, {'acima' if c > mm else 'abaixo'} da média de {self.media} ({fmt(mm)})"
+        if ind["bolsa"] is not None:
+            txt += f"; {'Nasdaq' if self.bolsa == 'nasdaq' else 'S&P 500'} {'a favor' if ind['bolsa'][i] else 'contra'}"
+        return txt + (". Comprado." if posicionado else ". Fora do mercado.")
+
+    def resumo(self):
+        extra = f" + {'Nasdaq' if self.bolsa == 'nasdaq' else 'S&P 500'}" if self.bolsa else ""
+        return f"{self.nome} (média {self.media}){extra} · {self.simbolo}"
+
+    def regras(self):
+        b = {"nasdaq": "a Nasdaq", "sp500": "o S&P 500"}.get(self.bolsa)
+        filtro = f" e {b} também acima da própria média de 200 dias" if b else ""
+        return (f"Fica comprado com a banca toda enquanto o fechamento diário estiver acima da média de {self.media} dias{filtro}; "
+                f"vende quando a condição deixa de valer. Sem stop fixo: a própria média faz o papel de saída.")
+
+
+class Consenso(Estrategia):
+    """O robô que 'segue todas': cada sinal de tendência é um voto; compra com 3 de 4, vende com menos de 3."""
+    nome = "Consenso"
+
+    def __init__(self, simbolo: str):
+        super().__init__(simbolo, "1d", stop=None, alvo=None, max_velas=None, filtro_tendencia=None)
+        self.aquecimento = 202
+
+    def preparar(self, velas):
+        from tendencia import bolsa_ok_em
+        c = [x.c for x in velas]
+        f = filtro_bolsa_atual("nasdaq")
+        return {"c": c, "m50": sma(c, 50), "m100": sma(c, 100), "m200": sma(c, 200),
+                "bolsa": [bolsa_ok_em(f, _data(x.t)) for x in velas]}
+
+    def votos(self, ind, i) -> int:
+        c = ind["c"][i]
+        v = sum(1 for k in ("m50", "m100", "m200") if ind[k][i] is not None and c > ind[k][i])
+        return v + (1 if ind["bolsa"][i] else 0)
+
+    def entrar(self, ind, i):
+        return self.votos(ind, i) >= 3
+
+    def sair(self, ind, i):
+        return self.votos(ind, i) < 3
+
+    def situacao(self, ind, i, posicionado):
+        return f"{self.votos(ind, i)} de 4 sinais a favor." + (" Comprado." if posicionado else " Fora do mercado.")
+
+    def resumo(self):
+        return f"{self.nome} de 4 sinais · {self.simbolo}"
+
+    def regras(self):
+        return ("Quatro votos: preço acima da média de 50, de 100 e de 200 dias, e Nasdaq acima da média de 200. "
+                "Compra com a banca toda quando 3 ou mais concordam; vende quando caem para menos de 3.")
+
+
+# ---------------- estratégias de 4h (primeira versão dos robôs) ----------------
+# Mantidas como exemplos para o backtest. Os robôs agora são definidos em robos.py.
+# Nos testes de 2 anos elas não mostraram lucro consistente (veja o README).
+ESTRATEGIAS_4H = {
+    "medias": dict(estrategia=CruzamentoMedias("BTCUSDT", "4h", stop=0.03, alvo=0.06, max_velas=60), valor=100),
+    "bollinger": dict(estrategia=BandasBollinger("ETHUSDT", "4h", stop=0.03, alvo=0.05, max_velas=60), valor=100),
+    "canal": dict(estrategia=RompimentoCanal("BTCUSDT", "4h", stop=0.04, alvo=0.08, max_velas=60), valor=100),
+    "rsi": dict(estrategia=ReversaoRSI("ETHUSDT", "4h", stop=0.03, alvo=0.05, max_velas=60), valor=100),
+    "macd": dict(estrategia=MomentoMACD("ETHUSDT", "4h", stop=0.03, alvo=0.06, max_velas=60), valor=100),
 }

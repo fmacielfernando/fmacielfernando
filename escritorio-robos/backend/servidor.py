@@ -204,7 +204,7 @@ class FonteBinance:
 
     def __init__(self, banco: Banco, executor):
         import mercado
-        from estrategias import ROBOS_ESTRATEGIA
+        from robos import ROBOS_ESTRATEGIA
 
         self.mercado, self.banco, self.ex = mercado, banco, executor
         self.cfg = ROBOS_ESTRATEGIA
@@ -214,6 +214,8 @@ class FonteBinance:
         self.ult_preco = 0.0
         self.ultima_vela: dict = {}           # robô -> horário da última vela avaliada
         self.aviso: dict = {}
+        self.situacao: dict = {}
+        self.multi: dict = {}                 # dados de 4h/diário/semanal da estratégia de suporte e resistência
         self.erro_conexao = None
         self.saldo_conta = None
         self.ult_saldo = 0.0
@@ -233,11 +235,67 @@ class FonteBinance:
             self.velas[chave] = (time.time(), velas)
         return velas
 
+    def _caixa(self, rid, cfg) -> float:
+        """Dinheiro livre do robô: capital + resultado acumulado − o que está aplicado."""
+        aplicado = self.pos[rid]["custo"] if rid in self.pos else 0.0
+        return cfg.get("capital", self.CAPITAL_PAPEL) + self.banco.total_geral(rid) - aplicado
+
     def _comprar(self, rid, est, valor, preco):
+        if valor < 10:          # a Binance recusa ordens muito pequenas
+            return
         x = self.ex.comprar(est.simbolo, valor, preco)
-        self.pos[rid] = {"simbolo": est.simbolo, "qtd": x.qtd, "entrada": x.preco, "custo": x.usdt,
-                         "aberta_em": time.time(), "velas": 0, "hora": agora()}
+        p = self.pos.get(rid)
+        if p:                    # segunda compra (preço médio)
+            p["entrada"] = (p["entrada"] * p["qtd"] + x.preco * x.qtd) / (p["qtd"] + x.qtd)
+            p["qtd"] += x.qtd
+            p["custo"] += x.usdt
+        else:
+            self.pos[rid] = {"simbolo": est.simbolo, "qtd": x.qtd, "entrada": x.preco, "custo": x.usdt,
+                             "aberta_em": time.time(), "velas": 0, "hora": agora()}
         self.banco.salvar_posicao(rid, self.pos[rid])
+
+    def _dados_sr(self, simbolo):
+        import suporte_resistencia as sr
+        d = self.multi.get(simbolo)
+        agora_ms = time.time() * 1000
+        if d is None or (agora_ms >= d["v4"][-1].t + 2 * self.mercado.MS["4h"] and time.time() - d["quando"] > 20):
+            b = self.ex.base_dados
+            v4 = self.mercado.historico(simbolo, "4h", 400, b)
+            v1d = d["v1d"] if d and time.time() - d["quando_d"] < 6 * 3600 else self.mercado.historico(simbolo, "1d", 1200, b)
+            v1w = d["v1w"] if d and time.time() - d["quando_d"] < 6 * 3600 else self.mercado.historico(simbolo, "1w", 3000, b)
+            d = {"v4": v4, "v1d": v1d, "v1w": v1w, "quando": time.time(),
+                 "quando_d": d["quando_d"] if d and v1d is d["v1d"] else time.time(),
+                 "pvs": sr.pivos(v4, "4h") + sr.pivos(v1d, "1d") + sr.pivos(v1w, "1w")}
+            self.multi[simbolo] = d
+        return d
+
+    def _passo_sr(self, rid, cfg, limite, fechados):
+        """Robô de suporte e resistência: a cada vela de 4h fechada, roda a MESMA MaquinaSR do backtest."""
+        import suporte_resistencia as sr
+        est = cfg["estrategia"]
+        d = self._dados_sr(est.simbolo)
+        x = d["v4"][-1]
+        if x.t == self.ultima_vela.get(rid):
+            return
+        primeira = rid not in self.ultima_vela
+        self.ultima_vela[rid] = x.t
+        maq = est.maquina(self.pos[rid].get("sr") if rid in self.pos else None)
+        nv = sr.niveis(d["pvs"], x.t)                  # níveis conhecidos na abertura da vela, como no backtest
+        tend = sr.tendencia_diaria_em(d["v1d"], x.t)
+        if not primeira:                               # não age na primeira vela vista (sinal antigo)
+            for a in maq.vela(x, nv, tend):
+                if a.tipo == "compra":
+                    if limite and rid not in self.pos:
+                        break
+                    self._comprar(rid, est, self._caixa(rid, cfg) * a.fracao, a.preco)
+                elif rid in self.pos:
+                    fechados.append((rid, self._vender(rid, a.preco, a.caminho)))
+        elif maq.fase == "livre":
+            maq.vela(x, nv, tend)                      # só para mostrar o próximo suporte
+        if rid in self.pos:
+            self.pos[rid]["sr"] = maq.estado()
+            self.banco.salvar_posicao(rid, self.pos[rid])
+        self.situacao[rid] = est.situacao(maq, tend)
 
     def _vender(self, rid, preco, motivo):
         p = self.pos[rid]
@@ -274,12 +332,17 @@ class FonteBinance:
             self.ult_saldo = time.time()
 
         for rid, cfg in self.cfg.items():
-            est, valor = cfg["estrategia"], cfg["valor"]
+            est = cfg["estrategia"]
             try:
-                velas = self._velas(est)
-                preco = self.preco.get(est.simbolo)
                 limite = self.e[rid]["pnlDia"] <= -self.LIMITE_PERDA_DIA * self.CAPITAL_PAPEL
                 aviso = "limite de perda do dia atingido: sem novas compras hoje" if limite and rid not in self.pos else None
+                if getattr(est, "multi_vela", False):
+                    self._passo_sr(rid, cfg, limite, fechados)
+                    self.aviso[rid] = aviso
+                    continue
+                velas = self._velas(est)
+                preco = self.preco.get(est.simbolo)
+                valor = cfg["valor"] or self._caixa(rid, cfg)
                 if velas and velas[-1].t != self.ultima_vela.get(rid):
                     primeira = rid not in self.ultima_vela
                     self.ultima_vela[rid] = velas[-1].t
@@ -293,13 +356,14 @@ class FonteBinance:
                         # só age em velas que fecharam com o robô ligado (não usa sinal antigo ao iniciar)
                         if not limite:
                             self._comprar(rid, est, valor, preco)
+                    self.situacao[rid] = est.situacao(ind, i, rid in self.pos)
                 p = self.pos.get(rid)
                 if p and preco:
-                    if preco <= p["entrada"] * (1 - est.stop):
+                    if est.stop and preco <= p["entrada"] * (1 - est.stop):
                         fechados.append((rid, self._vender(rid, preco, "stop")))
-                    elif preco >= p["entrada"] * (1 + est.alvo):
+                    elif est.alvo and preco >= p["entrada"] * (1 + est.alvo):
                         fechados.append((rid, self._vender(rid, preco, "alvo")))
-                    elif p["velas"] >= est.max_velas:
+                    elif est.max_velas and p["velas"] >= est.max_velas:
                         fechados.append((rid, self._vender(rid, preco, "tempo")))
                 self.aviso[rid] = aviso
             except Exception as erro:
@@ -316,7 +380,8 @@ class FonteBinance:
             saldo = self.saldo_conta if self.saldo_conta is not None else self.CAPITAL_PAPEL + self.banco.total_geral(rid)
             estado[rid] = {**e, "saldo": round(saldo, 2), "aberto": aberto, "aviso": self.erro_conexao or self.aviso.get(rid),
                            "conta": f"{self.ex.nome} · {est.simbolo} {est.intervalo}",
-                           "estrategia": est.resumo(), "regras": est.regras()}
+                           "capital": round(cfg.get("capital", self.CAPITAL_PAPEL), 2),
+                           "estrategia": est.resumo(), "regras": est.regras(), "situacao": self.situacao.get(rid, "")}
         return estado, fechados
 
 

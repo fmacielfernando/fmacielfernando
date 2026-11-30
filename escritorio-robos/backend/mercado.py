@@ -50,3 +50,18 @@ def historico(simbolo: str, intervalo: str, dias: int, base: str = DADOS_REAIS) 
 def precos(simbolos: list[str], base: str = DADOS_REAIS) -> dict[str, float]:
     dados = _get(base, "/api/v3/ticker/price", {"symbols": json.dumps(sorted(set(simbolos)), separators=(",", ":"))})
     return {d["symbol"]: float(d["price"]) for d in dados}
+
+
+BOLSA = {"sp500": "^GSPC", "nasdaq": "^IXIC"}
+
+
+def bolsa_diaria(indice: str, anos: int = 12) -> list[tuple[str, float]]:
+    """Fechamentos diários de um índice de ações (Yahoo Finance): [(AAAA-MM-DD, fechamento), ...]."""
+    from datetime import datetime, timezone
+    sim = urllib.parse.quote(BOLSA.get(indice, indice))
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sim}?range={anos}y&interval=1d"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        dados = json.loads(r.read())["chart"]["result"][0]
+    ts, fech = dados["timestamp"], dados["indicators"]["quote"][0]["close"]
+    return [(datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d"), c) for t, c in zip(ts, fech) if c is not None]
