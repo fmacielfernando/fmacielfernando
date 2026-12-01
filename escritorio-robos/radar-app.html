@@ -68,7 +68,13 @@ header.topo nav a{color:var(--ink);text-decoration:none;font-size:13px;font-weig
 .lado h3:first-child{margin-top:0}
 .nivel{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--linha);font-variant-numeric:tabular-nums;font-size:14px}
 .nivel small{color:var(--mute)}
-.frase{font-size:14px;color:#d6deef;margin:4px 0}
+.frase{font-size:14px;color:#d6deef;margin:6px 0}
+.oque{border:0;background:none;color:var(--ciano);cursor:pointer;font-size:12.5px;font-weight:600;padding:0;text-decoration:underline;text-underline-offset:2px}
+.guiaBox{background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.25);border-radius:10px;padding:8px 12px;margin:6px 0 10px;font-size:13.5px;color:#d6deef}
+.guiaBox p{margin:6px 0}.guiaBox b{color:var(--ink)}.guiaAviso{color:#7d8cab!important;font-size:12px}
+dialog.guia{width:min(560px,94vw)}dialog.guia .guiaBox{background:none;border:0;padding:0;font-size:14.5px}
+.nomeGuia{border:0;background:none;color:var(--ink);font-weight:700;cursor:pointer;padding:0;font-size:inherit}.nomeGuia:hover{color:var(--ciano)}
+.tag{cursor:help}
 .acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .aviso{font-size:12px;color:#7d8cab;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0b2a1f;border:1px solid rgba(52,211,153,.5);color:var(--ink);padding:10px 16px;border-radius:12px;z-index:20;font-weight:600}
@@ -178,12 +184,15 @@ dialog textarea{width:100%;min-height:90px;background:#0a1122;color:var(--ink);b
   <p class="msg" id="alMsg"></p>
 </dialog>
 
+<dialog id="dlgGuia" class="guia"><div class="dcab"><h3 id="guiaTit"></h3><button class="x" type="button" onclick="dlgGuia.close()" aria-label="Fechar">×</button></div><div id="guiaCorpo"></div></dialog>
+
 <dialog id="dlgMoedas"><h3 style="margin-top:0">Moedas do Radar</h3>
   <p style="color:var(--mute);font-size:14px">Códigos da Binance (par com USDT), separados por vírgula. Até 30.</p>
   <textarea id="txtMoedas"></textarea><p id="msgMoedas" style="color:var(--vermelho);font-size:14px"></p>
   <div class="acoes"><button class="btn" id="moedasPadrao" type="button">Voltar às 20 padrão</button><button class="btn" type="button" onclick="dlgMoedas.close()">Cancelar</button><button class="btn pri" id="salvarMoedas" type="button">Salvar</button></div>
 </dialog>
 
+<script src="/radar-guia.js"></script>
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (t, p = {}, ...f) => { const e = document.createElement(t); Object.assign(e, p); e.append(...f.filter(x => x != null)); return e; };
@@ -208,7 +217,7 @@ const tagsDe = m => {
   const t = [];
   (m.padroes || []).forEach(p => {
     const cls = p.id.startsWith('testando_sup') ? 'sup' : p.id.startsWith('testando_res') ? 'res' : (p.id === 'rompeu_res' || p.id === 'perdeu_sup') ? 'rom' : 'pad';
-    t.push([cls, p.nome]);
+    t.push([cls, p.nome, p.id]);
   });
   return t;
 };
@@ -229,7 +238,7 @@ function desenharGrade() {
       const fx = el('div', { className: 'faixa' }); fx.append(el('i', { style: `left:calc(${pos}% - 1px)` }));
       card.append(fx, el('div', { className: 'faixaTxt' }, el('span', { textContent: s ? `S ${fmt(s.preco)} (${pct(s.dist)})` : 'sem suporte abaixo' }), el('span', { textContent: r ? `R ${fmt(r.preco)} (${pct(r.dist)})` : 'sem resistência acima' })));
     }
-    const tg = tagsDe(m); if (tg.length) card.append(el('div', { className: 'tags' }, ...tg.slice(0, 4).map(([c, n]) => el('span', { className: 'tag ' + c, textContent: n }))));
+    const tg = tagsDe(m); if (tg.length) card.append(el('div', { className: 'tags' }, ...tg.slice(0, 4).map(([c, n, id]) => el('span', { className: 'tag ' + c, textContent: n, title: 'Toque para ver o que é', onclick: e => { e.stopPropagation(); abrirGuia(id); } }))));
     g.append(card);
   });
 }
@@ -250,7 +259,8 @@ function linhasResumo() {
 function desenharResumo() {
   const l = linhasResumo(), ul = $('#resumoLista'); ul.textContent = '';
   $('#resumoTit').textContent = `Resumo · ${NOME_TF2[tf]} · ${hoje()}`;
-  l.forEach(([a, b]) => ul.append(el('li', {}, el('b', { textContent: a + ': ' }), b)));
+  l.forEach(([a, b]) => { const id = window.guiaPorNome && window.guiaPorNome(a);
+    ul.append(el('li', {}, id ? el('button', { className: 'nomeGuia', type: 'button', title: 'O que é isso?', textContent: a + ' ⓘ', onclick: () => abrirGuia(id) }) : el('b', { textContent: a }), ': ', b)); });
   $('#resumo').hidden = !l.length;
 }
 $('#copiarResumo').onclick = () => {
@@ -262,6 +272,32 @@ $$('#abasTf button').forEach(b => b.onclick = () => { tf = b.dataset.tf; $$('#ab
 $$('#filtros button').forEach(b => b.onclick = () => { filtro = b.dataset.f; $$('#filtros button').forEach(x => x.classList.toggle('sel', x === b)); if (dados) desenharGrade(); });
 $('#atualizar').onclick = carregar;
 
+// ---------------- guia dos padrões ----------------
+function blocoGuia(id) {
+  const G = window.GUIA_PADROES || {}, g = G[id]; if (!g) return null;
+  const base = g.ref ? G[g.ref] : g, box = el('div', { className: 'guiaBox' });
+  if (g.ref) box.append(el('p', { textContent: g.oque }));
+  [['O que é', base.oque], ['Como é conhecido', base.historico], ['O que os analistas costumam observar', base.observam]].forEach(([t, x]) => x && box.append(el('p', {}, el('b', { textContent: t + ': ' }), x)));
+  box.append(el('p', { className: 'guiaAviso', textContent: window.GUIA_AVISO }));
+  return box;
+}
+function abrirGuia(id) {
+  const g = (window.GUIA_PADROES || {})[id]; if (!g) return;
+  $('#guiaTit').textContent = g.titulo; $('#guiaCorpo').textContent = ''; $('#guiaCorpo').append(blocoGuia(id)); dlgGuia.showModal();
+}
+function fraseComGuia(f, padroes) {
+  const id = window.guiaDaFrase ? window.guiaDaFrase(f, padroes) : null, wrap = el('div', { className: 'frase' });
+  wrap.append(el('span', { textContent: f + ' ' }));
+  if (id) {
+    let box = null;
+    const bt = el('button', { className: 'oque', type: 'button', textContent: 'O que é isso?', 'aria-expanded': 'false' });
+    bt.onclick = () => { if (box) { box.remove(); box = null; bt.textContent = 'O que é isso?'; bt.setAttribute('aria-expanded', 'false'); return; }
+      box = blocoGuia(id); wrap.append(box); bt.textContent = 'Fechar explicação'; bt.setAttribute('aria-expanded', 'true'); };
+    wrap.append(bt);
+  }
+  return wrap;
+}
+
 // ---------------- detalhe ----------------
 async function abrir(moeda, t) {
   detMoeda = moeda; detTf = t || tf; $('#det').hidden = false; document.body.style.overflow = 'hidden';
@@ -270,7 +306,7 @@ async function abrir(moeda, t) {
   try { det = await api(`/api/radar/moeda/${moeda}?tf=${detTf}`); }
   catch (e) { $('#detPreco').textContent = e.message; return; }
   $('#detPreco').textContent = `US$ ${fmt(det.preco)} · ${NOME_TF[detTf]}`;
-  $('#frases').textContent = ''; det.frases.forEach(f => $('#frases').append(el('p', { className: 'frase', textContent: f })));
+  $('#frases').textContent = ''; det.frases.forEach(f => $('#frases').append(fraseComGuia(f, det.padroes)));
   const lista = (box, zs) => { box.textContent = ''; if (!zs.length) box.append(el('p', { className: 'frase', textContent: 'nenhum nível próximo' }));
     zs.forEach(z => { const sup = det.suportes.includes(z);
       const sino = el('button', { className: 'sino', type: 'button', title: 'Avisar no Telegram quando chegar aqui', textContent: '🔔',

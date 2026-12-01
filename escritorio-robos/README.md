@@ -183,6 +183,11 @@ Só para o administrador (atalho na página inicial e em Admin › Resumo). Com 
 
 Tudo é descrito como fato ("o preço está testando o suporte"), sem compra, venda, nota ou ranking.
 
+**Guia dos padrões** (`radar-guia.js`): ao lado de cada padrão, nível, linha ou média do gráfico há um "O que é isso?",
+e os nomes no resumo e as etiquetas dos cartões também abrem a explicação: o que é, como a análise técnica clássica
+o descreve (Teoria de Dow, Edwards e Magee, Bulkowski) e o que os analistas costumam observar, sempre com o aviso de
+que padrões não são garantia e de que não é indicação. Os avisos automáticos no Telegram trazem uma frase do guia.
+
 **Laboratório** (`/radar/lab`, botão 🧪 no Radar): monte uma regra com até 4 condições de compra (todas valem) e
 3 de venda (basta uma), mais stop, alvo e número máximo de velas, e veja como ela teria se saído desde 2017 no gráfico
 de 4 horas, diário ou semanal. Condições: preço acima/abaixo de uma média, cruzamento de médias, RSI (nível ou

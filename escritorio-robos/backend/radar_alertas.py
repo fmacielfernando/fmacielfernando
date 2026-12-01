@@ -31,6 +31,21 @@ PADRAO = {
 }
 MS_TF = {"4h": 4 * 3600_000, "1d": 86_400_000, "1w": 7 * 86_400_000}
 NOME_TF = {"1d": "diário", "1w": "semanal", "1M": "mensal"}
+# uma frase de "como é conhecido" para os avisos (a explicação completa fica no Radar, em "O que é isso?")
+GUIA_CURTA = {
+    "testando_sup": "Suporte é uma faixa onde, no passado, as quedas pararam; o preço pode respeitá-la de novo ou rompê-la.",
+    "testando_res": "Resistência é uma faixa onde, no passado, as altas pararam; o preço pode ser rejeitado de novo ou rompê-la.",
+    "rompeu_res": "Fechamento acima de uma resistência é chamado de rompimento; rompimentos falsos (o preço volta para baixo) também são comuns.",
+    "perdeu_sup": "Fechamento abaixo de um suporte é o rompimento para baixo; também há muitos casos em que o preço volta para cima do nível.",
+    "triangulo_asc": "Na literatura clássica, é descrito em geral como padrão de continuação, mais associado a altas; há muitos casos de saída para baixo.",
+    "triangulo_desc": "Na literatura clássica, é descrito em geral como padrão de continuação, mais associado a quedas; há muitos casos de saída para cima.",
+    "triangulo_sim": "Descrito como padrão de indecisão: a faixa encolhe e o desenho em si não aponta o lado da saída.",
+    "topo_duplo": "Conhecido como possível padrão de reversão depois de uma alta; só é considerado confirmado com fechamento abaixo do vale entre os topos.",
+    "fundo_duplo": "Conhecido como possível padrão de reversão depois de uma queda; só é considerado confirmado com fechamento acima do pico entre os fundos.",
+    "canal_alta": "É a definição clássica de tendência de alta na Teoria de Dow, considerada em vigor até aparecer um fundo mais baixo.",
+    "canal_baixa": "É a definição clássica de tendência de baixa na Teoria de Dow, considerada em vigor até aparecer um topo mais alto.",
+    "lateral": "Também chamada de consolidação: período de equilíbrio que, em si, não indica o lado do próximo movimento.",
+}
 
 
 def link(caminho: str = "/radar/app") -> str:
@@ -222,8 +237,9 @@ class Alertas:
                 c["base"].append(tf)
         for m, tf, p in novos[:12]:            # no máximo 12 avisos de uma vez
             icone = {"testando": "🎯", "rompimento": "⚡", "padrao": "📐"}[tipo_evento(p["id"])]
+            guia = GUIA_CURTA.get(p["id"])
             self.enviar(f"{icone} {m['moeda']} · gráfico {NOME_TF[tf]}\n{p['nome']}: {p['texto']}.\n"
-                        f"Preço: US$ {ra.formatar(m['preco'])}{link()}")
+                        f"Preço: US$ {ra.formatar(m['preco'])}" + (f"\nℹ️ {guia}" if guia else "") + link())
         with self.trava:
             atual = self.ler(); atual["vistos"] = vistos; atual["base"] = c["base"]; self.salvar(atual)
         return len(novos)
