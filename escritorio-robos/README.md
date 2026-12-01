@@ -338,6 +338,24 @@ No celular: no Android (Chrome) aparece "Instalar app"; no iPhone (Safari) use C
 A instalação como app exige o endereço com https (servidor na nuvem); pela rede de casa (http) funciona como página.
 Com `--senha`, o painel pede a mesma senha do escritório. As chaves e tokens nunca voltam para a página (só os 4 últimos caracteres).
 
+## 5º andar: Laboratório de regras
+
+As regras do Radar viram robôs no escritório 3D (`/?ws=auto#laboratorio`, ou o 5º andar no elevador e na cidade).
+Cada mesa é uma regra: primeiro as que têm alerta ligado no laboratório, depois as clássicas. O robô mostra o que a
+regra faria agora, com preços reais e na simulação:
+- **aguardando sinal**: descansa no sofá ou no café;
+- **comprado**: trabalha na mesa, e o monitor e o balão mostram a moeda e o resultado desde a entrada;
+- **sinal** (compra, venda, stop ou alvo na última vela): levanta a mão, com o balão "⚡ Sinal".
+A TV mostra o resumo do dia do Radar, o painel mostra quantas operações estão abertas, e a ficha do robô traz a
+regra em português e a situação em cada moeda. O andar tem parede de telas com gráficos, rack de servidores e um
+quadro de ideias. Sem servidor (ou na demonstração privada) ele mostra um exemplo; na demonstração pública fica escondido.
+
+**As clássicas no laboratório:** o Órion (média de 200 no diário) e as 5 estratégias de 4 horas que os robôs do
+terraço rodavam (médias 9 × 21, Bollinger, canal 20/10, RSI 30/55 e MACD, com o filtro da média de 200) entram
+sozinhas nas regras salvas, marcadas como clássicas. Dão exatamente o mesmo resultado do simulador original. Vega,
+Atlas, Lyra e Sírius continuam só no terraço (usam tamanho pela volatilidade, compra em duas metades, carteira e
+votação, que o laboratório não tem).
+
 ## A cidade (a sua visão de dono)
 
 Ao abrir o Escritório 3D como administrador (`/?ws=auto`, ou o atalho na página inicial), você vê a **cidade** com o

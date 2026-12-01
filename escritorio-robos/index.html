@@ -169,7 +169,8 @@ td[colspan]{text-align:left;color:var(--mute)}
 @media(max-width:640px){#demoCta{left:16px!important;transform:none!important;font-size:13px!important;padding:8px 12px!important}}
 #demoCta{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:6;display:none;align-items:center;gap:8px;padding:9px 16px;border-radius:22px;background:#25d366;color:#04210f;font:700 14px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 body.demo #demoCta.on{display:inline-flex}
-body.demo #elevador button[data-andar="1"]{display:none}
+body.demo #elevador button[data-andar="1"],body.demo #elevador button[data-andar="5"]{display:none}
+body.andar-lab #pendTit,body.andar-lab #pendLista{display:none}
 body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:none!important}
 .botoes-msg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
 .botoes-msg button{border:1px solid #25d366;background:#0b2a1c;color:#d9fdd3;font:600 13px Inter,system-ui,sans-serif;padding:6px 10px;border-radius:14px;cursor:pointer}
@@ -232,6 +233,7 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
   <button type="button" data-andar="2" aria-pressed="false">2º andar<br>Salão</button>
   <button type="button" data-andar="3" aria-pressed="false">3º andar<br>Loja</button>
   <button type="button" data-andar="4" aria-pressed="false">4º andar<br>Consultório</button>
+  <button type="button" data-andar="5" aria-pressed="false">5º andar<br>Laboratório</button>
 </nav>
 <header id="hud2" hidden>
   <div class="card"><small id="h2r1">Clientes hoje</small><strong id="h2v1">0</strong><span class="sub" id="h2s1"></span></div>
@@ -242,7 +244,7 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
   <header><h3 id="leg2Titulo">Atendentes do WhatsApp</h3><button id="leg2Fechar" aria-label="Fechar">×</button></header>
   <p id="iaErro" class="ia-erro" hidden></p>
   <div id="legLista2"></div>
-  <h3 style="margin:12px 4px 4px;font:700 15px 'Chakra Petch',system-ui,sans-serif">Esperando você</h3>
+  <h3 id="pendTit" style="margin:12px 4px 4px;font:700 15px 'Chakra Petch',system-ui,sans-serif">Esperando você</h3>
   <div id="pendLista"></div>
 </section>
 <button id="leg2Abrir" hidden>Atendentes</button>
@@ -1209,8 +1211,13 @@ const ANDARES = {
          { id: 'lembretes', nome: 'Téo', funcao: 'Confirmações', cor: 0xff6b6b, corNome: 'coral', faz: 'Confirma na véspera e no dia da consulta, e lembra o paciente da revisão a cada 6 meses.' },
          { id: 'humano', nome: 'Você', funcao: 'Dentista', cor: 0xd9d9e6, corNome: 'prata', faz: 'Entra em urgências (dor, inchaço, sangramento), reclamações e dúvidas sobre tratamento. Levanta a mão até você responder.' },
        ] },
+  5: { y: -240, slug: 'laboratorio', titulo: 'Laboratório de regras', destaque: '#22d3ee', destaqueHex: 0x22d3ee, tvFundo: ['#082a3a', '#03121c'],
+       parede: 0xdfe6ee, piso: ['#2a3340', '#1b222c'], logo: ['LABORATÓRIO', 'suas regras ao vivo · simulação'], hash: '#laboratorio',
+       nomeExemplo: 'Laboratório de regras', botao: '', decor: 'laboratorio',
+       defs: [0x22d3ee, 0x34d399, 0xfbbf24, 0xf472b6, 0xa78bfa].map((cor, k) => ({ id: 'r' + (k + 1), nome: 'Mesa ' + (k + 1), funcao: 'livre', cor, corNome: 'sua regra',
+         faz: 'Salve uma regra no laboratório (/radar/lab) e ligue o alerta: ela ganha esta mesa e um robô que mostra o que a regra faria.' })) },
 };
-const LISTA_ANDARES = [ANDARES[2], ANDARES[3], ANDARES[4]];
+const LISTA_ANDARES = [ANDARES[2], ANDARES[3], ANDARES[4], ANDARES[5]];
 if (MODO_CLIENTE) ANDARES[NEG_ANDAR].slug = NEG;
 if (DEMO) { ANDARES[2].slug = 'demo-salao'; ANDARES[3].slug = 'demo-loja'; ANDARES[4].slug = 'demo-consultorio'; LISTA_ANDARES.forEach(A => { A.chatDemo = []; }); }
 function estadoVazio(A) {
@@ -1219,7 +1226,9 @@ function estadoVazio(A) {
 }
 LISTA_ANDARES.forEach(A => { A.estado = estadoVazio(A); A.robos = []; A.rotulos = []; A.monitores = []; A.placas = []; A.hub = V(3, -.5); });
 const andarDe = n => ANDARES[n] || null;
-const statusAtend = (A, id) => ({ atendendo: 'Atendendo ' + ((A.estado.robos[id] || {}).cliente || ''), mao: 'Precisa de você', livre: 'Livre' })[(A.estado.robos[id] || {}).status || 'livre'];
+const statusAtend = (A, id) => A.decor === 'laboratorio'
+  ? ({ atendendo: 'Comprado (simulação): ' + ((A.estado.robos[id] || {}).cliente || ''), mao: 'Sinal agora: ' + ((A.estado.robos[id] || {}).cliente || ''), livre: 'Aguardando sinal' })[(A.estado.robos[id] || {}).status || 'livre']
+  : ({ atendendo: 'Atendendo ' + ((A.estado.robos[id] || {}).cliente || ''), mao: 'Precisa de você', livre: 'Livre' })[(A.estado.robos[id] || {}).status || 'livre'];
 
 // ================= cara de cada negócio: piso, móveis do ramo, objetos de cada função e paisagem =================
 function texXadrez(a, b, n = 8) {                       // piso quadriculado de barbearia
@@ -1233,6 +1242,13 @@ function texConcreto() {                                // cimento queimado com 
   g.fillStyle = '#9a9c9e'; g.fillRect(0, 0, 256, 256);
   for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '60,60,60' : '230,230,230'},${rnd(.03, .1)})`; g.fillRect(rnd(0, 256), rnd(0, 256), rnd(1, 4), rnd(1, 4)); }
   g.strokeStyle = 'rgba(40,40,40,.35)'; g.lineWidth = 2; g.strokeRect(1, 1, 254, 254);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function texLab() {                                     // piso escuro com rejunte ciano (laboratório)
+  const { g, t } = texCanvas(256, 256);
+  g.fillStyle = '#1e2733'; g.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '120,150,180'},${rnd(.04, .1)})`; g.fillRect(rnd(0, 256), rnd(0, 256), 2, 2); }
+  g.strokeStyle = 'rgba(34,211,238,.35)'; g.lineWidth = 2; g.strokeRect(1, 1, 126, 126); g.strokeRect(129, 1, 126, 126); g.strokeRect(1, 129, 126, 126); g.strokeRect(129, 129, 126, 126);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 function texPorcelanato() {                             // piso claro de clínica
@@ -1311,6 +1327,18 @@ function desenharPaisagem(A) {
     g.fillStyle = '#151515'; [1070, 1160, 1225].forEach(x => { g.beginPath(); g.arc(x, 188, 10, 0, 7); g.fill(); });
     g.fillStyle = '#222'; g.font = `700 14px ${FONTE}`; g.fillText('ENTREGA', 1080, 142);
     g.strokeStyle = noite ? '#555' : '#7b7b7b'; g.lineWidth = 2; for (let x = 0; x < W; x += 24) { g.beginPath(); g.moveTo(x, 214); g.lineTo(x, 196); g.stroke(); } g.beginPath(); g.moveTo(0, 200); g.lineTo(W, 200); g.stroke();
+  } else if (A.decor === 'laboratorio') {
+    // avenida do centro: prédios de vidro, trânsito e um painel de cotações
+    g.fillStyle = noite ? '#2b2f3a' : '#6d727c'; g.fillRect(0, 196, W, 30);
+    g.fillStyle = noite ? '#4a4f5a' : '#c9c3b8'; g.fillRect(0, 182, W, 16);
+    for (let x = 30; x < W - 60; x += 210) { const h = 90 + r() * 60; g.fillStyle = noite ? '#13203a' : '#7fa7c9'; g.fillRect(x, 182 - h, 120, h);
+      for (let yy = 182 - h + 8; yy < 176; yy += 12) { g.fillStyle = noite ? (r() < .5 ? '#7fe3f5' : '#1b2a4a') : 'rgba(255,255,255,.35)'; g.fillRect(x + 6, yy, 108, 4); } }
+    g.fillStyle = '#0b1020'; g.fillRect(560, 40, 220, 70); g.strokeStyle = '#22d3ee'; g.lineWidth = 3; g.strokeRect(560, 40, 220, 70);
+    g.font = `700 22px ${FONTE}`; g.fillStyle = '#34d399'; g.fillText('BTC ▲', 576, 70); g.fillStyle = '#f87171'; g.fillText('ETH ▼', 676, 70);
+    g.fillStyle = '#fbbf24'; g.fillText('SOL ▲', 576, 98); g.fillStyle = '#22d3ee'; g.fillText('XRP ▲', 676, 98);
+    g.fillStyle = '#3a3f48'; g.fillRect(668, 110, 6, 72);
+    for (let x = 100; x < W; x += 300) poste(x, 196);
+    carro(180, 222, '#22d3ee'); carro(640, 222, '#f2c14e'); carro(1020, 222, '#d64545');
   } else {
     // parque tranquilo em frente ao consultório
     g.fillStyle = noite ? '#1d3a26' : '#7cc46b'; g.fillRect(0, 160, W, 66);
@@ -1375,6 +1403,48 @@ function decorarNegocio(A, g, c) {
     [-.2, .2].forEach(dx => { caixa(.04, .04, 1.3, M(0x555555), dx, .5, -.3, carrinho); });
     c(1.2, .12, 1.2, M(0x8a6a4a), 14.6, .06, -11.4); for (let a = 0; a < 4; a++) c(1, .2, 1, M(0xc9c1b0), 14.6, .22 + a * .21, -11.4);
     vaso(g, -6.5, 11.5);
+  } else if (A.decor === 'laboratorio') {
+    // parede de telas com gráficos (mudam sozinhos), rack de servidores piscando e um quadro de ideias
+    const moedas = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'ADA'], telas = [];
+    const desenharTela = (k, passo) => {
+      const { g: q, t } = telas[k].cv, serie = telas[k].serie;
+      q.fillStyle = '#060b16'; q.fillRect(0, 0, 256, 150);
+      q.strokeStyle = 'rgba(34,211,238,.15)'; for (let y = 30; y < 150; y += 30) { q.beginPath(); q.moveTo(0, y); q.lineTo(256, y); q.stroke(); }
+      const lo = Math.min(...serie.map(v => v[2])), hi = Math.max(...serie.map(v => v[1])), y = v => 140 - (v - lo) / (hi - lo || 1) * 110;
+      serie.forEach(([o, h, l, c], i) => { const x = 8 + i * 8, cor = c >= o ? '#34d399' : '#f87171'; q.strokeStyle = cor; q.beginPath(); q.moveTo(x + 2, y(h)); q.lineTo(x + 2, y(l)); q.stroke(); q.fillStyle = cor; q.fillRect(x, Math.min(y(o), y(c)), 5, Math.max(2, Math.abs(y(o) - y(c)))); });
+      q.fillStyle = '#fff'; q.font = `700 18px ${FONTE}`; q.fillText(moedas[k], 10, 22);
+      const ult = serie[serie.length - 1], var_ = (ult[3] / serie[0][0] - 1) * 100;
+      q.fillStyle = var_ >= 0 ? '#34d399' : '#f87171'; q.textAlign = 'right'; q.fillText((var_ >= 0 ? '+' : '') + var_.toFixed(1).replace('.', ',') + '%', 246, 22); q.textAlign = 'left';
+      t.needsUpdate = true;
+    };
+    moedas.forEach((m, k) => {
+      const col = k % 3, lin = Math.floor(k / 3), z = 7 + col * 2.15, y = 3.35 - lin * 1.25;
+      const cv = texCanvas(256, 150); let p = 100; const serie = [];
+      for (let i = 0; i < 30; i++) { const o = p, c = o * (1 + rnd(-.04, .042)); serie.push([o, Math.max(o, c) * (1 + rnd(0, .015)), Math.min(o, c) * (1 - rnd(0, .015)), c]); p = c; }
+      telas.push({ cv, serie });
+      c(.08, 1.18, 2.05, M(0x0a0a10), 16.78, y, z);
+      tela(1.95, 1.1, telaMat(cv.t), 16.72, y, z, -Math.PI / 2, g);
+      desenharTela(k);
+    });
+    let acTelas = 0, prox = 0;
+    A.animados.push(dt => { acTelas += dt; if (acTelas < 2.5) return; acTelas = 0;
+      const tl = telas[prox]; const ult = tl.serie[tl.serie.length - 1][3], c2 = ult * (1 + rnd(-.035, .037));
+      tl.serie.shift(); tl.serie.push([ult, Math.max(ult, c2) * (1 + rnd(0, .012)), Math.min(ult, c2) * (1 - rnd(0, .012)), c2]); desenharTela(prox); prox = (prox + 1) % telas.length; });
+    // rack de servidores com luzes piscando
+    c(1.3, 2.8, 1, M(0x1a1f2a, { metalness: .4, roughness: .5 }), 14.9, 1.4, -12.3);
+    const leds = [];
+    for (let n = 0; n < 8; n++) for (let k = 0; k < 4; k++) { const l = c(.08, .05, .02, new THREE.MeshStandardMaterial({ color: 0x111111, emissive: [0x34d399, 0x22d3ee, 0xfbbf24][(n + k) % 3] }), 14.5 + k * .22, .5 + n * .3, -11.79); leds.push(l); }
+    A.animados.push((dt, t) => leds.forEach((l, i) => { l.material.emissiveIntensity = Math.sin(t * (2 + i % 5) + i) > .2 ? 1.4 : .15; }));
+    // quadro de ideias (do lado da janela)
+    const qd = texCanvas(512, 320); { const q = qd.g; q.fillStyle = '#f7f7f2'; q.fillRect(0, 0, 512, 320);
+      q.strokeStyle = '#1f6feb'; q.lineWidth = 4; q.beginPath(); q.moveTo(40, 240); q.lineTo(140, 170); q.lineTo(200, 220); q.lineTo(300, 120); q.lineTo(360, 180); q.lineTo(460, 80); q.stroke();
+      q.strokeStyle = '#d62d2d'; q.setLineDash([12, 8]); q.beginPath(); q.moveTo(30, 110); q.lineTo(490, 110); q.stroke(); q.strokeStyle = '#1a9e5c'; q.beginPath(); q.moveTo(30, 245); q.lineTo(490, 245); q.stroke(); q.setLineDash([]);
+      q.fillStyle = '#222'; q.font = `700 30px ${FONTE}`; q.fillText('IDEIAS PARA TESTAR', 24, 44);
+      q.font = `500 22px ${FONTE}`; q.fillStyle = '#d62d2d'; q.fillText('R', 470, 100); q.fillStyle = '#1a9e5c'; q.fillText('S', 470, 275);
+      q.fillStyle = '#444'; q.fillText('média 200?  RSI 30?  rompimento?', 24, 305); qd.t.needsUpdate = true; }
+    c(.1, 2.1, 3.2, M(0xcfd6de), -15.2, 1.95, 9.6); tela(3, 1.9, telaMat(qd.t), -15.13, 1.95, 9.6, Math.PI / 2, g);
+    [[-15.2, 8.2], [-15.2, 11]].forEach(([x, z]) => c(.08, .9, .08, M(0x888888), x, .45, z));
+    [[-6.5, 11.5], [9, 12]].forEach(([x, z]) => vaso(g, x, z));
   } else {
     // sala de atendimento com divisória de vidro, raio-X na parede, esterilizador e aquário na espera
     const vidro = new THREE.MeshPhysicalMaterial({ color: 0xcfe8f5, transparent: true, opacity: .28, roughness: .05, metalness: 0 });
@@ -1445,6 +1515,14 @@ function objetosDaFuncao(A, g, c, x, d, i) {
     const cam = new THREE.Group(); cam.position.set(x + .55, mesa, z); g.add(cam);
     caixa(.22, .12, .12, M(0xffffff), 0, .1, 0, cam); caixa(.1, .1, .12, M(0xff8c1a), .16, .09, 0, cam);
     [-.07, .07, .16].forEach(dx => { const rr = mesh(new THREE.CylinderGeometry(.03, .03, .13, 10), M(0x111111)); rr.rotation.x = Math.PI / 2; rr.position.set(dx, .03, 0); cam.add(rr); });
+  } else if (/^r\d$/.test(id)) {                                  // laboratório: segundo monitor com gráfico, caneca e anotações
+    const cv = texCanvas(160, 100); { const q = cv.g; q.fillStyle = '#060b16'; q.fillRect(0, 0, 160, 100); let p = 60;
+      for (let k = 0; k < 18; k++) { const o = p, c2 = o + rnd(-9, 9.5); q.fillStyle = c2 >= o ? '#34d399' : '#f87171'; q.fillRect(6 + k * 8.5, Math.min(o, c2), 5, Math.max(2, Math.abs(c2 - o))); p = Math.max(15, Math.min(90, c2)); }
+      cv.t.needsUpdate = true; }
+    const mon = new THREE.Group(); mon.position.set(x + .55, 0, z - .15); mon.rotation.y = .45; g.add(mon);
+    caixa(.06, .25, .06, M(0x333340), 0, mesa + .13, 0, mon); caixa(.62, .4, .04, M(0x0c0c14), 0, mesa + .45, 0, mon); tela(.58, .36, telaMat(cv.t), 0, mesa + .45, .025, 0, mon);
+    cil(.05, .045, .1, M(A.destaqueHex), x + .1, mesa + .05, z + .28, g, 12);
+    c(.22, .01, .3, M(0xfff8d6), x - .35, mesa + .005, z + .22);
   } else if (id === 'humano') {                                    // mesa do dono: caneca, plantinha e plaquinha
     cil(.05, .045, .1, M(A.destaqueHex), x + .5, mesa + .05, z + .15, g, 12);
     cil(.07, .06, .1, M(0xd9cfc0), x - .05, mesa + .05, z + .25, g, 10); esf(.1, M(0x3f9a4a, { flatShading: true }), x - .05, mesa + .17, z + .25, g);
@@ -1456,7 +1534,7 @@ function objetosDaFuncao(A, g, c, x, d, i) {
 function construirAndar(A) {
   const g = new THREE.Group(); g.position.y = A.y; scene.add(g); A.grupo = g;
   const c = (w, h, d, mat, x, y, z) => caixa(w, h, d, mat, x, y, z, g);
-  const pisoT = A.decor === 'salao' ? texXadrez('#1d1d22', '#e9e4da') : A.decor === 'loja' ? texConcreto() : A.decor === 'consultorio' ? texPorcelanato() : texMadeira(A.piso[0], A.piso[1]);
+  const pisoT = A.decor === 'salao' ? texXadrez('#1d1d22', '#e9e4da') : A.decor === 'loja' ? texConcreto() : A.decor === 'consultorio' ? texPorcelanato() : A.decor === 'laboratorio' ? texLab() : texMadeira(A.piso[0], A.piso[1]);
   pisoT.repeat.set(A.decor === 'salao' ? 5 : 8, A.decor === 'salao' ? 4 : 6);
   c(34, .4, 28, M(0xffffff, { map: pisoT }), 0, -.2, 0);
   const tapete = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), M(A.decor === 'loja' ? 0x5a4a3a : A.decor === 'consultorio' ? 0x2b6f8f : 0x1f5f52)); tapete.rotation.x = -Math.PI / 2; tapete.position.set(8, .01, -8.6); tapete.receiveShadow = true; g.add(tapete);
@@ -1571,6 +1649,17 @@ function quebrar(g, txt, x, y, larg, alt, max) {
 }
 function desenharMonitorAtend(A, i) {
   const { g, t } = A.monitores[i], d = A.defs[i], r = A.estado.robos[d.id] || {};
+  if (A.decor === 'laboratorio') {
+    g.fillStyle = '#060b16'; g.fillRect(0, 0, 320, 190); g.fillStyle = '#0f1830'; g.fillRect(0, 0, 320, 38);
+    g.fillStyle = A.destaque; g.font = `600 17px ${FONTE}`; g.fillText('Regra', 12, 26);
+    g.fillStyle = r.status === 'mao' ? '#fbbf24' : r.status === 'atendendo' ? '#34d399' : '#8696a0'; g.textAlign = 'right';
+    g.fillText(r.status === 'mao' ? 'SINAL' : r.status === 'atendendo' ? 'comprado' : 'aguardando', 308, 26); g.textAlign = 'left';
+    g.fillStyle = '#e9edef'; g.font = `700 18px ${FONTE}`; g.fillText(d.nome, 12, 64);
+    g.fillStyle = '#97a6c4'; g.font = `500 15px ${FONTE}`; g.fillText(d.funcao, 12, 86);
+    g.fillStyle = r.status === 'livre' ? '#8696a0' : '#e9edef'; g.font = `500 15px ${FONTE}`;
+    quebrar(g, r.status === 'livre' ? 'esperando a regra dar sinal…' : (r.cliente ? r.cliente + ': ' : '') + (r.ultima || ''), 12, 116, 296, 19, 4);
+    t.needsUpdate = true; return;
+  }
   g.fillStyle = '#0b141a'; g.fillRect(0, 0, 320, 190);
   g.fillStyle = '#202c33'; g.fillRect(0, 0, 320, 38);
   g.fillStyle = A.destaque; g.font = `600 18px ${FONTE}`; g.fillText('WhatsApp', 12, 26);
@@ -1695,13 +1784,13 @@ function atualizarAtend() {
     $('#h2v' + i).className = h.cor === 'up' ? 'up' : ''; $('#h2v' + i).style.fontSize = h.pequeno ? '22px' : '';
   });
   const b = $('#h2Modo');
-  b.textContent = e.modo === 'ia' ? 'IA ligada · ' + String(e.provedor || 'Claude').split(' (')[0] : e.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
-  b.classList.toggle('live', e.modo === 'ia' && !e.erro_ia);
+  b.textContent = e.modo === 'lab' ? 'Simulação · preços reais da Binance' : e.modo === 'ia' ? 'IA ligada · ' + String(e.provedor || 'Claude').split(' (')[0] : e.modo === 'demo' ? 'Modo demonstração (sem IA)' : 'Exemplo · dados fictícios';
+  b.classList.toggle('live', (e.modo === 'ia' || e.modo === 'lab') && !e.erro_ia);
   b.classList.toggle('erro', !!e.erro_ia);
   if (e.erro_ia) b.textContent = 'IA com erro: veja o aviso';
   const txtErro = e.erro_ia ? '⚠️ A IA deu erro (' + e.erro_ia + '). O cliente recebeu o menu de demonstração no lugar. Confira a chave, o modelo e o endereço, ou rode o teste: atendimento/backend/testar_ia.py' : '';
   for (const q of ['#iaErro', '#simErro']) { $(q).hidden = !txtErro; $(q).textContent = txtErro; }
-  A.defs.forEach((d, i) => { if (!legLinhas2[i]) return; legLinhas2[i].st.textContent = statusAtend(A, d.id); legLinhas2[i].hj.textContent = `${(e.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
+  A.defs.forEach((d, i) => { if (!legLinhas2[i]) return; legLinhas2[i].st.textContent = statusAtend(A, d.id); legLinhas2[i].hj.textContent = A.decor === 'laboratorio' ? `${d.funcao} · ${d.corNome}` : `${(e.robos[d.id] || {}).hoje || 0} respostas hoje · ${d.corNome}`; });
   atualizarPendencias($('#pendLista'), A);
   falasDosRobos(A);
   const pend = e.pendencias || [];
@@ -1721,8 +1810,9 @@ function falasDosRobos(A) {
     const tg = A.rotulos[i]; if (!tg || !tg.balao) return;
     const er = A.estado.robos[r.def.id] || {};
     let txt = '';
-    if (er.status === 'mao') txt = '✋ Preciso de você' + (er.cliente ? ': ' + er.cliente : '');
-    else if (er.status === 'atendendo') txt = (er.cliente ? (/^sim-/.test(er.cliente) ? 'Teste' : er.cliente) + ': ' : '') + (er.ultima || 'digitando…');
+    if (er.status === 'mao') txt = (A.decor === 'laboratorio' ? '⚡ Sinal' : '✋ Preciso de você') + (er.cliente ? ': ' + er.cliente : '');
+    else if (er.status === 'atendendo') txt = A.decor === 'laboratorio' ? '📈 ' + (er.ultima || er.cliente || 'comprado')
+      : (er.cliente ? (/^sim-/.test(er.cliente) ? 'Teste' : er.cliente) + ': ' : '') + (er.ultima || 'digitando…');
     txt = txt.replace(/\s+/g, ' ').trim(); const letras = Array.from(txt); if (letras.length > 70) txt = letras.slice(0, 68).join('') + '…';
     if (txt !== tg.txt) { tg.txt = txt; tg.balao.textContent = txt; tg.balao.hidden = !txt; tg.balao.classList.remove('pop'); void tg.balao.offsetWidth; if (txt) tg.balao.classList.add('pop'); }
     tg.el.classList.toggle('mao', er.status === 'mao');
@@ -1743,7 +1833,7 @@ function preencherFicha2() {
   const A = andarDe(ficha2Andar), d = A.defs[ficha2Aberta], r = A.estado.robos[d.id] || {};
   $('#f2Nome').textContent = d.nome; $('#f2Func').textContent = d.funcao + ' · ' + d.corNome;
   $('#f2Dot').style.background = corCSS(d.cor);
-  $('#f2Status').textContent = statusAtend(A, d.id); $('#f2Hoje').textContent = (r.hoje || 0) + ' respostas';
+  $('#f2Status').textContent = statusAtend(A, d.id); $('#f2Hoje').textContent = A.decor === 'laboratorio' ? (r.hoje || 0) + ' comprada(s)' : (r.hoje || 0) + ' respostas';
   $('#f2Faz').textContent = d.faz;
   const lista = $('#f2Eventos'); lista.textContent = '';
   const nomes = { recebida: 'mensagem', resposta: 'respondeu', agendou: 'marcou', cancelou: 'cancelou', confirmou: 'confirmou', lembrete: 'lembrete', chamou_humano: 'chamou você', para_dono: 'para você', dono_respondeu: 'você respondeu', resolvido: 'resolvido', orcamento: 'orçamento', ferramenta: 'trabalhou', erro_ia: 'erro da IA' };
@@ -1869,7 +1959,37 @@ function exemploAndar(A) {   // sem servidor: conversas fictícias para demonstr
     montar();
   }, 7000 + Math.random() * 2000);
 }
-LISTA_ANDARES.forEach(A => (wsURL && (!MODO_CLIENTE || A.slug === NEG)) ? iniciarAndarWS(A, wsURL.replace(/\/ws$/, '/ws/' + A.slug)) : exemploAndar(A));
+// ----- 5º andar: as regras do laboratório (dados do Radar no servidor, ou um exemplo) -----
+function aplicarLab(A, d) {
+  A.estado = { ...estadoVazio(A), ...d };
+  A.defs.forEach((def, i) => {
+    const novo = (d.defs || [])[i] || { nome: 'Mesa ' + (i + 1), funcao: 'livre', corNome: 'sua regra', faz: def.faz };
+    Object.assign(def, { nome: novo.nome, funcao: novo.funcao, corNome: novo.corNome, faz: novo.faz || def.faz }, novo.cor ? { cor: novo.cor } : {});
+    if (A.placas[i]) desenharPlacaAtend(A, i);
+    const rb = A.robos[i]; if (rb && rb.corpo) rb.corpo.color.setHex(def.cor);
+    const tg = A.rotulos[i]; if (tg && tg.el) { tg.el.children[1].textContent = def.nome; tg.el.children[2].textContent = def.funcao; tg.el.style.setProperty('--c', corCSS(def.cor)); }
+  });
+  if (legendaDoAndar === A.n) legendaDoAndar = null;
+}
+function iniciarLab(A) {
+  if (wsURL && !DEMO && !MODO_CLIENTE) {
+    const buscar = () => fetch('/api/radar/andar').then(r => r.ok ? r.json() : null).then(d => { if (d && d.defs) aplicarLab(A, d); }).catch(() => {});
+    buscar(); setInterval(buscar, 60000);
+  } else {
+    const ex = [['Órion', 'BTC · Diário', 'livre', null, ''], ['Médias 9 × 21', 'BTC · 4 horas', 'atendendo', 'BTC', 'BTC desde 28/11 (+2,4%)'],
+                ['Bollinger', 'ETH · 4 horas', 'livre', null, ''], ['Rompimento de canal', 'BTC · 4 horas', 'mao', 'BTC', 'sinal de compra em BTC'],
+                ['Minha regra RSI', '20 moedas · Diário', 'atendendo', 'SOL, LINK, ADA', 'SOL desde 24/11 (-1,1%); LINK desde 23/11 (+3,5%)']];
+    aplicarLab(A, { modo: 'exemplo', negocio: { nome: 'Laboratório de regras' },
+      defs: ex.map(([nome, funcao], k) => ({ id: 'r' + (k + 1), nome, funcao, corNome: k < 4 ? 'clássica' : 'sua regra', faz: 'Exemplo: com o servidor ligado, aqui aparecem as regras salvas no laboratório.' })),
+      robos: Object.fromEntries(ex.map(([, , status, cliente, ultima], k) => ['r' + (k + 1), { status, cliente, ultima, hoje: status === 'atendendo' ? 1 : 0 }])),
+      hud: [{ rotulo: 'Regras nas mesas', valor: '5', sub: '1 com alerta no Telegram' }, { rotulo: 'Compradas agora (simulação)', valor: '4', sub: 'operações abertas pelas regras', cor: 'up' },
+            { rotulo: 'Sinais na última vela', valor: '1', sub: 'compra, venda, stop ou alvo', pequeno: true }],
+      tv: { titulo: 'RADAR · RESUMO DO DIA', rodape: 'Exemplo · conteúdo informativo', linhas: [{ a: 'SUP', b: 'Testando suporte: BTC, LINK, SUI', c: '3', ok: true }, { a: 'RES', b: 'Testando resistência: ETH, BNB', c: '2', ok: true }, { a: 'ROMP', b: 'Fecharam acima de uma resistência: UNI', c: '1', ok: true }, { a: 'TRIÂN', b: 'Triângulo simétrico: BTC, ETH, XRP', c: '3' }] },
+      painel: { titulo: 'LABORATÓRIO · suas regras ao vivo (simulação)', grande: '4 compradas', sub: '1 sinal na última vela · exemplo' } });
+  }
+}
+LISTA_ANDARES.forEach(A => A.decor === 'laboratorio' ? iniciarLab(A)
+  : (wsURL && (!MODO_CLIENTE || A.slug === NEG)) ? iniciarAndarWS(A, wsURL.replace(/\/ws$/, '/ws/' + A.slug)) : exemploAndar(A));
 window.escritorio.atendimento = (n = 2) => ANDARES[n].estado;   // para conferir pelo console do navegador
 
 // ----- elevador -----
@@ -1883,6 +2003,7 @@ function irAoAndar(n, instantaneo) {
   const dy = baseDo(n) - baseDo(andarAtual);
   const vinhaDoTerraco = andarAtual === 1;
   andarAtual = n;
+  document.body.classList.toggle('andar-lab', !!(ANDARES[n] && ANDARES[n].decor === 'laboratorio'));
   if (instantaneo) { controls.target.y += dy; camera.position.y += dy; }
   else { elevadorDy = dy; elevadorMovido = 0; elevadorAte = relogio + 1.4; }
   lua.position.y += dy; lua.target.position.y += dy;
@@ -1894,7 +2015,7 @@ function irAoAndar(n, instantaneo) {
       fichaAberta = null; seguindo = null;
     }
     $('#ficha2').hidden = true; ficha2Aberta = null; $('#simPainel').hidden = true; pendAntes = 0;
-    $('#hud2').hidden = false; $('#simBtn').hidden = false; $('#simBtn').textContent = ANDARES[n].botao || 'Simular cliente';
+    $('#hud2').hidden = false; $('#simBtn').hidden = !ANDARES[n].botao; $('#simBtn').textContent = ANDARES[n].botao || '';
     $('#legenda2').hidden = innerWidth <= 640; $('#leg2Abrir').hidden = !$('#legenda2').hidden;
     $('#simMsgs').dataset.n = '';
     atualizarAtend();
@@ -1995,11 +2116,11 @@ const cid = new THREE.Scene();
 const camC = new THREE.PerspectiveCamera(retrato ? 60 : 42, innerWidth / innerHeight, .5, 900);
 const ctlC = new THREE.OrbitControls(camC, renderer.domElement);
 ctlC.enableDamping = true; ctlC.maxPolarAngle = 1.42; ctlC.minDistance = 14; ctlC.maxDistance = 170; ctlC.enabled = false;
-const CID_VISTA = () => { camC.position.set(retrato ? 48 : 56, retrato ? 40 : 34, retrato ? 64 : 70); ctlC.target.set(0, retrato ? 15 : 14, 0); ctlC.update(); };
+const CID_VISTA = () => { camC.position.set(retrato ? 52 : 60, retrato ? 46 : 39, retrato ? 70 : 76); ctlC.target.set(0, retrato ? 18 : 16, 0); ctlC.update(); };
 const PREDIO = { w: 22, d: 18, terreo: 6, h: 6 };
 // do térreo para cima: 2º salão, 3º loja, 4º consultório e o terraço das criptos no topo
-const ANDARES_PREDIO = [2, 3, 4].map((n, k) => ({ n, y0: PREDIO.terreo + k * PREDIO.h }));
-const TOPO = PREDIO.terreo + 3 * PREDIO.h;
+const ANDARES_PREDIO = [2, 3, 4, 5].map((n, k) => ({ n, y0: PREDIO.terreo + k * PREDIO.h }));
+const TOPO = PREDIO.terreo + ANDARES_PREDIO.length * PREDIO.h;
 const cidAndares = {}, cidAlvos = [], cidAnimados = [];
 let cidSol, cidHemi, cidCeuHora = -1;
 
@@ -2186,6 +2307,10 @@ async function construirClientes() {
 function statusAndar(n) {
   if (n === 1) { const op = Object.values(estado).filter(e => e && e.aberto).length; return { ativos: op, esperando: 0, txt: op ? `${op} operando` : 'sem operações' }; }
   const A = ANDARES[n], rb = Object.values(A.estado.robos || {});
+  if (A.decor === 'laboratorio') {
+    const comp = +(((A.estado.hud || [])[1] || {}).valor || rb.filter(r => r.status === 'atendendo').length), sin = rb.filter(r => r.status === 'mao').length;
+    return { ativos: Math.min(comp, 5), esperando: sin, lab: true, txt: [comp ? `${comp} operaç${comp > 1 ? 'ões abertas' : 'ão aberta'}` : 'aguardando sinais', sin ? `⚡ ${sin} sinal${sin > 1 ? 'is' : ''} agora` : ''].filter(Boolean).join(' · ') };
+  }
   const ativos = rb.filter(r => r.status === 'atendendo').length, esperando = (A.estado.pendencias || []).length;
   return { ativos, esperando, txt: [ativos ? `${ativos} atendendo` : 'livre', esperando ? `✋ ${esperando} esperando você` : ''].filter(Boolean).join(' · ') };
 }
@@ -2224,8 +2349,10 @@ function atualizarPredio() {
     f.farol.material.emissive.setHex(st.esperando ? 0xffa000 : st.ativos ? 0x25d366 : 0x000000);
   });
   cidAndares[1].st = statusAndar(1);
-  const tot = ANDARES_PREDIO.reduce((a, { n }) => [a[0] + cidAndares[n].st.ativos, a[1] + cidAndares[n].st.esperando], [0, 0]);
+  const tot = ANDARES_PREDIO.filter(({ n }) => !cidAndares[n].st.lab).reduce((a, { n }) => [a[0] + cidAndares[n].st.ativos, a[1] + cidAndares[n].st.esperando], [0, 0]);
+  const sinaisLab = ANDARES_PREDIO.filter(({ n }) => cidAndares[n].st.lab).reduce((a, { n }) => a + cidAndares[n].st.esperando, 0);
   $('#cidResumo').textContent = `${tot[0]} conversa${tot[0] === 1 ? '' : 's'} agora` + (tot[1] ? ` · ✋ ${tot[1]} esperando você` : '')
+    + (sinaisLab ? ` · ⚡ ${sinaisLab} sinal${sinaisLab > 1 ? 'is' : ''} no laboratório` : '')
     + (cid.userData.clientes ? ` · ${cid.userData.clientes} cliente${cid.userData.clientes === 1 ? '' : 's'} na cidade` : '');
 }
 
@@ -2233,7 +2360,7 @@ function atualizarPredio() {
 const cidTags = {};
 function criarTagsCidade() {
   const box = $('#rotCidade');
-  [1, 4, 3, 2].forEach(n => {
+  [1, 5, 4, 3, 2].forEach(n => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'andarTag';
     const A = ANDARES[n]; b.style.setProperty('--c', n === 1 ? '#e8c35a' : A.destaque);
     const t = document.createElement('b'), s = document.createElement('span');
@@ -2243,7 +2370,7 @@ function criarTagsCidade() {
 }
 const v3 = new THREE.Vector3();
 function posicionarTagsCidade() {
-  [1, 2, 3, 4].forEach(n => {
+  [1, 2, 3, 4, 5].forEach(n => {
     const tg = cidTags[n], f = cidAndares[n]; if (!tg || !f) return;
     const y = n === 1 ? TOPO + 4 : f.y0 + PREDIO.h / 2 + .6;
     v3.set(-PREDIO.w / 2 - 1, y, PREDIO.d / 2).project(camC);

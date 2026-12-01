@@ -131,7 +131,9 @@ class RegraLivre(Estrategia):
         self.r = r
         maior = 30
         for c in r["entrada"] + r["saida"]:
-            maior = max(maior, c.get("n", 0) + 2, c.get("longa", 0) + 2, 40 if c["tipo"] == "macd_cruza" else 0)
+            # mesmo aquecimento das estratégias do terraço (média simples: n + 2; o resto: n + 5), para os resultados baterem
+            extra = 2 if c.get("media") == "sma" else 5
+            maior = max(maior, c.get("n", 0) + extra, c.get("longa", 0) + extra, 40 if c["tipo"] == "macd_cruza" else 0)
         self.aquecimento = maior
 
     def preparar(self, velas: list[Vela]) -> dict:
@@ -207,11 +209,57 @@ def _data(t: int) -> str:
     return datetime.fromtimestamp(t / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
 
 
+# As estratégias clássicas que os robôs do terraço rodaram, escritas como regras do laboratório.
+# (Vega, Atlas, Lyra e Sírius usam coisas que o laboratório não tem: tamanho pela volatilidade, compra em duas
+#  metades nos suportes, carteira e votação. Eles continuam só no terraço.)
+EMA200 = {"tipo": "preco_media", "lado": "acima", "media": "ema", "n": 200}
+CLASSICAS = [
+    {"id": "cl-orion", "curto": "Órion", "nome": "Clássica · Órion (tendência no diário)", "moeda": "BTC", "tf": "1d",
+     "entrada": [{"tipo": "preco_media", "lado": "acima", "media": "sma", "n": 200}],
+     "saida": [{"tipo": "preco_media", "lado": "abaixo", "media": "sma", "n": 200}], "stop": 0, "alvo": 0, "max_velas": 0},
+    {"id": "cl-medias", "curto": "Médias 9 × 21", "nome": "Clássica · Cruzamento de médias 9 × 21", "moeda": "BTC", "tf": "4h",
+     "entrada": [{"tipo": "cruz_medias", "lado": "acima", "media": "ema", "curta": 9, "longa": 21}, EMA200],
+     "saida": [{"tipo": "cruz_medias", "lado": "abaixo", "media": "ema", "curta": 9, "longa": 21}], "stop": 3, "alvo": 6, "max_velas": 60},
+    {"id": "cl-bollinger", "curto": "Bollinger", "nome": "Clássica · Bandas de Bollinger", "moeda": "ETH", "tf": "4h",
+     "entrada": [{"tipo": "bollinger", "lado": "abaixo"}, EMA200],
+     "saida": [{"tipo": "preco_media", "lado": "acima", "media": "sma", "n": 20}], "stop": 3, "alvo": 5, "max_velas": 60},
+    {"id": "cl-canal", "curto": "Canal 20 / 10", "nome": "Clássica · Rompimento de canal", "moeda": "BTC", "tf": "4h",
+     "entrada": [{"tipo": "rompe_max", "n": 20}, EMA200], "saida": [{"tipo": "perde_min", "n": 10}], "stop": 4, "alvo": 8, "max_velas": 60},
+    {"id": "cl-rsi", "curto": "RSI 30 / 55", "nome": "Clássica · Reversão por RSI", "moeda": "ETH", "tf": "4h",
+     "entrada": [{"tipo": "rsi_cruza", "lado": "acima", "n": 14, "valor": 30}, EMA200],
+     "saida": [{"tipo": "rsi", "lado": "acima", "n": 14, "valor": 55}], "stop": 3, "alvo": 5, "max_velas": 60},
+    {"id": "cl-macd", "curto": "MACD", "nome": "Clássica · Momento MACD", "moeda": "ETH", "tf": "4h",
+     "entrada": [{"tipo": "macd_cruza", "lado": "acima"}, EMA200],
+     "saida": [{"tipo": "macd_cruza", "lado": "abaixo"}], "stop": 3, "alvo": 6, "max_velas": 60},
+]
+
+
 class Laboratorio:
     def __init__(self, pasta: Path):
         self.arq = pasta / "radar_lab.json"
         self.cache: dict[tuple[str, str], tuple[float, list[Vela]]] = {}
         self.trava = threading.Lock()
+        self.garantir_classicas()
+
+    def garantir_classicas(self):
+        """Na primeira vez, as clássicas entram nas regras salvas (depois a pessoa pode apagar; não voltam sozinhas)."""
+        try:
+            dados = json.loads(self.arq.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            dados = {"regras": []}
+        if dados.get("classicas_ok"):
+            return
+        ids = {r.get("id") for r in dados.get("regras", [])}
+        for c in CLASSICAS:
+            if c["id"] not in ids:
+                r = limpar_regra(c)
+                r.update(id=c["id"], nome=c["nome"], classica=True, curto=c["curto"])
+                dados.setdefault("regras", []).append(r)
+        dados["classicas_ok"] = True
+        try:
+            self.arq.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            pass
 
     def velas(self, moeda: str, tf: str) -> list[Vela]:
         c = self.cache.get((moeda, tf))
@@ -333,10 +381,13 @@ class Laboratorio:
             antiga = next((x for x in self.salvas() if x.get("id") == regra.get("id")), None)
             if antiga and antiga.get("alerta"):
                 r["alerta"] = antiga["alerta"]
+            if antiga and antiga.get("classica"):
+                r["classica"] = True
+                r["curto"] = antiga.get("curto", "")
             lista = [x for x in self.salvas() if x.get("id") != regra.get("id")]
             r["id"] = regra.get("id") or uuid.uuid4().hex[:8]
             lista.insert(0, r)
-            self.arq.write_text(json.dumps({"regras": lista[:50]}, ensure_ascii=False, indent=1), encoding="utf-8")
+            self.arq.write_text(json.dumps({"regras": lista[:50], "classicas_ok": True}, ensure_ascii=False, indent=1), encoding="utf-8")
         return lista
 
     def definir_alerta(self, rid: str, ligado: bool, todas: bool) -> list[dict]:
@@ -345,7 +396,7 @@ class Laboratorio:
             for x in lista:
                 if x.get("id") == rid:
                     x["alerta"] = {"ligado": bool(ligado), "todas": bool(todas)}
-            self.arq.write_text(json.dumps({"regras": lista}, ensure_ascii=False, indent=1), encoding="utf-8")
+            self.arq.write_text(json.dumps({"regras": lista, "classicas_ok": True}, ensure_ascii=False, indent=1), encoding="utf-8")
         return lista
 
     # ---------- a regra agora (para os alertas) ----------
@@ -410,7 +461,7 @@ class Laboratorio:
     def apagar(self, rid: str) -> list[dict]:
         with self.trava:
             lista = [x for x in self.salvas() if x.get("id") != rid]
-            self.arq.write_text(json.dumps({"regras": lista}, ensure_ascii=False, indent=1), encoding="utf-8")
+            self.arq.write_text(json.dumps({"regras": lista, "classicas_ok": True}, ensure_ascii=False, indent=1), encoding="utf-8")
         return lista
 
 

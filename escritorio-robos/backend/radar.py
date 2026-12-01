@@ -224,6 +224,82 @@ def registrar(app: FastAPI, pasta: Path, raiz: Path, eh_admin):
             return JSONResponse({"erro": f"Não deu certo: {str(e)[:150]}"}, status_code=500)
         return JSONResponse({"erro": "ação desconhecida"}, status_code=400)
 
+    # ---------- o andar do Laboratório no escritório 3D ----------
+    cache_andar: dict = {"t": 0.0, "dados": None}
+    CORES_MESA = [0x22d3ee, 0x34d399, 0xfbbf24, 0xf472b6, 0xa78bfa]
+
+    def montar_andar() -> dict:
+        regras = lab.salvas()
+        vigiadas = [r for r in regras if (r.get("alerta") or {}).get("ligado")]
+        resto = [r for r in regras if r not in vigiadas]
+        mesas = (vigiadas + [r for r in resto if r.get("classica")] + resto)[:5]
+        robos, defs, eventos = {}, [], []
+        comprados = sinais = 0
+        nomes = {"fora": "aguardando sinal", "comprado": "comprado", "sinal_compra": "sinal de compra", "sinal_venda": "sinal de venda",
+                 "saiu": "saiu (stop/alvo/tempo)", "sem_dados": "sem histórico", "erro": "erro"}
+        for k, r in enumerate(mesas):
+            rid = f"r{k + 1}"
+            al = r.get("alerta") or {}
+            regra = {**r, "alerta": {"ligado": True, "todas": bool(al.get("todas"))}}
+            sits = [x for x in alertas.situacoes(regra) if x.get("estado") not in ("erro", "sem_dados")]
+            sinal = [x for x in sits if x["estado"] in ("sinal_compra", "sinal_venda", "saiu")]
+            comp = [x for x in sits if x["estado"] == "comprado"]
+            f = radar_analise.formatar
+            if sinal:
+                x = sinal[0]
+                status, cliente = "mao", ", ".join(s["moeda"] for s in sinal)
+                ultima = f"{nomes[x['estado']]} em {x['moeda']} (US$ {f(x.get('fechamento') or x.get('preco') or 0)})"
+            elif comp:
+                status, cliente = "atendendo", ", ".join(s["moeda"] for s in comp[:4]) + ("…" if len(comp) > 4 else "")
+                ultima = "; ".join(f"{s['moeda']} desde {s['desde'][8:10]}/{s['desde'][5:7]} ({s['resultado'] * 100:+.1f}%)".replace(".", ",") for s in comp[:3])
+            else:
+                status, cliente, ultima = "livre", None, ""
+            comprados += len(comp); sinais += len(sinal)
+            robos[rid] = {"status": status, "cliente": cliente, "ultima": ultima, "hoje": len(comp)}
+            nome_tf = radar_lab.TEMPOS_LAB[r["tf"]][0]
+            curto = r.get("curto") or next((c["curto"] for c in radar_lab.CLASSICAS if c["id"] == r.get("id")), "") or r["nome"].replace("Clássica · ", "").split(" (")[0]
+            if len(curto) > 22:
+                curto = curto[:21].rstrip() + "…"
+            defs.append({"id": rid, "regra_id": r["id"], "nome": curto, "funcao": f"{'20 moedas' if al.get('todas') else r['moeda']} · {nome_tf}",
+                         "cor": CORES_MESA[k], "corNome": "clássica" if r.get("classica") else "sua regra",
+                         "faz": radar_lab.descrever_regra(radar_lab.limpar_regra(r)) + (" Alerta no Telegram ligado." if al.get("ligado") else " (sem alerta no Telegram)")})
+            for x in sits[:20]:
+                eventos.append({"ts": x["data"][8:10] + "/" + x["data"][5:7], "robo": rid, "tipo": nomes.get(x["estado"], x["estado"]), "cliente": x["moeda"],
+                                "texto": (f"desde {x['desde'][8:10]}/{x['desde'][5:7]}: {x['resultado'] * 100:+.1f}%".replace(".", ",") if x.get("desde") else
+                                          f"fechamento US$ {radar_analise.formatar(x['fechamento'])}")})
+        # a TV mostra o resumo do Radar
+        try:
+            visao = motor.visao_geral("1d")
+            linhas = radar_alertas.linhas_resumo(visao["moedas"])
+        except Exception:
+            linhas = []
+        curtos = {"Testando suporte": "SUP", "Testando resistência": "RES", "Fecharam acima de uma resistência": "ROMP", "Fecharam abaixo de um suporte": "PERD"}
+        tv_linhas = []
+        for t, b in linhas[:7]:
+            qtd = len(b.split(", ")) if "de " not in b else ""
+            txt = t + ": " + b
+            tv_linhas.append({"a": curtos.get(t, t.split()[0][:5].upper()), "b": txt if len(txt) <= 44 else txt[:42].rsplit(" ", 1)[0] + "…",
+                              "c": str(qtd) if qtd else "", "ok": t in curtos})
+        return {
+            "tipo": "atendimento", "modo": "lab", "negocio": {"nome": "Laboratório de regras"},
+            "defs": defs, "robos": robos, "eventos": eventos, "pendencias": [],
+            "hud": [{"rotulo": "Regras nas mesas", "valor": str(len(mesas)), "sub": f"{len(vigiadas)} com alerta no Telegram"},
+                    {"rotulo": "Compradas agora (simulação)", "valor": str(comprados), "sub": "operações abertas pelas regras", "cor": "up"},
+                    {"rotulo": "Sinais na última vela", "valor": str(sinais), "sub": "compra, venda, stop ou alvo", "pequeno": True}],
+            "tv": {"titulo": "RADAR · RESUMO DO DIA", "linhas": tv_linhas, "rodape": "Conteúdo informativo · não é recomendação", "vazio": "Calculando o resumo…"},
+            "painel": {"titulo": "LABORATÓRIO · suas regras ao vivo (simulação)", "grande": f"{comprados} comprada{'s' if comprados != 1 else ''}",
+                       "sub": f"{sinais} sinal(is) na última vela · {len(vigiadas)} regra(s) com alerta"},
+        }
+
+    @app.get("/api/radar/andar")
+    async def andar(request: Request):
+        if negar(request):
+            return negar(request)
+        if not cache_andar["dados"] or time.time() - cache_andar["t"] > 60:
+            cache_andar["dados"] = await asyncio.to_thread(montar_andar)
+            cache_andar["t"] = time.time()
+        return cache_andar["dados"]
+
     @app.post("/api/radar/telegram")
     async def conectar_tg(request: Request):
         if negar(request):
