@@ -230,10 +230,10 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
 <button id="legAbrir" hidden>Legenda dos robôs</button>
 <nav id="elevador" aria-label="Elevador"><span>Elevador</span>
   <button type="button" data-andar="1" class="sel" aria-pressed="true">Terraço<br>Criptos</button>
-  <button type="button" data-andar="2" aria-pressed="false">2º andar<br>Salão</button>
-  <button type="button" data-andar="3" aria-pressed="false">3º andar<br>Loja</button>
-  <button type="button" data-andar="4" aria-pressed="false">4º andar<br>Consultório</button>
   <button type="button" data-andar="5" aria-pressed="false">5º andar<br>Laboratório</button>
+  <button type="button" data-andar="4" aria-pressed="false">4º andar<br>Consultório</button>
+  <button type="button" data-andar="3" aria-pressed="false">3º andar<br>Loja</button>
+  <button type="button" data-andar="2" aria-pressed="false">2º andar<br>Salão</button>
 </nav>
 <header id="hud2" hidden>
   <div class="card"><small id="h2r1">Clientes hoje</small><strong id="h2v1">0</strong><span class="sub" id="h2s1"></span></div>
@@ -1181,7 +1181,7 @@ somBtn.addEventListener('click', () => {
 // O mesmo código serve para qualquer negócio: cada andar tem os seus robôs, a sua decoração e os seus dados.
 // O estado vem do servidor (/ws/<slug>); sem servidor, cada andar mostra um exemplo com dados fictícios.
 const ANDARES = {
-  2: { y: -60, slug: 'atendimento', titulo: 'Atendentes do WhatsApp', destaque: '#25d366', destaqueHex: 0x25d366, tvFundo: ['#0f3d2e', '#06180f'],
+  2: { y: -240, slug: 'atendimento', titulo: 'Atendentes do WhatsApp', destaque: '#25d366', destaqueHex: 0x25d366, tvFundo: ['#0f3d2e', '#06180f'],
        parede: 0xe7ecf2, piso: ['#8a6a4a', '#4a3420'], logo: ['STUDIO NAVALHA & CIA', 'atendimento por WhatsApp'], hash: '#atendimento',
        nomeExemplo: 'Studio Navalha & Cia', botao: 'Simular cliente', decor: 'salao',
        defs: [
@@ -1191,7 +1191,7 @@ const ANDARES = {
          { id: 'lembretes', nome: 'Rafa', funcao: 'Lembretes', cor: 0xff6b6b, corNome: 'coral', faz: 'Manda lembrete na véspera e registra quem confirmou ou cancelou. Evita faltas.' },
          { id: 'humano', nome: 'Sol', funcao: 'Ajuda humana', cor: 0xd9d9e6, corNome: 'prata', faz: 'Quando precisa de uma pessoa (cliente insistiu, reclamação séria, decisão do dono), passa a conversa para você e levanta a mão até você responder.' },
        ] },
-  3: { y: -120, slug: 'loja', titulo: 'Vendedores da loja', destaque: '#ff8c1a', destaqueHex: 0xff8c1a, tvFundo: ['#4a2a0a', '#1a0f04'],
+  3: { y: -180, slug: 'loja', titulo: 'Vendedores da loja', destaque: '#ff8c1a', destaqueHex: 0xff8c1a, tvFundo: ['#4a2a0a', '#1a0f04'],
        parede: 0xefe6d8, piso: ['#9a9a9a', '#6a6a6a'], logo: ['CASA & OBRA', 'material de construção'], hash: '#loja',
        nomeExemplo: 'Casa & Obra Materiais', botao: 'Simular cliente', decor: 'loja',
        defs: [
@@ -1201,7 +1201,7 @@ const ANDARES = {
          { id: 'entregas', nome: 'Lia', funcao: 'Entregas', cor: 0xff6b6b, corNome: 'coral', faz: 'Calcula o frete pelo bairro e pelo peso (carro ou caminhão), aplica frete grátis acima do valor da loja e informa o prazo.' },
          { id: 'humano', nome: 'Seu Zé', funcao: 'Vendedor', cor: 0xd9d9e6, corNome: 'prata', faz: 'O vendedor de verdade: entra para desconto acima do limite, pedido grande ou de empresa e negociação. Levanta a mão quando precisa de você.' },
        ] },
-  4: { y: -180, slug: 'consultorio', titulo: 'Recepção do consultório', destaque: '#2bb3e6', destaqueHex: 0x2bb3e6, tvFundo: ['#0a3550', '#041826'],
+  4: { y: -120, slug: 'consultorio', titulo: 'Recepção do consultório', destaque: '#2bb3e6', destaqueHex: 0x2bb3e6, tvFundo: ['#0a3550', '#041826'],
        parede: 0xf3f7fa, piso: ['#c9d2da', '#a9b4be'], logo: ['SORRISO ODONTOLOGIA', 'consultório odontológico'], hash: '#consultorio',
        nomeExemplo: 'Sorriso Odontologia', botao: 'Simular paciente', decor: 'consultorio',
        defs: [
@@ -1211,7 +1211,7 @@ const ANDARES = {
          { id: 'lembretes', nome: 'Téo', funcao: 'Confirmações', cor: 0xff6b6b, corNome: 'coral', faz: 'Confirma na véspera e no dia da consulta, e lembra o paciente da revisão a cada 6 meses.' },
          { id: 'humano', nome: 'Você', funcao: 'Dentista', cor: 0xd9d9e6, corNome: 'prata', faz: 'Entra em urgências (dor, inchaço, sangramento), reclamações e dúvidas sobre tratamento. Levanta a mão até você responder.' },
        ] },
-  5: { y: -240, slug: 'laboratorio', titulo: 'Laboratório de regras', destaque: '#22d3ee', destaqueHex: 0x22d3ee, tvFundo: ['#082a3a', '#03121c'],
+  5: { y: -60, slug: 'laboratorio', titulo: 'Laboratório de regras', destaque: '#22d3ee', destaqueHex: 0x22d3ee, tvFundo: ['#082a3a', '#03121c'],
        parede: 0xdfe6ee, piso: ['#2a3340', '#1b222c'], logo: ['LABORATÓRIO', 'suas regras ao vivo · simulação'], hash: '#laboratorio',
        nomeExemplo: 'Laboratório de regras', botao: '', decor: 'laboratorio',
        defs: [0x22d3ee, 0x34d399, 0xfbbf24, 0xf472b6, 0xa78bfa].map((cor, k) => ({ id: 'r' + (k + 1), nome: 'Mesa ' + (k + 1), funcao: 'livre', cor, corNome: 'sua regra',
