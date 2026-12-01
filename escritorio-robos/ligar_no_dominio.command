@@ -83,8 +83,9 @@ if [ -z "$ID" ]; then
   ID="$(id_do_tunel)"
 fi
 [ -z "$ID" ] && { echo "Não achei o túnel '$TUNEL' na sua conta."; exit 1; }
-if [ ! -f "$DADOS/.dns_ok_$DOMINIO" ]; then
-  echo "Ligando $DOMINIO e www.$DOMINIO ao túnel..."
+# liga o domínio a ESTE computador toda vez (assim dá para alternar entre o Mac e o Windows)
+if true; then
+  echo "Ligando $DOMINIO e www.$DOMINIO ao túnel deste Mac..."
   for h in "$DOMINIO" "www.$DOMINIO"; do
     SAIDA="$("$CF" tunnel route dns --overwrite-dns "$TUNEL" "$h" 2>&1)"; OK=$?; echo "$SAIDA" | grep -v WRN
     if echo "$SAIDA" | grep -q "$h\.[a-z]"; then        # a autorização foi para outro domínio (ficou "nome.outrodominio")

@@ -137,6 +137,22 @@ O principal é `escritoriodosrobos.app.br` (sem acento: é o que vai nos links q
    de novo, rode o mesmo arquivo. Os dados ficam em `~/EscritorioDosRobos-dados` (fora da pasta do programa: atualizar
    o programa não apaga nada), com cópia de segurança diária.
 
+## Colocar no domínio pelo Windows
+
+O mesmo do Mac, num computador com Windows 10 ou 11:
+
+1. **Python (uma vez):** instale pelo python.org (Download) e, na primeira tela do instalador, marque
+   **"Add python.exe to PATH"**.
+2. Descompacte o zip, abra a pasta `escritorio-robos` e dê **dois cliques em `ligar_no_dominio_windows.bat`**.
+   Se o Windows mostrar "O Windows protegeu o computador", toque em **Mais informações › Executar assim mesmo**.
+3. Na primeira vez ele prepara o Python, baixa o programa da Cloudflare, abre o navegador para você clicar no
+   `escritoriodosrobos.app.br` e autorizar, e pede a senha do administrador.
+4. Pronto: o sistema fica no ar enquanto a janela estiver aberta, e o computador não dorme. Para desligar: Ctrl + C.
+
+Os dados ficam em `C:\Usuários\<você>\EscritorioDosRobos-dados`. Para levar os dados do Mac, copie a pasta
+`EscritorioDosRobos-dados` da sua pasta pessoal do Mac para a pasta pessoal do Windows antes de ligar.
+Use um computador de cada vez: o domínio passa a apontar para o último que ligou (Mac ou Windows), sozinho.
+
 ## Colocar na nuvem com https (recomendado para o WhatsApp de verdade)
 
 O `nuvem/instalar_nuvem.sh` instala tudo num servidor Ubuntu com **https automático e grátis** (Caddy), senha, serviço
