@@ -213,7 +213,8 @@ class ProvedorCompat:
 
     def conversar(self, mensagens: list, ferramentas: list) -> dict:
         """Uma chamada a /chat/completions. Devolve a mensagem do assistente (com ou sem tool_calls)."""
-        corpo = {"model": self.modelo, "messages": mensagens, "tools": ferramentas, "temperature": 0.3}
+        corpo = {"model": self.modelo, "messages": mensagens, "tools": ferramentas, "temperature": 0.3,
+                 "max_tokens": 1000}                 # resposta de WhatsApp é curta: o teto evita gasto fora do normal
         if self.nome == "Qwen":
             corpo["enable_thinking"] = False        # modelos Qwen3 híbridos: resposta direta, mais rápida
         req = urllib.request.Request(
