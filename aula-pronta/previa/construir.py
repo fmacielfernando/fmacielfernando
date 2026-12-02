@@ -35,7 +35,7 @@ dados = {
 }
 open(os.path.join(DIST, "dados.js"), "w", encoding="utf-8").write("window.DADOS=" + json.dumps(dados, ensure_ascii=False) + ";")
 shutil.copy(os.path.join(AQUI, "api-local.js"), DIST)
-for nome in ("estilo.css", "acess.js", "app.js", "offline.js"):
+for nome in ("estilo.css", "acess.js", "app.js", "offline.js", "opiniao.js"):
     shutil.copy(os.path.join(WEB, nome), DIST)
 
 

@@ -12,6 +12,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import hmac
+import re
+import secrets
+import threading
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -22,6 +26,33 @@ import ia
 PASTA = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(PASTA, "web")
 LIMITE_CORPO = 200_000
+ARQ_OPINIOES = os.path.join(PASTA, "dados", "opinioes.json")   # respostas do teste (fora do Git)
+TRAVA = threading.Lock()
+# chave para ver os resultados do teste: defina ADMIN_CHAVE; sem ela, uma chave nova é sorteada a cada início
+ADMIN_CHAVE = os.environ.get("ADMIN_CHAVE") or secrets.token_urlsafe(9)
+
+
+def _ler_opinioes() -> dict:
+    try:
+        with open(ARQ_OPINIOES, encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _limpar_registro(r) -> dict:
+    """Só os campos esperados, com tamanho limitado."""
+    r = r if isinstance(r, dict) else {}
+    form = r.get("form") if isinstance(r.get("form"), dict) else None
+    if form:
+        form = {str(k)[:30]: (v if isinstance(v, bool) else [str(x)[:60] for x in v][:20] if isinstance(v, list) else str(v)[:600])
+                for k, v in list(form.items())[:20]}
+    reacoes = {}
+    for k, v in list((r.get("reacoes") or {}).items())[:40] if isinstance(r.get("reacoes"), dict) else []:
+        if isinstance(v, dict):
+            reacoes[str(k)[:60]] = {"up": int(v.get("up") or 0), "down": int(v.get("down") or 0)}
+    return {"form": form, "reacoes": reacoes}
 with open(os.path.join(PASTA, "dados", "videoaulas.json"), encoding="utf-8") as _f:
     VIDEOAULAS = json.load(_f)
 
@@ -71,6 +102,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(gerador.ACERVO)
         if rota == "/api/videoaulas":
             return self._json(VIDEOAULAS)
+        if rota == "/api/opiniao":
+            q = dict(p.split("=", 1) for p in (self.path.split("?", 1) + [""])[1].split("&") if "=" in p)
+            return self._json({"ok": True, "registro": _ler_opinioes().get(q.get("id", ""), {})})
+        if rota == "/api/opinioes":
+            q = dict(p.split("=", 1) for p in (self.path.split("?", 1) + [""])[1].split("&") if "=" in p)
+            if not hmac.compare_digest(q.get("chave", ""), ADMIN_CHAVE):
+                return self._json({"erro": "chave inválida"}, 403)
+            return self._json({"registros": list(_ler_opinioes().values())})
         if rota == "/app":
             self.path = "/app.html"
         return super().do_GET()
@@ -102,6 +141,21 @@ class Handler(SimpleHTTPRequestHandler):
                                        "publico": "pequenos" if d.get("publico") == "pequenos" else "grandes"})
             r["srt"] = gerador.legenda_srt(r)
             return self._json(r)
+
+        if rota == "/api/opiniao":
+            tid = str(d.get("id", ""))
+            if not re.fullmatch(r"[a-z0-9]{8,40}", tid):
+                return self._json({"erro": "id inválido"}, 400)
+            with TRAVA:
+                todos = _ler_opinioes()
+                if tid not in todos and len(todos) >= 2000:
+                    return self._json({"erro": "limite de participantes"}, 400)
+                todos[tid] = _limpar_registro(d.get("registro"))
+                tmp = ARQ_OPINIOES + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(todos, f, ensure_ascii=False)
+                os.replace(tmp, ARQ_OPINIOES)
+            return self._json({"ok": True})
 
         if rota == "/api/ferramenta":
             turma = d.get("turma") if isinstance(d.get("turma"), dict) else {}
@@ -137,6 +191,7 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     a = ap.parse_args()
     print(f"Aula Pronta em http://localhost:{a.porta}  |  IA: {ia.descricao()}")
+    print(f"Resultados do teste (só para você): http://localhost:{a.porta}/app?chave={ADMIN_CHAVE}#resultados")
     ThreadingHTTPServer((a.host, a.porta), Handler).serve_forever()
 
 

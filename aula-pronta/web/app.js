@@ -109,7 +109,7 @@ $('#f-plano').onsubmit = async e => {
     habilidades: [...document.querySelectorAll('#habs input:checked')].map(i => i.value),
     saberes: [...document.querySelectorAll('#saberes input:checked')].map(i => i.value),
     ods: [...$('#ods').selectedOptions].map(o => o.value)};
-  try { ULTIMO_PLANO = await api('/api/plano', corpo); renderPlano(ULTIMO_PLANO, res); res.scrollIntoView({behavior:'smooth'}); }
+  try { ULTIMO_PLANO = await api('/api/plano', corpo); renderPlano(ULTIMO_PLANO, res); barraReacao(res, 'Criar plano'); res.scrollIntoView({behavior:'smooth'}); }
   catch (err) { res.innerHTML = `<p class="aviso">Não deu certo: ${esc(err.message)}</p>`; }
 };
 
@@ -122,7 +122,7 @@ function renderProntas() {
     || '<p>Nada encontrado. Que tal criar com a IA na aba "Criar plano"?</p>';
   $('#lista-prontas').querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
     const s = SEQ.find(x => x.id === b.dataset.id);
-    renderPlano({...s, tema: s.titulo, ciclo: ''}, $('#pronta-aberta'));
+    renderPlano({...s, tema: s.titulo, ciclo: ''}, $('#pronta-aberta')); barraReacao($('#pronta-aberta'), 'Sequências prontas');
     $('#pronta-aberta').scrollIntoView({behavior:'smooth'});
   });
 }
@@ -182,6 +182,7 @@ function renderRoteiro(r) {
     <h3>Fontes</h3><ul>${arr(r.fontes).map(f => `<li><a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a></li>`).join('')}</ul></div>`;
   r.id = r.id || ('gerado-' + Date.now());
   tocar(r, $('#v-player'));
+  barraReacao($('#v-player'), 'Vídeo do tema');
   $('#v-enviar').onclick = async () => {
     $('#v-msg').innerHTML = '<span class="carregando"></span> Enviando...';
     try { const d = await api('/api/video/enviar', r); $('#v-msg').innerHTML = `<p class="aviso">Enviado! Resposta: ${esc(d.resposta)}</p>`; }
@@ -316,7 +317,7 @@ async function rodarFerramenta(f, aspectos) {
   try {
     if (f.tipo === 'aula') {
       const p = await api('/api/plano', {seg: t.seg, ano: t.ano, comp: t.comp, tema, aulas: 1, minutos: 50, obs: (t.nec || []).length ? 'Estudantes com: ' + t.nec.join(', ') : ''});
-      ULTIMO_PLANO = p; renderPlano(p, res);
+      ULTIMO_PLANO = p; renderPlano(p, res); barraReacao(res, f.t);
     } else if (f.tipo === 'video') {
       $('#v-tema').value = tema; $('#v-ano').value = t.ano; $('#v-comp').value = t.comp; $('#v-publico').value = um('publico') || 'grandes';
       res.innerHTML = ''; abrir('video'); $('#f-video').requestSubmit();
@@ -325,6 +326,7 @@ async function rodarFerramenta(f, aspectos) {
         data: $('#fx-data')?.value ? $('#fx-data').value.split('-').reverse().join('/') : '', hora: $('#fx-hora')?.value || '', aspectos: {}};
       (aspectos || []).forEach(([k]) => { const v = um('asp-' + k); if (v) params.aspectos[k] = v; });
       renderBlocos(await api('/api/ferramenta', {tipo: f.tipo, turma: {seg: t.seg, ano: t.ano, comp: t.comp}, params}), res, $('#fx-nome')?.value || '');
+      barraReacao(res, f.t);
     }
     res.scrollIntoView({behavior: 'smooth'});
   } catch (err) { res.innerHTML = `<p class="aviso">Não deu certo: ${esc(err.message)}</p>`; }
@@ -417,10 +419,86 @@ function renderVideoteca(faixa = 'todos') {
   $('#lista-videos').innerHTML = itens.map(v => `<button class="cartao ferr" data-v="${esc(v.id)}"><div class="ic">${esc((v.cenas[0] || {}).emojis || '🎬')}</div>
     <span class="chip ${v.faixa === 'pequenos' ? 'am' : 'az'}">${v.faixa === 'pequenos' ? '🧸 pequenos' : '🎒 grandes'}</span><h3>${esc(v.titulo)}</h3><p>${esc(v.ano)} • ${esc(v.comp)} • ${v.cenas.length} cenas</p></button>`).join('');
   $('#lista-videos').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return;
-    tocar(VIDEOS.find(v => v.id === b.dataset.v), $('#player-area')); $('#player-area').scrollIntoView({behavior: 'smooth'}); };
+    tocar(VIDEOS.find(v => v.id === b.dataset.v), $('#player-area')); barraReacao($('#player-area'), 'Videoaulas prontas'); $('#player-area').scrollIntoView({behavior: 'smooth'}); };
 }
 $('#faixas').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return;
   $('#faixas').querySelectorAll('.aba').forEach(x => x.setAttribute('aria-selected', x === b)); renderVideoteca(b.dataset.f); };
+
+
+// ================= opinião (teste com professores)
+const PERGUNTAS = [
+  {k: 'segmento', p: '1. Em que segmento você dá aula?', o: ['Ed. Infantil', 'Anos iniciais', 'Anos finais', 'Outro']},
+  {k: 'experiencia', p: '2. Há quanto tempo é professor(a)?', o: ['Até 3 anos', '4 a 10', '11 a 20', 'Mais de 20']},
+  {k: 'rede', p: '3. Em que rede?', o: ['Municipal SP', 'Estadual', 'Particular', 'Outra']},
+  {k: 'usos', p: '4. Quantas vezes usou a plataforma?', o: ['1', '2 a 4', '5 a 10', 'Mais de 10']},
+  {k: 'ferramentas', p: '5. Quais ferramentas mais ajudaram? (pode marcar várias)', multi: true,
+   o: ['Aula de amanhã', 'Atividade para imprimir', 'Adaptar para inclusão', 'Prova + rubrica', 'Relatório descritivo', 'Recado às famílias', 'Turma agitada?', 'Aula vaga / substituição', 'Sondagem e agrupamentos', 'Vídeo do tema', 'Videoaulas prontas', 'Sequências prontas', 'Criar plano', 'Jogos']},
+  {k: 'tempo', p: '6. Quanto tempo economizou por semana?', o: ['Nada', 'Até 1 h', '1 a 3 h', 'Mais de 3 h']},
+  {k: 'qualidade', p: '7. O que saiu da plataforma ficou bom para usar em sala?', o: ['Usei como veio', 'Ajustei pouco', 'Ajustei muito', 'Não usei']},
+  {k: 'inclusao', p: '8. As adaptações de inclusão serviram?', o: ['Sim', 'Em parte', 'Não', 'Não usei']},
+  {k: 'nps', p: '9. De 0 a 10, quanto recomendaria a um colega?', o: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']},
+  {k: 'preco', p: '10. Quanto pagaria por mês?', o: ['Não pagaria', 'R$ 19,90', 'R$ 29,90', 'R$ 39,90', 'Mais']},
+  {k: 'pagamento', p: '11. Como prefere pagar?', o: ['Mensal', 'Anual com desconto', 'A escola pagar']},
+];
+function renderFormOpiniao() {
+  const f = Opiniao.form || {};
+  $('#perguntas').innerHTML = PERGUNTAS.map(q => `<div style="margin:16px 0"><label>${esc(q.p)}</label>${chips('op-' + q.k, q.o, !!q.multi, arr(f[q.k]))}</div>`).join('') +
+    `<label for="op-ajudou">12. O que mais ajudou? (opcional)</label><textarea id="op-ajudou" maxlength="600">${esc(f.ajudou || '')}</textarea>
+     <label for="op-faltou">13. O que faltou ou atrapalhou? (opcional)</label><textarea id="op-faltou" maxlength="600">${esc(f.faltou || '')}</textarea>
+     <label for="op-contato">14. Topa uma conversa de 15 min? Deixe WhatsApp ou e-mail (opcional)</label><input id="op-contato" maxlength="120" value="${esc(f.contato || '')}">
+     <label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" id="op-autoriza" style="width:auto" ${f.autoriza ? 'checked' : ''}> Autorizo usarem esse contato só para falar sobre o teste.</label>`;
+  ligarChips($('#perguntas'));
+  if (f.em) $('#op-msg').textContent = '✅ Você já respondeu. Pode mudar e enviar de novo.';
+}
+$('#f-opiniao').onsubmit = async e => {
+  e.preventDefault();
+  const form = {};
+  PERGUNTAS.forEach(q => { const v = valoresChips($(`#perguntas [data-chips="op-${q.k}"]`)); form[q.k] = q.multi ? v : (v[0] || ''); });
+  form.ajudou = $('#op-ajudou').value.trim(); form.faltou = $('#op-faltou').value.trim();
+  form.autoriza = $('#op-autoriza').checked; form.contato = form.autoriza ? $('#op-contato').value.trim() : '';
+  if (!form.nps || !form.preco) { $('#op-msg').textContent = 'Responda pelo menos as perguntas 9 e 10, por favor.'; return; }
+  $('#op-msg').textContent = 'Enviando...';
+  await Opiniao.enviarForm(form);
+  $('#op-msg').textContent = Opiniao.modo === 'local' ? '✅ Obrigado! (Guardado neste aparelho.)' : '✅ Obrigado! Sua opinião foi enviada.';
+};
+function barraReacao(alvo, nome) {
+  const d = document.createElement('div'); d.className = 'nao-imprime cartao'; d.style.cssText = 'margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px';
+  d.innerHTML = `<b>Isso te ajudou?</b><button type="button" class="btn peq" data-r="1" aria-label="Sim, ajudou">👍</button><button type="button" class="btn peq" data-r="0" aria-label="Não ajudou">👎</button><span class="r-msg" style="color:var(--suave)"></span>`;
+  d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return;
+    Opiniao.reagir(nome, b.dataset.r === '1'); d.querySelectorAll('[data-r]').forEach(x => x.disabled = true);
+    d.querySelector('.r-msg').textContent = b.dataset.r === '1' ? 'Que bom! Obrigado.' : 'Obrigado! Conte o que faltou na aba 💬 Opinião.'; };
+  alvo.appendChild(d);
+}
+async function renderResultados() {
+  const alvo = $('#res-conteudo'); alvo.innerHTML = '<span class="carregando"></span>';
+  let regs; try { regs = await Opiniao.todos(); } catch (e) { alvo.innerHTML = `<p class="aviso">${esc(e.message)}</p>`; return; }
+  const forms = regs.map(r => r.form).filter(Boolean);
+  const conta = (k, opcoes) => opcoes.map(o => [o, forms.filter(f => arr(f[k]).includes(o)).length]);
+  const barras = (titulo, pares) => { const max = Math.max(1, ...pares.map(p => p[1]));
+    return `<div class="cartao"><h3 style="margin-top:0">${esc(titulo)}</h3>${pares.map(([o, n]) => `<div style="display:grid;grid-template-columns:minmax(0,11em) 1fr 2.5em;gap:8px;align-items:center;margin:5px 0">
+      <span>${esc(o)}</span><span style="background:var(--linha);border-radius:6px;height:14px"><span style="display:block;height:14px;border-radius:6px;background:var(--azul);width:${n / max * 100}%"></span></span><b style="text-align:right">${n}</b></div>`).join('')}</div>`; };
+  const notas = forms.map(f => +f.nps).filter(n => !isNaN(n));
+  const nps = notas.length ? Math.round((notas.filter(n => n >= 9).length - notas.filter(n => n <= 6).length) / notas.length * 100) : null;
+  const pagaria = forms.filter(f => ['R$ 29,90', 'R$ 39,90', 'Mais'].includes(f.preco)).length;
+  const reac = {}; regs.forEach(r => Object.entries(r.reacoes || {}).forEach(([k, v]) => { reac[k] = reac[k] || {up: 0, down: 0}; reac[k].up += v.up || 0; reac[k].down += v.down || 0; }));
+  const reacPares = Object.entries(reac).sort((a, b) => (b[1].up + b[1].down) - (a[1].up + a[1].down));
+  alvo.innerHTML = `<div class="grade">
+      <div class="cartao"><div>Respostas do formulário</div><div style="font:800 2.4rem var(--titulo)">${forms.length}</div><small>${regs.length} professores usaram</small></div>
+      <div class="cartao"><div>NPS (meta: 30+)</div><div style="font:800 2.4rem var(--titulo)">${nps ?? '—'}</div><small>% notas 9–10 menos % notas 0–6</small></div>
+      <div class="cartao"><div>Pagariam R$ 29,90 ou mais (meta: 40%+)</div><div style="font:800 2.4rem var(--titulo)">${forms.length ? Math.round(pagaria / forms.length * 100) + '%' : '—'}</div></div>
+    </div>
+    ${forms.length ? `<div class="grade" style="margin-top:16px">${barras('Quanto pagaria', conta('preco', PERGUNTAS[9].o))}${barras('Tempo economizado por semana', conta('tempo', PERGUNTAS[5].o))}
+      ${barras('Qualidade para a sala', conta('qualidade', PERGUNTAS[6].o))}${barras('Como prefere pagar', conta('pagamento', PERGUNTAS[10].o))}
+      ${barras('Inclusão serviu?', conta('inclusao', PERGUNTAS[7].o))}${barras('Segmento', conta('segmento', PERGUNTAS[0].o))}</div>
+      <div style="margin-top:16px">${barras('Ferramentas que mais ajudaram', conta('ferramentas', PERGUNTAS[4].o).sort((a, b) => b[1] - a[1]))}</div>` : '<p class="aviso" style="margin-top:16px">Ainda não há respostas do formulário.</p>'}
+    <div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">"Isso te ajudou?" por ferramenta</h3>
+      ${reacPares.length ? reacPares.map(([k, v]) => `<p style="margin:4px 0">${esc(k)}: <b>👍 ${v.up}</b> · 👎 ${v.down} <small>(${Math.round(v.up / Math.max(1, v.up + v.down) * 100)}% positivo)</small></p>`).join('') : '<p>Nenhuma reação ainda.</p>'}</div>
+    <div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">O que disseram</h3>
+      ${forms.filter(f => f.ajudou || f.faltou).map(f => `<div style="border-top:1px solid var(--linha);padding:8px 0"><small>${esc(f.segmento)} · ${esc(f.experiencia)} · nota ${esc(f.nps)}</small>
+        ${f.ajudou ? `<p style="margin:4px 0">👍 ${esc(f.ajudou)}</p>` : ''}${f.faltou ? `<p style="margin:4px 0">🛠️ ${esc(f.faltou)}</p>` : ''}</div>`).join('') || '<p>Nenhum comentário ainda.</p>'}</div>
+    <div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">Toparam conversar</h3>
+      ${forms.filter(f => f.autoriza && f.contato).map(f => `<p style="margin:4px 0">${esc(f.contato)} <small>(${esc(f.segmento)})</small></p>`).join('') || '<p>Ninguém ainda.</p>'}</div>`;
+}
 
 // ---------------- início
 (async () => {
@@ -436,6 +514,8 @@ $('#faixas').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) re
   $('#comp').addEventListener('change', temaChips); temaChips(); resumoTurma(); aplicarTurmaNoForm();
   VIDEOS = await api('/api/videoaulas'); renderVideoteca(); renderOffline(); marcarRede();
   if (!TURMA) setTimeout(abrirTurma, 400);
+  Opiniao.pronto.then(async () => { renderFormOpiniao();
+    if (await Opiniao.podeVerResultados()) { $('#aba-resultados').hidden = false; $('#aba-resultados').addEventListener('click', renderResultados); if (location.hash === '#resultados') renderResultados(); } });
   const h = location.hash.slice(1);
   abrir(document.getElementById(h)?.classList.contains('painel') ? h : 'rapido');
 })();

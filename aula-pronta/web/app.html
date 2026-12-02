@@ -24,6 +24,8 @@
     <button class="aba" role="tab" data-p="acervo">📖 Acervo</button>
     <button class="aba" role="tab" data-p="jogos">🎮 Jogos</button>
     <button class="aba" role="tab" data-p="meus">⭐ Meus planos</button>
+    <button class="aba" role="tab" data-p="opiniao">💬 Opinião</button>
+    <button class="aba" role="tab" data-p="resultados" id="aba-resultados" hidden>📊 Resultados do teste</button>
   </nav>
 </div>
 <dialog id="dlg-turma" style="border:0;border-radius:18px;padding:0;max-width:520px;width:calc(100% - 32px);background:var(--papel);color:var(--tinta)">
@@ -121,8 +123,20 @@
   </section>
 
   <section class="painel" id="meus" role="tabpanel"><h2>Meus planos</h2><p style="color:var(--suave)">Guardados neste navegador.</p><div id="meus-lista" class="grade"></div><div id="meu-aberto"></div></section>
+  <section class="painel" id="opiniao" role="tabpanel">
+    <form class="cartao" id="f-opiniao" style="max-width:760px">
+      <h2>Sua opinião em 3 minutos</h2>
+      <p style="color:var(--suave)">Quase tudo é tocar nas opções. Não pedimos seu nome nem dados de alunos. Você pode voltar e mudar quando quiser.</p>
+      <div id="perguntas"></div>
+      <p><button class="btn prim" type="submit">Enviar opinião</button></p>
+      <p id="op-msg" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section class="painel" id="resultados" role="tabpanel"><h2>Resultados do teste</h2><div id="res-conteudo"></div></section>
 </main>
 <script src="offline.js"></script>
+<script src="opiniao.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

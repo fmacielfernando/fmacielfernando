@@ -33,6 +33,10 @@ python3 servidor.py            # abre em http://localhost:8100
 ```
 No Windows: dois cliques em `iniciar.bat`. No Mac: `bash iniciar.command`.
 
+## Teste com professores (opinião e resultados)
+
+A aba **💬 Opinião** tem o formulário do teste (14 perguntas, quase todas de tocar), e cada resultado gerado pergunta "Isso te ajudou? 👍 👎". As respostas ficam em `dados/opinioes.json` (fora do Git), uma por aparelho. Para ver os resultados (gráficos de preço, NPS, ferramentas, comentários e contatos), abra o endereço que o servidor mostra ao ligar: `http://localhost:8100/app?chave=...#resultados`. Para fixar a chave: `ADMIN_CHAVE=uma-chave-sua python3 servidor.py`. O roteiro do teste está no documento "Roteiro de teste — Aula Pronta".
+
 ## Ligar a IA Qwen
 
 Sem chave, tudo funciona no **modo modelo** (planos montados a partir de uma estrutura de sequência didática). Com a chave do Qwen (Alibaba Model Studio), a IA escreve planos sob medida:
