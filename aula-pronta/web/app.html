@@ -10,6 +10,7 @@
   <header class="topo">
     <a class="marca" href="/">Aula <b>Pronta</b></a>
     <span id="status-ia" class="chip"></span>
+    <span id="status-rede" class="chip rs" hidden>📴 Sem internet: usando o que está offline</span>
     <button class="btn peq" id="btn-turma" aria-haspopup="dialog">👩‍🏫 Minha turma: <span id="turma-resumo">escolher</span></button>
     <div class="acess"></div>
   </header>
@@ -49,6 +50,7 @@
     <h2>Videoaulas prontas para projetar</h2>
     <p style="color:var(--suave)">Com narração, legenda e pausas para a turma responder. Clique em tela cheia para usar no projetor ou na TV.</p>
     <div class="abas" id="faixas"><button class="aba" data-f="todos" aria-selected="true">Todos</button><button class="aba" data-f="pequenos">🧸 Pequenos (EI, 1º e 2º)</button><button class="aba" data-f="grandes">🎒 Grandes (3º ao 9º)</button></div>
+    <div id="offline-area"></div>
     <div id="player-area"></div>
     <div class="grade" id="lista-videos" style="margin-top:16px"></div>
   </section>
@@ -120,6 +122,7 @@
 
   <section class="painel" id="meus" role="tabpanel"><h2>Meus planos</h2><p style="color:var(--suave)">Guardados neste navegador.</p><div id="meus-lista" class="grade"></div><div id="meu-aberto"></div></section>
 </main>
+<script src="offline.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

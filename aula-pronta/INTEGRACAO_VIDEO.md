@@ -1,9 +1,8 @@
 # Ligando o seu programa de vídeo (narração + imagens + desenho vetorial)
 
-A aba **🎬 Vídeo curto** gera um roteiro por cenas. Hoje você pode:
+A aba **🎬 Vídeo curto** gera um roteiro por cenas. O professor não baixa o roteiro: ele vai do servidor direto para o seu programa.
 
-1. **Baixar o roteiro (JSON)** e a **legenda (.srt)** e abrir no seu programa.
-2. **Enviar direto**: ligue o servidor com o endereço do seu programa e o botão "Enviar ao programa de vídeo" manda o roteiro por POST:
+1. **Enviar direto**: ligue o servidor com o endereço do seu programa e o botão "Enviar ao programa de vídeo" manda o roteiro por POST:
 
 ```bash
 VIDEO_WEBHOOK_URL=http://localhost:5000/novo-video python3 servidor.py
@@ -33,6 +32,10 @@ VIDEO_WEBHOOK_URL=http://localhost:5000/novo-video python3 servidor.py
 - `imagem` → o pedido para o seu desenho vetorial (ou para o gerador de imagens).
 - `texto_na_tela` e `srt` → legenda e título de cada cena.
 - `fontes` → coloque na última tela ("Fontes:").
+
+## Vídeo pronto e modo offline
+
+Quando o seu programa devolver o vídeo, coloque o endereço em cada cena (`"video_url"` ou `"audio"` e `"imagem_url"`). O botão **📥 Deixar offline (2 dias)** já guarda esses arquivos no cache interno do app e apaga tudo depois de 48 horas. O professor não recebe arquivo para baixar.
 
 ## O que eu preciso saber do seu programa para ligar de vez
 

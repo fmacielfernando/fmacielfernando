@@ -166,10 +166,6 @@ function renderGuia() {
 
 // ---------------- vídeo
 function corCena(n) { return ['#2F5BEA', '#12A07A', '#E5487D', '#7B4FD6', '#FF7A1A', '#0E7F61'][n % 6]; }
-function baixar(nome, conteudo, tipo) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([conteudo], {type: tipo})); a.download = nome; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
 function renderRoteiro(r) {
   ULTIMO_ROTEIRO = r;
   const total = arr(r.cenas).reduce((s, c) => s + (+c.duracao_s || 10), 0);
@@ -178,16 +174,14 @@ function renderRoteiro(r) {
     <h2>${esc(r.titulo)}</h2><p><span class="chip">${total} s</span><span class="chip">${esc(r.formato || '')}</span><span class="chip am">${esc(r.origem || '')}</span></p>
     <div id="v-player"></div>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn peq" id="v-json">⬇ Roteiro (JSON)</button><button class="btn peq" id="v-srt">⬇ Legenda (.srt)</button>
       <button class="btn peq prim" id="v-enviar">🚀 Enviar ao programa de vídeo</button></p>
     <div id="v-msg"></div>
     ${arr(r.cenas).map(c => `<div class="cena"><div style="background:${corCena(c.n)};color:#fff;border-radius:10px;padding:10px;font-weight:700;text-align:center">Cena ${esc(c.n)}<br><small>${esc(c.duracao_s)} s</small></div>
       <div><p><b>🎙️</b> ${esc(c.narracao)}</p><p><b>🎨</b> ${esc(c.imagem)}</p><p><b>🔤 Na tela:</b> ${esc(c.texto_na_tela)}</p>
       <p style="color:var(--suave)"><b>Audiodescrição:</b> ${esc(c.audiodescricao)}</p></div></div>`).join('')}
     <h3>Fontes</h3><ul>${arr(r.fontes).map(f => `<li><a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a></li>`).join('')}</ul></div>`;
-  tocar({...r, id: 'gerado'}, $('#v-player'));
-  $('#v-json').onclick = () => baixar('roteiro-video.json', JSON.stringify(r, null, 2), 'application/json');
-  $('#v-srt').onclick = () => baixar('legenda.srt', r.srt || '', 'text/plain');
+  r.id = r.id || ('gerado-' + Date.now());
+  tocar(r, $('#v-player'));
   $('#v-enviar').onclick = async () => {
     $('#v-msg').innerHTML = '<span class="carregando"></span> Enviando...';
     try { const d = await api('/api/video/enviar', r); $('#v-msg').innerHTML = `<p class="aviso">Enviado! Resposta: ${esc(d.resposta)}</p>`; }
@@ -355,7 +349,8 @@ function tocar(v, alvo) {
     <div class="palco" id="palco" tabindex="0" aria-live="polite"><div class="barra"></div><div class="emo"></div><div class="tt"></div><div class="lg"></div></div>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn peq" data-c="ant">⏮</button><button class="btn peq prim" data-c="play">▶ Iniciar</button><button class="btn peq" data-c="prox">⏭</button>
-      <button class="btn peq" data-c="leg">CC Legenda</button><button class="btn peq" data-c="cheia">⛶ Tela cheia</button><button class="btn peq" data-c="json">⬇ Roteiro p/ meu programa</button></p>
+      <button class="btn peq" data-c="leg">CC Legenda</button><button class="btn peq" data-c="cheia">⛶ Tela cheia</button><button class="btn peq" data-c="off">📥 Deixar offline (2 dias)</button></p>
+    <p class="offline-info" style="font-size:.85rem;color:var(--suave);margin:0"></p>
     <p style="font-size:.85rem;color:var(--suave)">Fontes: ${arr(v.fontes).map(f => `<a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a>`).join(' • ')}</p></div>`;
   const palco = alvo.querySelector('#palco'), btnPlay = alvo.querySelector('[data-c=play]');
   const mostrar = () => { const c = cenas[i] || {};
@@ -384,9 +379,39 @@ function tocar(v, alvo) {
     if (c === 'prox' || c === 'ant') { pausado = true; speechSynthesis.cancel(); i = Math.max(0, Math.min(cenas.length - 1, i + (c === 'prox' ? 1 : -1))); mostrar(); btnPlay.textContent = '▶ Continuar'; }
     if (c === 'leg') { legenda = !legenda; mostrar(); }
     if (c === 'cheia') palco.requestFullscreen?.();
-    if (c === 'json') baixar(`videoaula-${v.id || 'tema'}.json`, JSON.stringify(v, null, 2), 'application/json'); };
+    if (c === 'off') alternarOffline(v, alvo); };
+  palco.addEventListener('contextmenu', e => e.preventDefault());
+  atualizarBotaoOffline(v, alvo);
   mostrar();
 }
+// ================= offline por 48 h (sem arquivo para baixar)
+async function atualizarBotaoOffline(v, alvo) {
+  const b = alvo.querySelector('[data-c=off]'), info = alvo.querySelector('.offline-info'); if (!b) return;
+  const reg = await Offline.obter(v.id).catch(() => null);
+  b.textContent = reg ? '🗑️ Tirar do offline' : '📥 Deixar offline (2 dias)';
+  info.textContent = reg ? `✅ Disponível sem internet neste aparelho por mais ${Offline.restante(reg)}. Depois some sozinho.` : '';
+}
+async function alternarOffline(v, alvo) {
+  const reg = await Offline.obter(v.id).catch(() => null);
+  try { if (reg) await Offline.remover(v.id); else await Offline.salvar(v); }
+  catch (e) { alert('Este navegador não permitiu guardar offline (modo anônimo?).'); }
+  atualizarBotaoOffline(v, alvo); renderOffline();
+}
+async function renderOffline() {
+  const lista = await Offline.listar();
+  $('#offline-area').innerHTML = lista.length ? `<div class="cartao" style="margin-bottom:16px"><h3 style="margin-top:0">📥 Disponíveis offline neste aparelho</h3>
+    ${lista.map(r => `<p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><b>${esc(r.dados.titulo)}</b>
+      <span class="chip am">apaga em ${esc(Offline.restante(r))}</span>
+      <button class="btn peq" data-tocar="${esc(r.id)}">▶ Tocar</button><button class="btn peq" data-tirar="${esc(r.id)}">🗑️ Tirar</button></p>`).join('')}
+    <p style="font-size:.8rem;color:var(--suave);margin:0">Ficam guardadas dentro do app, não viram arquivo. Depois de ${Offline.HORAS} horas são apagadas automaticamente.</p></div>` : '';
+  $('#offline-area').querySelectorAll('[data-tocar]').forEach(b => b.onclick = async () => {
+    const r = await Offline.obter(b.dataset.tocar); if (r) { tocar(r.dados, $('#player-area')); $('#player-area').scrollIntoView({behavior: 'smooth'}); } else renderOffline(); });
+  $('#offline-area').querySelectorAll('[data-tirar]').forEach(b => b.onclick = async () => { await Offline.remover(b.dataset.tirar); renderOffline(); });
+}
+const marcarRede = () => { $('#status-rede').hidden = navigator.onLine; };
+addEventListener('online', marcarRede); addEventListener('offline', marcarRede);
+setInterval(renderOffline, 60e3);
+
 function renderVideoteca(faixa = 'todos') {
   const itens = VIDEOS.filter(v => faixa === 'todos' || v.faixa === faixa);
   $('#lista-videos').innerHTML = itens.map(v => `<button class="cartao ferr" data-v="${esc(v.id)}"><div class="ic">${esc((v.cenas[0] || {}).emojis || '🎬')}</div>
@@ -409,7 +434,7 @@ $('#faixas').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) re
   preencherSelect($('#ods'), CUR.ods);
   renderProntas(); renderGuia(); renderAcervo(); renderMeus(); renderFerramentas();
   $('#comp').addEventListener('change', temaChips); temaChips(); resumoTurma(); aplicarTurmaNoForm();
-  VIDEOS = await api('/api/videoaulas'); renderVideoteca();
+  VIDEOS = await api('/api/videoaulas'); renderVideoteca(); renderOffline(); marcarRede();
   if (!TURMA) setTimeout(abrirTurma, 400);
   const h = location.hash.slice(1);
   abrir(document.getElementById(h)?.classList.contains('painel') ? h : 'rapido');

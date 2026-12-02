@@ -18,6 +18,11 @@ Plataforma para professores criarem planos de aula e sequências didáticas pela
 
 Barra de acessibilidade em todas as páginas: letra maior/menor, alto contraste, ouvir o texto. Fonte Atkinson Hyperlegible (feita para baixa visão).
 
+## Videoaulas offline (48 horas, sem download)
+
+O botão **📥 Deixar offline (2 dias)** guarda a videoaula dentro do app (IndexedDB e Cache do navegador, via service worker em `web/sw.js`), e não como arquivo na pasta de downloads. O app abre e toca sem internet. Depois de 48 horas, a videoaula é apagada automaticamente: a limpeza roda sempre que o app abre, a cada 5 minutos com ele aberto e, quando o navegador permite, em segundo plano. O professor não tem botão para baixar roteiro, legenda ou vídeo.
+Limites: no servidor real, precisa de HTTPS (em `localhost` funciona sem). Se o aparelho ficar desligado, o conteúdo vencido não toca mais e é apagado na próxima vez que o app abrir. Nenhum site impede 100% que alguém com conhecimento técnico copie o que está no navegador. Para vídeos MP4 de verdade, o próximo passo de proteção é usar streaming com DRM (Widevine/FairPlay).
+
 ## Ligar
 
 Precisa só do Python 3.9 ou mais novo (nada para instalar).
