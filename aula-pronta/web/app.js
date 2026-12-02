@@ -15,11 +15,11 @@ const gravarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); r
 
 // ---------------- abas
 function abrir(id) {
-  document.querySelectorAll('.aba').forEach(b => b.setAttribute('aria-selected', b.dataset.p === id));
+  document.querySelectorAll('nav .aba').forEach(b => b.setAttribute('aria-selected', b.dataset.p === id));
   document.querySelectorAll('.painel').forEach(p => p.classList.toggle('ativo', p.id === id));
   history.replaceState(null, '', '#' + id);
 }
-document.querySelectorAll('.aba').forEach(b => b.onclick = () => abrir(b.dataset.p));
+document.querySelectorAll('nav .aba').forEach(b => b.onclick = () => abrir(b.dataset.p));
 
 // ---------------- formulário do plano
 function preencherSelect(el, itens) { el.innerHTML = itens.map(i => `<option>${esc(i)}</option>`).join(''); }
@@ -176,9 +176,8 @@ function renderRoteiro(r) {
   $('#v-res').innerHTML = `<div class="cartao">
     ${r.aviso ? `<p class="aviso">${esc(r.aviso)}</p>` : ''}
     <h2>${esc(r.titulo)}</h2><p><span class="chip">${total} s</span><span class="chip">${esc(r.formato || '')}</span><span class="chip am">${esc(r.origem || '')}</span></p>
-    <div class="tela-video" id="tela"><div class="txt">▶ Pré-visualizar</div><div class="leg">Narração com a voz do navegador. O vídeo final sai do seu programa de vídeo.</div></div>
+    <div id="v-player"></div>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn peq" id="v-play">▶ Pré-visualizar</button><button class="btn peq" id="v-parar">⏹ Parar</button>
       <button class="btn peq" id="v-json">⬇ Roteiro (JSON)</button><button class="btn peq" id="v-srt">⬇ Legenda (.srt)</button>
       <button class="btn peq prim" id="v-enviar">🚀 Enviar ao programa de vídeo</button></p>
     <div id="v-msg"></div>
@@ -186,18 +185,7 @@ function renderRoteiro(r) {
       <div><p><b>🎙️</b> ${esc(c.narracao)}</p><p><b>🎨</b> ${esc(c.imagem)}</p><p><b>🔤 Na tela:</b> ${esc(c.texto_na_tela)}</p>
       <p style="color:var(--suave)"><b>Audiodescrição:</b> ${esc(c.audiodescricao)}</p></div></div>`).join('')}
     <h3>Fontes</h3><ul>${arr(r.fontes).map(f => `<li><a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a></li>`).join('')}</ul></div>`;
-  let parar = false;
-  $('#v-play').onclick = async () => {
-    parar = false; speechSynthesis.cancel();
-    for (const c of arr(r.cenas)) {
-      if (parar) break;
-      const t = $('#tela'); t.style.background = corCena(c.n);
-      t.innerHTML = `<div class="txt">${esc(c.texto_na_tela)}</div><div class="leg">${esc(c.narracao)}</div>`;
-      await new Promise(ok => { const u = new SpeechSynthesisUtterance(c.narracao); u.lang = 'pt-BR'; u.rate = .95; u.onend = ok; u.onerror = ok;
-        speechSynthesis.speak(u); setTimeout(ok, (+c.duracao_s || 10) * 1000 + 4000); });
-    }
-  };
-  $('#v-parar').onclick = () => { parar = true; speechSynthesis.cancel(); };
+  tocar({...r, id: 'gerado'}, $('#v-player'));
   $('#v-json').onclick = () => baixar('roteiro-video.json', JSON.stringify(r, null, 2), 'application/json');
   $('#v-srt').onclick = () => baixar('legenda.srt', r.srt || '', 'text/plain');
   $('#v-enviar').onclick = async () => {
@@ -211,7 +199,7 @@ $('#f-video').onsubmit = async e => {
   $('#v-res').innerHTML = '<div class="cartao"><span class="carregando"></span> Escrevendo o roteiro...</div>';
   const contexto = ULTIMO_PLANO && (ULTIMO_PLANO.tema === $('#v-tema').value || ULTIMO_PLANO.titulo === $('#v-tema').value)
     ? arr(ULTIMO_PLANO.etapas).map(x => x.titulo + ': ' + arr(x.atividades).join('; ')).join(' | ') : '';
-  try { renderRoteiro(await api('/api/video/roteiro', {tema: $('#v-tema').value, ano: $('#v-ano').value, comp: $('#v-comp').value, cenas: $('#v-cenas').value, contexto})); }
+  try { renderRoteiro(await api('/api/video/roteiro', {tema: $('#v-tema').value, ano: $('#v-ano').value, comp: $('#v-comp').value, cenas: $('#v-cenas').value, publico: $('#v-publico').value, contexto})); }
   catch (err) { $('#v-res').innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
 };
 
@@ -237,6 +225,178 @@ function renderMeus() {
     if (confirm('Apagar este plano?')) { gravarLS('ap-planos', lista.filter(p => p.id != b.dataset.apagar)); renderMeus(); $('#meu-aberto').innerHTML = ''; } });
 }
 
+
+// ================= Minha turma
+let TURMA = lerLS('ap-turma', null), VIDEOS = [];
+function turmaPadrao() { return TURMA || {seg: 'AI', ano: '1º ano', comp: 'Língua Portuguesa', nec: []}; }
+function resumoTurma() { const t = turmaPadrao(); $('#turma-resumo').textContent = TURMA ? `${t.ano} • ${t.comp}` : 'escolher'; }
+function abrirTurma() {
+  const t = turmaPadrao();
+  $('#t-seg').innerHTML = Object.entries(CUR.segmentos).map(([k, v]) => `<option value="${esc(k)}">${esc(v.nome)}</option>`).join('');
+  $('#t-seg').value = t.seg;
+  const enche = () => { const sg = $('#t-seg').value; preencherSelect($('#t-ano'), CUR.segmentos[sg].anos); preencherSelect($('#t-comp'), CUR.componentes[sg]); };
+  enche(); $('#t-ano').value = t.ano; $('#t-comp').value = t.comp; $('#t-seg').onchange = enche;
+  $('#t-nec').innerHTML = chips('nec', CUR.necessidades, true, t.nec || []);
+  ligarChips($('#t-nec'));
+  $('#dlg-turma').showModal();
+}
+$('#btn-turma').onclick = abrirTurma;
+$('#f-turma').addEventListener('submit', () => {
+  TURMA = {seg: $('#t-seg').value, ano: $('#t-ano').value, comp: $('#t-comp').value, nec: valoresChips($('#t-nec'))};
+  gravarLS('ap-turma', TURMA); resumoTurma(); aplicarTurmaNoForm();
+});
+function aplicarTurmaNoForm() {
+  if (!TURMA) return;
+  $('#seg').value = TURMA.seg; atualizarForm(); $('#ano').value = TURMA.ano; $('#comp').value = TURMA.comp; atualizarHabs();
+  if (TURMA.nec?.length && !$('#obs').value) $('#obs').value = 'Estudantes com: ' + TURMA.nec.join(', ');
+  temaChips();
+}
+
+// ================= chips
+function chips(nome, opcoes, multi, marcados = []) {
+  return `<div data-chips="${esc(nome)}" data-multi="${multi ? 1 : 0}">` + opcoes.map(o =>
+    `<button type="button" class="chipbtn" aria-pressed="${marcados.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join('') + '</div>';
+}
+function ligarChips(raiz) {
+  raiz.querySelectorAll('[data-chips]').forEach(g => g.onclick = e => {
+    const b = e.target.closest('.chipbtn'); if (!b) return;
+    if (g.dataset.multi !== '1') g.querySelectorAll('.chipbtn').forEach(x => x !== b && x.setAttribute('aria-pressed', 'false'));
+    b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+    g.dispatchEvent(new Event('mudou'));
+  });
+}
+const valoresChips = g => [...(g.matches('[data-chips]') ? g : g.querySelector('[data-chips]')).querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.v);
+const temasDe = comp => (CUR.temas || {})[comp] || [];
+function temaChips() {
+  $('#tema-chips').innerHTML = temasDe($('#comp').value).map(t => `<button type="button" class="chipbtn" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+  $('#tema-chips').onclick = e => { const b = e.target.closest('[data-t]'); if (b) $('#tema').value = b.dataset.t; };
+}
+
+// ================= ferramentas de 1 clique
+const FERR = [
+  {tipo: 'aula', ic: '⏰', t: 'Aula de amanhã', d: 'Uma aula completa, pronta para aplicar.', campos: ['tema']},
+  {tipo: 'atividade', ic: '📝', t: 'Atividade para imprimir', d: 'Mesma atividade em 3 níveis (DUA).', campos: ['tema']},
+  {tipo: 'inclusao', ic: '♿', t: 'Adaptar para inclusão', d: 'TEA, TDAH, DI, baixa visão, surdez...', campos: ['necessidade', 'tema']},
+  {tipo: 'prova', ic: '✅', t: 'Prova + rubrica', d: 'Questões, rubrica e versão acessível.', campos: ['tema', 'questoes']},
+  {tipo: 'relatorio', ic: '🗒️', t: 'Relatório descritivo', d: 'Marque o que observou e o texto sai pronto.', campos: ['aspectos']},
+  {tipo: 'recado', ic: '📨', t: 'Recado às famílias', d: 'Bilhete para a agenda + versão WhatsApp.', campos: ['tipo_recado', 'data']},
+  {tipo: 'foco', ic: '🧘', t: 'Turma agitada?', d: 'Dinâmicas de 5 minutos para a atenção.', campos: []},
+  {tipo: 'aula_vaga', ic: '🆘', t: 'Aula vaga / substituição', d: 'Atividade sem preparo, agora.', campos: []},
+  {tipo: 'sondagem', ic: '🔎', t: 'Sondagem e agrupamentos', d: 'Como diagnosticar e agrupar a turma.', campos: []},
+  {tipo: 'video', ic: '🎬', t: 'Vídeo do tema', d: 'Videoaula curta narrada para projetar.', campos: ['tema', 'publico']},
+];
+const ASPECTOS_JS = {
+  EI: [['interage', 'Interage com colegas e adultos'], ['expressa', 'Expressa ideias e sentimentos'], ['autonomia', 'Autonomia nos cuidados e na rotina'],
+       ['brinca', 'Participa das brincadeiras'], ['movimento', 'Explora movimentos'], ['historias', 'Interesse por histórias'], ['quantidades', 'Relaciona números e quantidades']],
+  AI: [['leitura', 'Leitura'], ['escrita', 'Escrita'], ['calculo', 'Raciocínio matemático'], ['participa', 'Participação nas atividades'], ['convivio', 'Convívio e colaboração'], ['organiza', 'Organização']],
+};
+function renderFerramentas() {
+  $('#ferramentas').innerHTML = FERR.map(f => `<button class="cartao ferr" data-f="${f.tipo}"><div class="ic">${f.ic}</div><h3>${f.t}</h3><p>${f.d}</p></button>`).join('');
+  $('#ferramentas').onclick = e => { const b = e.target.closest('[data-f]'); if (b) abrirFerramenta(FERR.find(f => f.tipo === b.dataset.f)); };
+}
+function abrirFerramenta(f) {
+  const t = turmaPadrao(), aspectos = ASPECTOS_JS[t.seg === 'EI' ? 'EI' : 'AI'];
+  let html = `<form class="cartao" id="f-ferr"><h2>${f.ic} ${f.t}</h2><p><span class="chip">${esc(t.ano)}</span><span class="chip az">${esc(t.comp)}</span>
+    <button type="button" class="btn peq" onclick="abrirTurma()">trocar turma</button></p>`;
+  if (f.campos.includes('necessidade')) html += `<label>Necessidade</label>${chips('necessidade', CUR.necessidades, false, [(t.nec || [])[0] || CUR.necessidades[0]])}`;
+  if (f.campos.includes('tema')) html += `<label>Tema</label>${chips('tema', temasDe(t.comp), false, [temasDe(t.comp)[0]])}`;
+  if (f.campos.includes('questoes')) html += `<label>Quantas questões</label>${chips('questoes', ['3', '5', '8', '10'], false, ['5'])}`;
+  if (f.campos.includes('publico')) html += `<label>Para quem</label>${chips('publico', ['pequenos', 'grandes'], false, [t.seg === 'EI' || ['1º ano', '2º ano'].includes(t.ano) ? 'pequenos' : 'grandes'])}`;
+  if (f.campos.includes('tipo_recado')) html += `<label>Tipo de recado</label>${chips('tipo_recado', ['Reunião de pais', 'Passeio / saída pedagógica', 'Pedido de material', 'Elogio', 'Comportamento', 'Tarefa de casa', 'Festa / evento'], false, ['Reunião de pais'])}`;
+  if (f.campos.includes('data')) html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label for="fx-data">Data</label><input id="fx-data" type="date"></div><div><label for="fx-hora">Hora</label><input id="fx-hora" type="time"></div></div>`;
+  if (f.campos.includes('aspectos')) html += `<p style="color:var(--suave)">Para cada aspecto: ✔ já faz • ◐ em desenvolvimento • ✗ precisa de apoio. Deixe em branco o que não quiser incluir.</p>` +
+    aspectos.map(([k, n]) => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0"><span style="min-width:210px">${esc(n)}</span>
+      <div data-chips="asp-${k}" data-multi="0"><button type="button" class="chipbtn" data-v="sim" aria-pressed="false">✔</button><button type="button" class="chipbtn" data-v="desenvolvendo" aria-pressed="false">◐</button><button type="button" class="chipbtn" data-v="nao" aria-pressed="false">✗</button></div></div>`).join('') +
+    `<label for="fx-nome">Nome do estudante (fica só no seu aparelho)</label><input id="fx-nome" placeholder="opcional">`;
+  html += `<p><button class="btn prim">✨ Pronto, gerar</button></p></form>`;
+  $('#ferr-form').innerHTML = html; $('#ferr-res').innerHTML = '';
+  ligarChips($('#ferr-form'));
+  $('#ferr-form').scrollIntoView({behavior: 'smooth'});
+  $('#f-ferr').onsubmit = e => { e.preventDefault(); rodarFerramenta(f, aspectos); };
+}
+const um = nome => { const g = document.querySelector(`#f-ferr [data-chips="${nome}"]`); return g ? valoresChips(g)[0] || '' : ''; };
+async function rodarFerramenta(f, aspectos) {
+  const t = turmaPadrao(), res = $('#ferr-res');
+  res.innerHTML = '<div class="cartao"><span class="carregando"></span> Preparando...</div>';
+  const tema = um('tema');
+  try {
+    if (f.tipo === 'aula') {
+      const p = await api('/api/plano', {seg: t.seg, ano: t.ano, comp: t.comp, tema, aulas: 1, minutos: 50, obs: (t.nec || []).length ? 'Estudantes com: ' + t.nec.join(', ') : ''});
+      ULTIMO_PLANO = p; renderPlano(p, res);
+    } else if (f.tipo === 'video') {
+      $('#v-tema').value = tema; $('#v-ano').value = t.ano; $('#v-comp').value = t.comp; $('#v-publico').value = um('publico') || 'grandes';
+      res.innerHTML = ''; abrir('video'); $('#f-video').requestSubmit();
+    } else {
+      const params = {tema, necessidade: um('necessidade'), questoes: um('questoes'), tipo_recado: um('tipo_recado'),
+        data: $('#fx-data')?.value ? $('#fx-data').value.split('-').reverse().join('/') : '', hora: $('#fx-hora')?.value || '', aspectos: {}};
+      (aspectos || []).forEach(([k]) => { const v = um('asp-' + k); if (v) params.aspectos[k] = v; });
+      renderBlocos(await api('/api/ferramenta', {tipo: f.tipo, turma: {seg: t.seg, ano: t.ano, comp: t.comp}, params}), res, $('#fx-nome')?.value || '');
+    }
+    res.scrollIntoView({behavior: 'smooth'});
+  } catch (err) { res.innerHTML = `<p class="aviso">Não deu certo: ${esc(err.message)}</p>`; }
+}
+function renderBlocos(r, alvo, nome) {
+  const troca = s => nome ? String(s ?? '').split('[NOME]').join(nome) : s;
+  alvo.innerHTML = `<article class="cartao imprime">${r.aviso ? `<p class="aviso">${esc(r.aviso)}</p>` : ''}
+    <h2>${esc(troca(r.titulo))}</h2>${r.origem ? `<span class="chip am">gerado por: ${esc(r.origem)}</span>` : ''}
+    <div class="nao-imprime" style="display:flex;gap:8px;margin:10px 0"><button class="btn peq" data-a="imp">🖨️ Imprimir</button><button class="btn peq" data-a="cop">📋 Copiar</button></div>
+    ${arr(r.blocos).map(b => `<h3>${esc(troca(b.titulo))}</h3>${b.texto ? `<p>${esc(troca(b.texto))}</p>` : ''}${arr(b.itens).length ? `<ul>${arr(b.itens).map(i => `<li>${esc(troca(i))}</li>`).join('')}</ul>` : ''}`).join('')}</article>`;
+  alvo.querySelector('[data-a=imp]').onclick = () => { document.querySelectorAll('.imprime').forEach(el => el !== alvo.firstElementChild && el.classList.remove('imprime')); window.print(); };
+  alvo.querySelector('[data-a=cop]').onclick = () => navigator.clipboard?.writeText(alvo.querySelector('article').innerText.replace(/🖨️ Imprimir\s*📋 Copiar/, '')).then(() => alert('Copiado.'));
+}
+
+// ================= videoaulas (tocador para projetar)
+const CORES = ['#2F5BEA', '#12A07A', '#E5487D', '#7B4FD6', '#FF7A1A', '#1E63D6'];
+let tocando = 0;
+function tocar(v, alvo) {
+  const cenas = arr(v.cenas), peq = v.faixa === 'pequenos' || v.publico === 'pequenos';
+  const id = ++tocando; let i = 0, pausado = false, legenda = true;
+  alvo.innerHTML = `<div class="cartao"><h3 style="margin-top:0">${esc(v.titulo)} ${v.ano ? `<span class="chip">${esc(v.ano)}</span>` : ''}</h3>
+    <div class="palco" id="palco" tabindex="0" aria-live="polite"><div class="barra"></div><div class="emo"></div><div class="tt"></div><div class="lg"></div></div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn peq" data-c="ant">⏮</button><button class="btn peq prim" data-c="play">▶ Iniciar</button><button class="btn peq" data-c="prox">⏭</button>
+      <button class="btn peq" data-c="leg">CC Legenda</button><button class="btn peq" data-c="cheia">⛶ Tela cheia</button><button class="btn peq" data-c="json">⬇ Roteiro p/ meu programa</button></p>
+    <p style="font-size:.85rem;color:var(--suave)">Fontes: ${arr(v.fontes).map(f => `<a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a>`).join(' • ')}</p></div>`;
+  const palco = alvo.querySelector('#palco'), btnPlay = alvo.querySelector('[data-c=play]');
+  const mostrar = () => { const c = cenas[i] || {};
+    palco.style.background = c.fundo || CORES[i % CORES.length];
+    palco.querySelector('.emo').textContent = c.emojis || '✨';
+    palco.querySelector('.tt').textContent = c.texto || c.texto_na_tela || '';
+    palco.querySelector('.lg').textContent = c.narracao || ''; palco.querySelector('.lg').style.display = legenda ? '' : 'none';
+    palco.querySelector('.barra').style.width = ((i + 1) / cenas.length * 100) + '%'; };
+  const falarCena = () => new Promise(ok => {
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(cenas[i].narracao); u.lang = 'pt-BR';
+      u.rate = peq ? .82 : .98; u.pitch = peq ? 1.25 : 1; u.onend = ok; u.onerror = ok; speechSynthesis.speak(u);
+      setTimeout(ok, 25000); } catch (e) { setTimeout(ok, 4000); } });
+  const rodar = async () => {
+    pausado = false; btnPlay.textContent = '⏸ Pausar';
+    while (i < cenas.length && !pausado && id === tocando) {
+      mostrar(); await falarCena(); if (pausado || id !== tocando) return;
+      const c = cenas[i];
+      if (/⏸|pause/i.test((c.texto || c.texto_na_tela || '') + ' ' + c.narracao)) {   // pausa para a turma responder
+        pausado = true; btnPlay.textContent = '▶ Continuar'; palco.querySelector('.lg').textContent = '⏸ Turma, pensem e respondam! Clique em Continuar.'; i++; return; }
+      await new Promise(ok => setTimeout(ok, 700)); i++;
+    }
+    if (i >= cenas.length) { btnPlay.textContent = '↺ Ver de novo'; i = 0; pausado = true; }
+  };
+  alvo.querySelector('p').onclick = e => { const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
+    if (c === 'play') { if (!pausado && btnPlay.textContent.includes('Pausar')) { pausado = true; speechSynthesis.cancel(); btnPlay.textContent = '▶ Continuar'; } else rodar(); }
+    if (c === 'prox' || c === 'ant') { pausado = true; speechSynthesis.cancel(); i = Math.max(0, Math.min(cenas.length - 1, i + (c === 'prox' ? 1 : -1))); mostrar(); btnPlay.textContent = '▶ Continuar'; }
+    if (c === 'leg') { legenda = !legenda; mostrar(); }
+    if (c === 'cheia') palco.requestFullscreen?.();
+    if (c === 'json') baixar(`videoaula-${v.id || 'tema'}.json`, JSON.stringify(v, null, 2), 'application/json'); };
+  mostrar();
+}
+function renderVideoteca(faixa = 'todos') {
+  const itens = VIDEOS.filter(v => faixa === 'todos' || v.faixa === faixa);
+  $('#lista-videos').innerHTML = itens.map(v => `<button class="cartao ferr" data-v="${esc(v.id)}"><div class="ic">${esc((v.cenas[0] || {}).emojis || '🎬')}</div>
+    <span class="chip ${v.faixa === 'pequenos' ? 'am' : 'az'}">${v.faixa === 'pequenos' ? '🧸 pequenos' : '🎒 grandes'}</span><h3>${esc(v.titulo)}</h3><p>${esc(v.ano)} • ${esc(v.comp)} • ${v.cenas.length} cenas</p></button>`).join('');
+  $('#lista-videos').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return;
+    tocar(VIDEOS.find(v => v.id === b.dataset.v), $('#player-area')); $('#player-area').scrollIntoView({behavior: 'smooth'}); };
+}
+$('#faixas').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return;
+  $('#faixas').querySelectorAll('.aba').forEach(x => x.setAttribute('aria-selected', x === b)); renderVideoteca(b.dataset.f); };
+
 // ---------------- início
 (async () => {
   [CUR, SEQ, ACV] = await Promise.all([api('/api/curriculo'), api('/api/sequencias'), api('/api/acervo')]);
@@ -247,7 +407,10 @@ function renderMeus() {
   atualizarForm();
   $('#saberes').innerHTML = CUR.matriz_de_saberes.map(s => `<label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" value="${esc(s.saber)}" style="width:auto">${s.icone} ${esc(s.saber)}</label>`).join('');
   preencherSelect($('#ods'), CUR.ods);
-  renderProntas(); renderGuia(); renderAcervo(); renderMeus();
+  renderProntas(); renderGuia(); renderAcervo(); renderMeus(); renderFerramentas();
+  $('#comp').addEventListener('change', temaChips); temaChips(); resumoTurma(); aplicarTurmaNoForm();
+  VIDEOS = await api('/api/videoaulas'); renderVideoteca();
+  if (!TURMA) setTimeout(abrirTurma, 400);
   const h = location.hash.slice(1);
-  abrir(document.getElementById(h)?.classList.contains('painel') ? h : 'criar');
+  abrir(document.getElementById(h)?.classList.contains('painel') ? h : 'rapido');
 })();

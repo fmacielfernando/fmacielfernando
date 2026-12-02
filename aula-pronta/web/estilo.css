@@ -54,3 +54,15 @@ textarea{min-height:80px}
 .tela-video .leg{position:absolute;bottom:12px;left:12px;right:12px;background:rgba(0,0,0,.7);padding:6px 10px;border-radius:8px;font-size:.95rem;z-index:1}
 @media print{.topo,.abas,.nao-imprime,form{display:none!important}.painel{display:none!important}.painel.ativo,.imprime{display:block!important}body{background:#fff;color:#000}.cartao{box-shadow:none;border:0}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.chipbtn{border:2px solid var(--linha);background:var(--papel);color:var(--tinta);font:700 .9rem var(--fonte);padding:6px 12px;border-radius:999px;cursor:pointer;margin:3px 4px 3px 0}
+.chipbtn[aria-pressed="true"]{background:var(--azul);border-color:var(--azul);color:#fff}
+.ferr{cursor:pointer;text-align:left;font:inherit;color:inherit}
+.ferr .ic{font-size:2.2rem}
+.palco{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4%;transition:background .6s}
+.palco .emo{font-size:clamp(3rem,12vw,8rem);line-height:1.1;animation:pula 1.6s ease-in-out infinite}
+.palco .tt{font:800 clamp(1.3rem,4.5vw,3rem) var(--titulo);margin-top:2%;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.palco .lg{position:absolute;left:3%;right:3%;bottom:4%;background:rgba(0,0,0,.72);border-radius:10px;padding:.5em .8em;font-size:clamp(.9rem,2.2vw,1.3rem)}
+.palco .barra{position:absolute;top:0;left:0;height:6px;background:#fff;opacity:.8;transition:width .4s}
+.palco:fullscreen{border-radius:0}
+@keyframes pula{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4%) scale(1.04)}}
+@media (prefers-reduced-motion: reduce){.palco .emo{animation:none}}

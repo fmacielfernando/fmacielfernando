@@ -229,7 +229,7 @@ Linguagem simples, frases curtas, uma ideia por cena, sempre com legenda e pensa
 Use SOMENTE as fontes fornecidas. Responda APENAS com JSON válido."""
 
 
-def roteiro_modelo(tema: str, ano: str, comp: str, cenas: int = 6) -> dict:
+def roteiro_modelo(tema: str, ano: str, comp: str, cenas: int = 6, publico: str = "grandes") -> dict:
     base = [
         ("Você já parou para pensar em {tema}? Hoje vamos descobrir juntos!", "Personagem criança curiosa com ponto de interrogação, fundo de sala de aula", "{tema}?"),
         ("{tema} está mais perto de nós do que parece. Olhe ao seu redor!", "Cena do bairro/casa com elementos do tema destacados em cores fortes", "Está ao nosso redor"),
@@ -238,6 +238,15 @@ def roteiro_modelo(tema: str, ano: str, comp: str, cenas: int = 6) -> dict:
         ("Agora é sua vez: pense em outro exemplo e conte para um colega.", "Duas crianças conversando, uma delas usando Libras", "Sua vez!"),
         ("Muito bem! Lembre: aprender é descobrir o mundo. Até a próxima!", "Turma diversa comemorando, confetes", "Até a próxima!"),
     ]
+    if publico == "pequenos":
+        base = [
+            ("Olá, amiguinhos! Hoje é dia de {tema}!", "Personagem fofo acenando, fundo colorido", "Oba! {tema}!"),
+            ("Olhe bem! Você conhece {tema}?", "Objeto grande e colorido do tema no centro", "Você conhece?"),
+            ("Vamos fazer juntos? Bata palmas!", "Crianças diversas batendo palmas", "Palmas! 👏"),
+            ("Repita comigo: {tema}! Muito bem!", "Balão de fala com a palavra do tema em letra bastão", "{tema}"),
+            ("Agora mostre para o amigo do lado!", "Duas crianças sorrindo, uma usando Libras", "Mostre ao amigo!"),
+            ("Tchau, tchau! Até a próxima!", "Personagem acenando, confetes", "Tchau! 👋"),
+        ]
     sel = (base * 2)[:max(3, min(cenas, 10))]
     lista = []
     for i, (narr, img, tela) in enumerate(sel, 1):
@@ -247,16 +256,23 @@ def roteiro_modelo(tema: str, ano: str, comp: str, cenas: int = 6) -> dict:
                       "audiodescricao": img.format(tema=tema)})
     return {"titulo": f"{tema} em 1 minuto", "ano": ano, "comp": comp, "cenas": lista,
             "fontes": fontes_para(comp, "EI" if ano in CURRICULO["segmentos"]["EI"]["anos"] else "AI")[:3],
-            "voz": "feminina, calma, ritmo lento", "formato": "vertical 9:16 ou horizontal 16:9", "origem": "modelo"}
+            "publico": publico,
+            "voz": "alegre, bem devagar, frases repetidas" if publico == "pequenos" else "calma, ritmo natural, com perguntas para pausar",
+            "formato": "vertical 9:16 ou horizontal 16:9", "origem": "modelo"}
 
 
 def roteiro_video(dados: dict) -> dict:
     tema, ano, comp = dados["tema"], dados.get("ano", ""), dados.get("comp", "")
     cenas = int(dados.get("cenas") or 6)
+    publico = dados.get("publico", "grandes")
     if not ia.disponivel():
-        return roteiro_modelo(tema, ano, comp, cenas)
+        return roteiro_modelo(tema, ano, comp, cenas, publico)
     fontes = fontes_para(comp, "AI") if comp else ACERVO["oficiais"]
-    usuario = (f"Tema: {tema}. Ano: {ano}. Componente: {comp}. Número de cenas: {cenas}. "
+    estilo = ("PÚBLICO PEQUENO (Educação Infantil, 1º e 2º ano): frases de no máximo 10 palavras, repetição, "
+              "convite a gestos e respostas em voz alta, personagens fofos, cores vivas." if publico == "pequenos" else
+              "PÚBLICO MAIOR (3º ao 9º ano): uma curiosidade para abrir, conceitos corretos, exemplo do cotidiano de SP, "
+              "uma cena 'Pause e responda' com pergunta desafiadora.")
+    usuario = (f"{estilo}\nTema: {tema}. Ano: {ano}. Componente: {comp}. Número de cenas: {cenas}. "
                f"Contexto do plano: {dados.get('contexto', '')[:1500]}\nFontes disponíveis: {json.dumps(fontes, ensure_ascii=False)}\n"
                'Formato: {"titulo":"...","cenas":[{"n":1,"duracao_s":10,"narracao":"...","imagem":"prompt vetorial",'
                '"texto_na_tela":"...","audiodescricao":"..."}],"fontes":[{"nome":"...","url":"..."}],"voz":"..."}')
@@ -265,10 +281,10 @@ def roteiro_video(dados: dict) -> dict:
         r = ia.extrair_json(texto)
         urls = {f["url"] for f in fontes}
         r["fontes"] = [f for f in r.get("fontes", []) if isinstance(f, dict) and f.get("url") in urls] or fontes[:3]
-        r.update({"ano": ano, "comp": comp, "formato": "vertical 9:16 ou horizontal 16:9", "origem": ia.descricao()})
+        r.update({"ano": ano, "comp": comp, "publico": publico, "formato": "vertical 9:16 ou horizontal 16:9", "origem": ia.descricao()})
         return r
     except Exception as e:
-        r = roteiro_modelo(tema, ano, comp, cenas)
+        r = roteiro_modelo(tema, ano, comp, cenas, publico)
         r["aviso"] = f"A IA não respondeu ({e}). Roteiro do modo modelo."
         return r
 

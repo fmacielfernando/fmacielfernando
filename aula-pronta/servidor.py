@@ -15,12 +15,15 @@ import os
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
+import ferramentas
 import gerador
 import ia
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(PASTA, "web")
 LIMITE_CORPO = 200_000
+with open(os.path.join(PASTA, "dados", "videoaulas.json"), encoding="utf-8") as _f:
+    VIDEOAULAS = json.load(_f)
 
 
 def _int(v, padrao, minimo, maximo):
@@ -66,6 +69,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(gerador.SEQUENCIAS)
         if rota == "/api/acervo":
             return self._json(gerador.ACERVO)
+        if rota == "/api/videoaulas":
+            return self._json(VIDEOAULAS)
         if rota == "/app":
             self.path = "/app.html"
         return super().do_GET()
@@ -93,9 +98,21 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"erro": "informe o tema"}, 400)
             r = gerador.roteiro_video({"tema": str(d["tema"])[:200], "ano": str(d.get("ano", ""))[:30],
                                        "comp": str(d.get("comp", ""))[:80], "cenas": _int(d.get("cenas"), 6, 3, 10),
-                                       "contexto": str(d.get("contexto", ""))[:1500]})
+                                       "contexto": str(d.get("contexto", ""))[:1500],
+                                       "publico": "pequenos" if d.get("publico") == "pequenos" else "grandes"})
             r["srt"] = gerador.legenda_srt(r)
             return self._json(r)
+
+        if rota == "/api/ferramenta":
+            turma = d.get("turma") if isinstance(d.get("turma"), dict) else {}
+            params = d.get("params") if isinstance(d.get("params"), dict) else {}
+            turma = {k: str(turma.get(k, ""))[:80] for k in ("seg", "ano", "comp")}
+            if turma["seg"] not in gerador.CURRICULO["segmentos"]:
+                turma["seg"] = "AI"
+            try:
+                return self._json(ferramentas.executar(str(d.get("tipo", "")), turma, params))
+            except ValueError as e:
+                return self._json({"erro": str(e)}, 400)
 
         if rota == "/api/video/enviar":
             url = os.environ.get("VIDEO_WEBHOOK_URL")

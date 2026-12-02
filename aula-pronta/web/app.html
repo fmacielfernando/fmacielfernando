@@ -10,10 +10,13 @@
   <header class="topo">
     <a class="marca" href="/">Aula <b>Pronta</b></a>
     <span id="status-ia" class="chip"></span>
+    <button class="btn peq" id="btn-turma" aria-haspopup="dialog">👩‍🏫 Minha turma: <span id="turma-resumo">escolher</span></button>
     <div class="acess"></div>
   </header>
   <nav class="abas" role="tablist" aria-label="Seções">
+    <button class="aba" role="tab" data-p="rapido">⚡ 1 clique</button>
     <button class="aba" role="tab" data-p="criar">📋 Criar plano</button>
+    <button class="aba" role="tab" data-p="videoteca">📺 Videoaulas prontas</button>
     <button class="aba" role="tab" data-p="prontas">📚 Sequências prontas</button>
     <button class="aba" role="tab" data-p="guia">💡 Crie a sua</button>
     <button class="aba" role="tab" data-p="video">🎬 Vídeo curto</button>
@@ -22,7 +25,33 @@
     <button class="aba" role="tab" data-p="meus">⭐ Meus planos</button>
   </nav>
 </div>
+<dialog id="dlg-turma" style="border:0;border-radius:18px;padding:0;max-width:520px;width:calc(100% - 32px);background:var(--papel);color:var(--tinta)">
+  <form method="dialog" class="cartao" id="f-turma" style="border:0">
+    <h2>Minha turma</h2><p style="color:var(--suave)">Escolha uma vez. Todas as ferramentas já vêm prontas para essa turma.</p>
+    <label for="t-seg">Segmento</label><select id="t-seg"></select>
+    <label for="t-ano">Ano</label><select id="t-ano"></select>
+    <label for="t-comp">Componente principal</label><select id="t-comp"></select>
+    <label>Na minha turma há estudantes com</label><div id="t-nec"></div>
+    <p><button class="btn prim" value="ok">Salvar</button></p>
+  </form>
+</dialog>
 <main class="wrap">
+
+  <section class="painel" id="rapido" role="tabpanel">
+    <h2>O que você precisa agora?</h2>
+    <p style="color:var(--suave)">Sem escrever pedidos: toque, escolha e pronto.</p>
+    <div class="grade" id="ferramentas"></div>
+    <div id="ferr-form" style="margin-top:20px"></div>
+    <div id="ferr-res" style="margin-top:20px"></div>
+  </section>
+
+  <section class="painel" id="videoteca" role="tabpanel">
+    <h2>Videoaulas prontas para projetar</h2>
+    <p style="color:var(--suave)">Com narração, legenda e pausas para a turma responder. Clique em tela cheia para usar no projetor ou na TV.</p>
+    <div class="abas" id="faixas"><button class="aba" data-f="todos" aria-selected="true">Todos</button><button class="aba" data-f="pequenos">🧸 Pequenos (EI, 1º e 2º)</button><button class="aba" data-f="grandes">🎒 Grandes (3º ao 9º)</button></div>
+    <div id="player-area"></div>
+    <div class="grade" id="lista-videos" style="margin-top:16px"></div>
+  </section>
 
   <section class="painel" id="criar" role="tabpanel">
     <div class="duas">
@@ -31,7 +60,7 @@
         <label for="seg">Segmento</label><select id="seg"></select>
         <label for="ano">Ano / turma</label><select id="ano"></select>
         <label for="comp">Componente / campo de experiência</label><select id="comp"></select>
-        <label for="tema">Tema da aula</label><input id="tema" required placeholder="Ex.: frações, ciclo da água, contos de fadas">
+        <label for="tema">Tema da aula</label><input id="tema" required placeholder="Toque numa sugestão ou escreva"><div id="tema-chips" style="margin-top:6px"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div><label for="aulas">Nº de aulas</label><input id="aulas" type="number" min="1" max="10" value="4"></div>
           <div><label for="minutos">Minutos/aula</label><input id="minutos" type="number" min="20" max="120" value="50"></div>
@@ -70,6 +99,7 @@
         <label for="v-tema">Tema</label><input id="v-tema" required>
         <label for="v-ano">Ano</label><input id="v-ano" placeholder="5º ano">
         <label for="v-comp">Componente</label><input id="v-comp" placeholder="Ciências">
+        <label for="v-publico">Para quem</label><select id="v-publico"><option value="pequenos">🧸 Pequenos (EI, 1º e 2º ano)</option><option value="grandes" selected>🎒 Grandes (3º ao 9º ano)</option></select>
         <label for="v-cenas">Cenas</label><input id="v-cenas" type="number" min="3" max="10" value="6">
         <p><button class="btn prim" type="submit">🎬 Gerar roteiro</button></p>
       </form>

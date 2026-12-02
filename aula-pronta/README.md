@@ -6,6 +6,8 @@ Plataforma para professores criarem planos de aula e sequências didáticas pela
 
 | Aba | O que faz |
 |---|---|
+| ⚡ 1 clique | O professor cadastra a turma uma vez (ano, componente, necessidades). Depois é só tocar: aula de amanhã, atividade em 3 níveis, adaptação para inclusão, prova + rubrica, relatório descritivo (o nome não sai do aparelho), recado às famílias, dinâmicas de foco, aula vaga, sondagem e vídeo do tema. |
+| 📺 Videoaulas prontas | 8 videoaulas (4 para pequenos, 4 para grandes) com narração, legenda, tela cheia e pausas automáticas para a turma responder. |
 | 📋 Criar plano | Segmento, ano, componente, tema e nº de aulas → sequência aula a aula com habilidades BNCC, Matriz de Saberes, ODS, DUA, acessibilidade, avaliação, ilustrações vetoriais sugeridas, fontes e educadores de referência. Imprime/salva em PDF. |
 | 📚 Sequências prontas | 6 sequências completas (Ed. Infantil, alfabetização, frações, ciclo da água, migrações em SP, célula). |
 | 💡 Crie a sua | Guia em 6 passos, sorteio de estratégias ativas e checklist DUA. |
@@ -44,6 +46,8 @@ Ou crie `aula-pronta/ia.json` com `{"chave": "sk-...", "modelo": "qwen-plus"}` (
 - `servidor.py` — servidor e API (`/api/plano`, `/api/video/roteiro`, `/api/video/enviar`...)
 - `gerador.py` — monta planos e roteiros (IA ou modo modelo)
 - `ia.py` — cliente do Qwen
+- `ferramentas.py` — ferramentas de 1 clique (modelo pronto + IA)
+- `DORES_E_SOLUCOES.md` — dores do professor e como o app resolve
 - `dados/` — currículo (BNCC + Matriz de Saberes + ODS), sequências prontas, acervo
 - `web/` — páginas (inicial, app, viabilidade, jogos)
 - `ESTUDO_PRECO.md` — a conta dos R$ 39,90
