@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viabilidade Aula Pronta</title><link rel="stylesheet" href="estilo.css"><script src="acess.js"></script>
+<style>.kpi{font:800 2rem var(--titulo)}.pos{color:var(--verde)}.neg{color:var(--rosa)}
+table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-bottom:1px solid var(--linha)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.campo{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center}.campo label{margin:6px 0;font-weight:400}</style></head>
+<body><div class="wrap"><header class="topo"><a class="marca" href="/">Aula <b>Pronta</b></a><div class="acess"></div></header>
+<main>
+<h1>A mensalidade de R$ 39,90 dá lucro?</h1>
+<p>Mude os números e veja na hora. Os valores iniciais são estimativas explicadas no <code>ESTUDO_PRECO.md</code>.</p>
+<div class="duas">
+  <form class="cartao" id="f" oninput="calc()">
+    <h3>Receita</h3>
+    <div class="campo"><label for="preco">Mensalidade (R$)</label><input id="preco" type="number" step="0.1" value="39.90"></div>
+    <div class="campo"><label for="assin">Assinantes pagantes</label><input id="assin" type="number" value="200"></div>
+    <h3>Custos por assinante (mês)</h3>
+    <div class="campo"><label for="gw">Gateway de pagamento (%)</label><input id="gw" type="number" step="0.1" value="5"></div>
+    <div class="campo"><label for="gwfixo">Gateway, taxa fixa (R$)</label><input id="gwfixo" type="number" step="0.01" value="0.50"></div>
+    <div class="campo"><label for="imp">Imposto Simples (%)</label><input id="imp" type="number" step="0.1" value="6"></div>
+    <div class="campo"><label for="planos">Planos com IA por professor</label><input id="planos" type="number" value="15"></div>
+    <div class="campo"><label for="cplano">Custo IA por plano (R$)</label><input id="cplano" type="number" step="0.01" value="0.04"></div>
+    <div class="campo"><label for="videos">Vídeos por professor</label><input id="videos" type="number" value="4"></div>
+    <div class="campo"><label for="cvideo">Custo por vídeo: voz + imagens (R$)</label><input id="cvideo" type="number" step="0.1" value="1.00"></div>
+    <h3>Custos fixos (mês)</h3>
+    <div class="campo"><label for="fixo">Servidor, domínio, contador, ferramentas (R$)</label><input id="fixo" type="number" value="700"></div>
+    <div class="campo"><label for="mkt">Marketing (R$)</label><input id="mkt" type="number" value="1500"></div>
+    <div class="campo"><label for="churn">Cancelamentos por mês (%)</label><input id="churn" type="number" step="0.5" value="8"></div>
+  </form>
+  <div>
+    <div class="grade">
+      <div class="cartao"><div>Lucro do mês</div><div class="kpi" id="lucro"></div></div>
+      <div class="cartao"><div>Margem por assinante</div><div class="kpi" id="margem"></div></div>
+      <div class="cartao"><div>Assinantes para empatar</div><div class="kpi" id="empate"></div></div>
+      <div class="cartao"><div>Valor de um assinante na vida (LTV)</div><div class="kpi" id="ltv"></div></div>
+    </div>
+    <div class="cartao" style="margin-top:16px"><h3>Por assinante</h3><table id="tab"></table></div>
+    <p class="aviso" id="conclusao" style="margin-top:16px"></p>
+  </div>
+</div></main></div>
+<script>
+const v=id=>parseFloat(document.getElementById(id).value)||0;
+const R=x=>x.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function calc(){
+  const p=v('preco'),gw=p*v('gw')/100+v('gwfixo'),imp=p*v('imp')/100,ia=v('planos')*v('cplano')+v('videos')*0.01,vid=v('videos')*v('cvideo');
+  const custo=gw+imp+ia+vid,m=p-custo,fixos=v('fixo')+v('mkt'),lucro=m*v('assin')-fixos;
+  const emp=m>0?Math.ceil(fixos/m):Infinity,ltv=v('churn')>0?m/(v('churn')/100):0;
+  document.getElementById('lucro').innerHTML=`<span class="${lucro>=0?'pos':'neg'}">${R(lucro)}</span>`;
+  document.getElementById('margem').textContent=`${R(m)} (${(m/p*100||0).toFixed(0)}%)`;
+  document.getElementById('empate').textContent=isFinite(emp)?emp:'nunca';
+  document.getElementById('ltv').textContent=R(ltv);
+  document.getElementById('tab').innerHTML=[['Mensalidade',p],['Gateway',-gw],['Impostos',-imp],['IA (planos + roteiros)',-ia],['Vídeos (voz e imagens)',-vid],['Sobra para custos fixos e lucro',m]]
+    .map(([a,b])=>`<tr><td>${a}</td><td>${R(b)}</td></tr>`).join('');
+  document.getElementById('conclusao').textContent=m<=0?'Com esses números cada assinante dá prejuízo: limite os vídeos ou aumente o preço.':
+    `Cada assinante deixa ${R(m)}. Com ${R(fixos)} de custos fixos, você empata com ${emp} assinantes. Um cliente vale cerca de ${R(ltv)} enquanto fica: dá para gastar até ~${R(ltv/3)} para conquistar cada um (regra LTV/CAC ≥ 3).`;
+}
+calc();
+</script></body></html>

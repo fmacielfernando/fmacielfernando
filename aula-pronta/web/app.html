@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aula Pronta</title>
+<link rel="stylesheet" href="estilo.css"><script src="acess.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="topo">
+    <a class="marca" href="/">Aula <b>Pronta</b></a>
+    <span id="status-ia" class="chip"></span>
+    <div class="acess"></div>
+  </header>
+  <nav class="abas" role="tablist" aria-label="Seções">
+    <button class="aba" role="tab" data-p="criar">📋 Criar plano</button>
+    <button class="aba" role="tab" data-p="prontas">📚 Sequências prontas</button>
+    <button class="aba" role="tab" data-p="guia">💡 Crie a sua</button>
+    <button class="aba" role="tab" data-p="video">🎬 Vídeo curto</button>
+    <button class="aba" role="tab" data-p="acervo">📖 Acervo</button>
+    <button class="aba" role="tab" data-p="jogos">🎮 Jogos</button>
+    <button class="aba" role="tab" data-p="meus">⭐ Meus planos</button>
+  </nav>
+</div>
+<main class="wrap">
+
+  <section class="painel" id="criar" role="tabpanel">
+    <div class="duas">
+      <form id="f-plano" class="cartao">
+        <h2>Sem tempo? Comece aqui.</h2>
+        <label for="seg">Segmento</label><select id="seg"></select>
+        <label for="ano">Ano / turma</label><select id="ano"></select>
+        <label for="comp">Componente / campo de experiência</label><select id="comp"></select>
+        <label for="tema">Tema da aula</label><input id="tema" required placeholder="Ex.: frações, ciclo da água, contos de fadas">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label for="aulas">Nº de aulas</label><input id="aulas" type="number" min="1" max="10" value="4"></div>
+          <div><label for="minutos">Minutos/aula</label><input id="minutos" type="number" min="20" max="120" value="50"></div>
+        </div>
+        <fieldset style="border:0;padding:0;margin:0"><legend><label style="margin-bottom:0">Habilidades BNCC</label></legend><div id="habs"></div></fieldset>
+        <details><summary><b>Matriz de Saberes (Currículo da Cidade) e ODS</b></summary><div id="saberes"></div>
+          <label for="ods">ODS (opcional)</label><select id="ods" multiple size="4"></select></details>
+        <label for="obs">Sua turma (opcional)</label><textarea id="obs" placeholder="Ex.: 2 estudantes com TEA, 1 com baixa visão, turma agitada após o recreio, pouco material"></textarea>
+        <p><button class="btn prim" type="submit">✨ Gerar plano</button></p>
+      </form>
+      <div id="resultado"><div class="cartao"><h3>Seu plano aparece aqui</h3><p>Preencha à esquerda. Em poucos segundos você terá a sequência completa, aula por aula, com DUA, acessibilidade, ilustrações sugeridas e fontes.</p></div></div>
+    </div>
+  </section>
+
+  <section class="painel" id="prontas" role="tabpanel">
+    <h2>Sequências prontas</h2>
+    <p><label for="filtro" class="sr">Filtrar</label><input id="filtro" placeholder="Filtrar por tema, ano ou componente"></p>
+    <div id="lista-prontas" class="grade"></div>
+    <div id="pronta-aberta" style="margin-top:20px"></div>
+  </section>
+
+  <section class="painel" id="guia" role="tabpanel">
+    <h2>Crie a sua própria sequência didática</h2>
+    <div class="grade" id="passos-guia"></div>
+    <h3 style="margin-top:28px">🎲 Banco de ideias: sorteie uma estratégia</h3>
+    <div class="cartao"><p id="ideia" style="font-size:1.15rem">Clique para sortear uma estratégia ativa e ilustrativa.</p><button class="btn" id="sortear">🎲 Sortear</button></div>
+    <h3 style="margin-top:28px">✅ Checklist DUA antes de aplicar</h3>
+    <div class="cartao" id="checklist"></div>
+  </section>
+
+  <section class="painel" id="video" role="tabpanel">
+    <div class="duas">
+      <form id="f-video" class="cartao">
+        <h2>Vídeo curto didático</h2>
+        <p style="color:var(--suave)">Gera roteiro com narração, ilustrações vetoriais, legenda e audiodescrição. Envie para o seu programa de vídeo ou baixe os arquivos.</p>
+        <label for="v-tema">Tema</label><input id="v-tema" required>
+        <label for="v-ano">Ano</label><input id="v-ano" placeholder="5º ano">
+        <label for="v-comp">Componente</label><input id="v-comp" placeholder="Ciências">
+        <label for="v-cenas">Cenas</label><input id="v-cenas" type="number" min="3" max="10" value="6">
+        <p><button class="btn prim" type="submit">🎬 Gerar roteiro</button></p>
+      </form>
+      <div id="v-res"></div>
+    </div>
+  </section>
+
+  <section class="painel" id="acervo" role="tabpanel"><h2>Acervo e referências</h2><div id="acervo-lista"></div></section>
+
+  <section class="painel" id="jogos" role="tabpanel">
+    <h2>Jogos educativos</h2>
+    <div class="grade">
+      <a class="cartao" href="jogos/cacafracoes.html" style="text-decoration:none;color:inherit"><h3>🍕 Caça-frações</h3><p>Associe a pizza à fração. 4º e 5º ano • EF04MA09, EF05MA03.</p></a>
+      <a class="cartao" href="jogos/silabas.html" style="text-decoration:none;color:inherit"><h3>🔤 Sílabas mágicas</h3><p>Monte palavras com sílabas e ouça o som. Alfabetização • EF01LP02.</p></a>
+      <a class="cartao" href="jogos/cicloagua.html" style="text-decoration:none;color:inherit"><h3>💧 Ciclo da água</h3><p>Coloque as etapas na ordem. 5º ano • EF05CI03.</p></a>
+    </div>
+  </section>
+
+  <section class="painel" id="meus" role="tabpanel"><h2>Meus planos</h2><p style="color:var(--suave)">Guardados neste navegador.</p><div id="meus-lista" class="grade"></div><div id="meu-aberto"></div></section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

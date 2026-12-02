@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aula Pronta</title>
+<meta name="description" content="Sem tempo? Sem ideias? Planos de aula e sequências didáticas pela BNCC e pelo Currículo da Cidade de São Paulo, com DUA, vídeos curtos e jogos.">
+<link rel="stylesheet" href="estilo.css"><script src="acess.js"></script>
+<style>
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center;padding:30px 0 40px}
+@media (max-width:820px){.hero{grid-template-columns:1fr}}
+.hero h1{font-size:clamp(2.2rem,6vw,3.8rem)}
+.risco{text-decoration:line-through;text-decoration-color:var(--rosa);text-decoration-thickness:6px;color:var(--suave)}
+.destaque{background:var(--amarelo);color:#1E2235;padding:0 .2em;border-radius:8px}
+.passo{font:800 2.4rem var(--titulo);color:var(--laranja)}
+section{padding:28px 0}
+.preco{font:800 3rem var(--titulo)}.preco small{font-size:1rem;color:var(--suave)}
+ul.ok{list-style:none;padding:0}ul.ok li{padding:4px 0 4px 28px;position:relative}ul.ok li:before{content:"✔";position:absolute;left:0;color:var(--verde);font-weight:900}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topo">
+    <a class="marca" href="/"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="7" width="34" height="26" rx="6" fill="#FF7A1A"/><path d="M11 15h18M11 21h12M11 27h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="27" r="6" fill="#12A07A"/><path d="M28.5 27l2 2 3.5-4" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>Aula <b>Pronta</b></a>
+    <div class="acess"></div>
+  </header>
+</div>
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1><span class="risco">Sem tempo?</span><br><span class="risco">Sem ideias?</span><br>A <span class="destaque">solução</span> está aqui.</h1>
+      <p style="font-size:1.15rem">Planos de aula e sequências didáticas prontos em minutos, alinhados à <b>BNCC</b> e ao <b>Currículo da Cidade de São Paulo</b>, com <b>DUA</b>, acessibilidade, vídeos curtos, jogos e fontes confiáveis para cada matéria.</p>
+      <p><a class="btn prim" href="/app">Criar meu plano agora →</a> <a class="btn" href="/app#prontas">Ver sequências prontas</a></p>
+      <p style="color:var(--suave);font-size:.9rem">7 dias grátis • depois R$ 39,90/mês • cancele quando quiser</p>
+    </div>
+    <svg viewBox="0 0 420 340" role="img" aria-label="Ilustração: professora sorrindo ao lado de um quadro com plano de aula pronto e crianças diversas">
+      <rect x="20" y="30" width="250" height="170" rx="14" fill="#12A07A"/><rect x="34" y="44" width="222" height="142" rx="8" fill="#0E7F61"/>
+      <path d="M52 72h120M52 98h160M52 124h90M52 150h130" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".9"/>
+      <circle cx="220" cy="80" r="16" fill="#FFC93C"/><path d="M212 80l6 6 10-12" stroke="#1E2235" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="330" cy="110" r="34" fill="#8D5524"/><path d="M296 104c2-30 66-34 70 0-8-14-58-16-70 0z" fill="#1E2235"/>
+      <rect x="292" y="146" width="76" height="110" rx="30" fill="#E5487D"/><path d="M296 170l-40-20" stroke="#8D5524" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="318" cy="108" r="3" fill="#1E2235"/><circle cx="342" cy="108" r="3" fill="#1E2235"/><path d="M320 122q10 8 20 0" stroke="#1E2235" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g transform="translate(40 230)"><circle cx="30" cy="20" r="20" fill="#F1C27D"/><rect x="10" y="42" width="40" height="50" rx="16" fill="#2F5BEA"/></g>
+      <g transform="translate(110 236)"><circle cx="30" cy="20" r="20" fill="#5C3A21"/><rect x="10" y="42" width="40" height="44" rx="16" fill="#FFC93C"/></g>
+      <g transform="translate(180 230)"><circle cx="30" cy="20" r="20" fill="#C68642"/><rect x="10" y="42" width="40" height="50" rx="16" fill="#7B4FD6"/><path d="M52 60h26" stroke="#C68642" stroke-width="10" stroke-linecap="round"/></g>
+      <text x="300" y="300" font-family="Baloo 2,sans-serif" font-weight="800" font-size="22" fill="#FF7A1A">pronto! ✨</text>
+    </svg>
+  </section>
+
+  <section>
+    <h2>Como funciona</h2>
+    <div class="grade">
+      <div class="cartao"><div class="passo">1</div><h3>Escolha</h3><p>Ano, componente e tema. As habilidades da BNCC e a Matriz de Saberes da cidade aparecem na hora.</p></div>
+      <div class="cartao"><div class="passo">2</div><h3>Gere</h3><p>A IA monta a sequência aula a aula: atividades, materiais baratos, DUA, acessibilidade, avaliação e fontes.</p></div>
+      <div class="cartao"><div class="passo">3</div><h3>Ilustre e aplique</h3><p>Gere um vídeo curto narrado com legenda, imprima o plano e use um jogo para fechar a aula.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tudo o que você precisa num lugar</h2>
+    <div class="grade">
+      <div class="cartao"><h3>📋 Planos com IA</h3><p>Pela BNCC e pelo Currículo da Cidade de SP. Só usa códigos reais de habilidades.</p></div>
+      <div class="cartao"><h3>📚 Sequências prontas</h3><p>Testadas, com passo a passo, para aplicar amanhã.</p></div>
+      <div class="cartao"><h3>💡 Crie as suas</h3><p>Guia passo a passo e banco de ideias para montar sua própria sequência.</p></div>
+      <div class="cartao"><h3>🎬 Vídeos curtos</h3><p>Roteiro com narração, ilustrações vetoriais, legenda e audiodescrição.</p></div>
+      <div class="cartao"><h3>♿ DUA e acessibilidade</h3><p>Múltiplas formas de engajar, representar e expressar. Libras, pictogramas e alto contraste.</p></div>
+      <div class="cartao"><h3>🎮 Jogos educativos</h3><p>Jogos curtos para projetar ou jogar em duplas, com áudio e teclado.</p></div>
+      <div class="cartao"><h3>📖 Acervo e referências</h3><p>Livros, vídeos e ideias de Paulo Freire, Magda Soares, Zabala, Jo Boaler e outros.</p></div>
+    </div>
+  </section>
+
+  <section class="cartao" style="text-align:center">
+    <h2>Um plano por mês por menos que um lanche por semana</h2>
+    <div class="preco">R$ 39,90 <small>/mês</small></div>
+    <ul class="ok" style="display:inline-block;text-align:left">
+      <li>Planos e sequências ilimitados*</li><li>Vídeos curtos narrados</li><li>Todos os jogos e o acervo</li><li>Sem fidelidade</li>
+    </ul>
+    <p><a class="btn prim" href="/app">Começar 7 dias grátis</a></p>
+    <p style="font-size:.8rem;color:var(--suave)">*uso justo: até 60 planos com IA por mês.</p>
+  </section>
+</main>
+<footer class="wrap" style="padding:30px 16px;color:var(--suave);font-size:.85rem">
+  Aula Pronta • Habilidades transcritas da BNCC (MEC). Confira os objetivos do Currículo da Cidade no portal da SME-SP. <a href="viabilidade.html">Calculadora de viabilidade</a>
+</footer>
+</body>
+</html>

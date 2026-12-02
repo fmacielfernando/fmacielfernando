@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ciclo da água</title><link rel="stylesheet" href="../estilo.css"><script src="../acess.js"></script>
+<style>.etapas{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.etapas button{text-align:left;font:1rem var(--fonte);padding:12px;border-radius:14px;border:3px solid var(--tinta);background:var(--papel);color:var(--tinta);cursor:pointer}
+.etapas button[disabled]{opacity:.35}.ordem li{font-size:1.1rem;margin:6px 0}</style></head>
+<body><div class="wrap"><header class="topo"><a class="marca" href="../app#jogos">← Jogos</a><div class="acess"></div></header>
+<main class="cartao">
+  <h1>💧 Ciclo da água</h1>
+  <p>Toque nas etapas <b>na ordem certa</b>. Dica: evaporação e transpiração acontecem ao mesmo tempo, qualquer uma pode vir primeiro.</p>
+  <div class="etapas" id="etapas"></div>
+  <h3>Sua ordem</h3><ol class="ordem" id="ordem"></ol>
+  <p><button class="btn" id="reiniciar">↺ Recomeçar</button></p>
+  <p id="msg" aria-live="assertive" style="font-size:1.2rem"></p>
+  <svg id="final" viewBox="0 0 600 260" style="display:none;width:100%;max-width:640px" role="img" aria-label="Ilustração do ciclo: sol aquece o rio, vapor sobe, forma nuvem, chove na floresta e a água volta ao rio">
+    <rect width="600" height="260" fill="#DDF1FF" rx="16"/><circle cx="70" cy="60" r="34" fill="#FFC93C"/>
+    <path d="M0 220 Q150 190 300 220 T600 220 V260 H0Z" fill="#2F5BEA"/>
+    <g fill="#12A07A"><polygon points="420,215 440,150 460,215"/><polygon points="460,215 485,135 510,215"/><polygon points="505,215 525,160 545,215"/></g>
+    <path d="M200 200 C190 170 215 150 200 120 M240 200 C230 170 255 150 240 120" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="8 10"/>
+    <g fill="#fff" stroke="#9BB3D6" stroke-width="3"><ellipse cx="380" cy="60" rx="70" ry="30"/><ellipse cx="430" cy="50" rx="50" ry="26"/></g>
+    <g stroke="#2F5BEA" stroke-width="5" stroke-linecap="round"><path d="M360 100l-8 20M395 100l-8 20M430 100l-8 20M465 100l-8 20"/></g>
+    <text x="150" y="110" font-size="18" font-weight="700" fill="#1E2235">evaporação ↑</text><text x="300" y="25" font-size="18" font-weight="700" fill="#1E2235">condensação</text>
+    <text x="490" y="120" font-size="18" font-weight="700" fill="#1E2235">precipitação ↓</text><text x="300" y="250" font-size="18" font-weight="700" fill="#fff">infiltração e escoamento → rio</text>
+  </svg>
+</main></div>
+<script>
+const ETAPAS=[['☀️ Evaporação','O sol aquece a água de rios, mares e lagos, que vira vapor e sobe.'],
+ ['🌿 Transpiração','As plantas também soltam vapor de água pelas folhas.'],
+ ['☁️ Condensação','No alto, o vapor esfria e forma gotinhas: nascem as nuvens.'],
+ ['🌧️ Precipitação','As gotas ficam pesadas e caem como chuva.'],
+ ['🌱 Infiltração e escoamento','A água entra no solo (mais fácil onde há plantas) e escorre de volta aos rios.']];
+const falar=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';speechSynthesis.speak(u)}catch(e){}};
+let passo=0;
+function iniciar(){passo=0;document.getElementById('ordem').innerHTML='';document.getElementById('msg').textContent='';document.getElementById('final').style.display='none';
+  const box=document.getElementById('etapas');box.innerHTML='';
+  ETAPAS.map((e,i)=>[e,i]).sort(()=>Math.random()-.5).forEach(([[t,d],i])=>{const b=document.createElement('button');b.innerHTML=`<b>${t}</b><br>${d}`;
+    b.onclick=()=>{ if(i===passo || (passo<=1 && i<=1)){ok(b,t,d,i)}else{document.getElementById('msg').textContent='Hmm, essa vem depois. Pense: o que acontece antes?';falar('Essa vem depois')}};box.appendChild(b)});}
+function ok(b,t,d,i){b.disabled=true;passo++;const li=document.createElement('li');li.textContent=t;document.getElementById('ordem').appendChild(li);falar(d);
+  document.getElementById('msg').textContent='✔ '+d;
+  if(passo===ETAPAS.length){document.getElementById('msg').textContent='🎉 Ciclo completo! E recomeça sem parar. Sem árvores, menos água infiltra e os rios secam.';document.getElementById('final').style.display='block';}}
+document.getElementById('reiniciar').onclick=iniciar;iniciar();
+</script></body></html>

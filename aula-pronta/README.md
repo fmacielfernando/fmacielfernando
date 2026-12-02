@@ -1,0 +1,57 @@
+# Aula Pronta — "Sem tempo? Sem ideias? A solução está aqui."
+
+Plataforma para professores criarem planos de aula e sequências didáticas pela **BNCC** e pelo **Currículo da Cidade de São Paulo**, com **DUA** (Desenho Universal para a Aprendizagem), acessibilidade, vídeos curtos, jogos educativos e um acervo de fontes e referências.
+
+## O que tem
+
+| Aba | O que faz |
+|---|---|
+| 📋 Criar plano | Segmento, ano, componente, tema e nº de aulas → sequência aula a aula com habilidades BNCC, Matriz de Saberes, ODS, DUA, acessibilidade, avaliação, ilustrações vetoriais sugeridas, fontes e educadores de referência. Imprime/salva em PDF. |
+| 📚 Sequências prontas | 6 sequências completas (Ed. Infantil, alfabetização, frações, ciclo da água, migrações em SP, célula). |
+| 💡 Crie a sua | Guia em 6 passos, sorteio de estratégias ativas e checklist DUA. |
+| 🎬 Vídeo curto | Roteiro por cenas (narração, ilustração vetorial, texto na tela, audiodescrição), legenda .srt, pré-visualização com voz e envio ao seu programa de vídeo. |
+| 📖 Acervo | Documentos oficiais, acervos por matéria, acessibilidade (ARASAAC, VLibras, DIVERSA) e obras de Paulo Freire, Magda Soares, Zabala, Jo Boaler e outros. |
+| 🎮 Jogos | Caça-frações, Sílabas mágicas e Ciclo da água (com voz, teclado e alto contraste). |
+| ⭐ Meus planos | Planos salvos no navegador. |
+
+Barra de acessibilidade em todas as páginas: letra maior/menor, alto contraste, ouvir o texto. Fonte Atkinson Hyperlegible (feita para baixa visão).
+
+## Ligar
+
+Precisa só do Python 3.9 ou mais novo (nada para instalar).
+
+```bash
+cd aula-pronta
+python3 servidor.py            # abre em http://localhost:8100
+```
+No Windows: dois cliques em `iniciar.bat`. No Mac: `bash iniciar.command`.
+
+## Ligar a IA Qwen
+
+Sem chave, tudo funciona no **modo modelo** (planos montados a partir de uma estrutura de sequência didática). Com a chave do Qwen (Alibaba Model Studio), a IA escreve planos sob medida:
+
+```bash
+export QWEN_API_KEY=sk-...
+export QWEN_MODELO=qwen-plus        # ou qwen-flash (mais barato)
+python3 servidor.py
+```
+Ou crie `aula-pronta/ia.json` com `{"chave": "sk-...", "modelo": "qwen-plus"}` (esse arquivo não vai para o Git).
+
+**Travas de qualidade:** a IA só pode usar os códigos de habilidade de `dados/curriculo.json` e os links de `dados/acervo.json`; o servidor descarta qualquer código ou link fora dessas listas.
+
+## Arquivos
+
+- `servidor.py` — servidor e API (`/api/plano`, `/api/video/roteiro`, `/api/video/enviar`...)
+- `gerador.py` — monta planos e roteiros (IA ou modo modelo)
+- `ia.py` — cliente do Qwen
+- `dados/` — currículo (BNCC + Matriz de Saberes + ODS), sequências prontas, acervo
+- `web/` — páginas (inicial, app, viabilidade, jogos)
+- `ESTUDO_PRECO.md` — a conta dos R$ 39,90
+- `INTEGRACAO_VIDEO.md` — como ligar o seu programa de vídeo
+
+## Próximos passos
+
+1. Ampliar `dados/curriculo.json` com todas as habilidades da BNCC e os objetivos do Currículo da Cidade (os códigos de SP precisam vir do caderno oficial da SME).
+2. Login de professor, assinatura (Asaas/Mercado Pago) e limites de uso.
+3. Integração definitiva com o programa de vídeo e com o de desenho vetorial.
+4. Mais jogos e mais sequências prontas por matéria.

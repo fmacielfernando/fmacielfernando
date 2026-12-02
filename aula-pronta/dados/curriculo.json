@@ -1,0 +1,62 @@
+{
+  "aviso": "Habilidades da BNCC transcritas do documento oficial (basenacionalcomum.mec.gov.br). Os objetivos do Currículo da Cidade de São Paulo têm numeração própria: confira o caderno do seu componente no portal da SME-SP antes de registrar no diário.",
+  "segmentos": {
+    "EI": {"nome": "Educação Infantil", "anos": ["Berçário", "Mini grupo", "Infantil I", "Infantil II"]},
+    "AI": {"nome": "Ensino Fundamental - Anos Iniciais", "anos": ["1º ano", "2º ano", "3º ano", "4º ano", "5º ano"]},
+    "AF": {"nome": "Ensino Fundamental - Anos Finais", "anos": ["6º ano", "7º ano", "8º ano", "9º ano"]}
+  },
+  "ciclos_sp": {
+    "Alfabetização": ["1º ano", "2º ano", "3º ano"],
+    "Interdisciplinar": ["4º ano", "5º ano", "6º ano"],
+    "Autoral": ["7º ano", "8º ano", "9º ano"]
+  },
+  "componentes": {
+    "EI": ["O eu, o outro e o nós", "Corpo, gestos e movimentos", "Traços, sons, cores e formas", "Escuta, fala, pensamento e imaginação", "Espaços, tempos, quantidades, relações e transformações"],
+    "AI": ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia", "Arte", "Educação Física"],
+    "AF": ["Língua Portuguesa", "Matemática", "Ciências", "História", "Geografia", "Arte", "Educação Física", "Língua Inglesa"]
+  },
+  "matriz_de_saberes": [
+    {"saber": "Pensamento Científico, Crítico e Criatividade", "icone": "🔬"},
+    {"saber": "Resolução de Problemas", "icone": "🧩"},
+    {"saber": "Comunicação", "icone": "💬"},
+    {"saber": "Autoconhecimento e Autocuidado", "icone": "🪞"},
+    {"saber": "Autonomia e Determinação", "icone": "🚀"},
+    {"saber": "Abertura à Diversidade", "icone": "🌈"},
+    {"saber": "Responsabilidade e Participação", "icone": "🤝"},
+    {"saber": "Empatia e Colaboração", "icone": "💛"},
+    {"saber": "Repertório Cultural", "icone": "🎭"}
+  ],
+  "ods": ["1 Erradicação da pobreza", "2 Fome zero", "3 Saúde e bem-estar", "4 Educação de qualidade", "5 Igualdade de gênero", "6 Água potável e saneamento", "7 Energia limpa", "8 Trabalho decente", "9 Indústria e inovação", "10 Redução das desigualdades", "11 Cidades sustentáveis", "12 Consumo responsável", "13 Ação climática", "14 Vida na água", "15 Vida terrestre", "16 Paz e justiça", "17 Parcerias"],
+  "habilidades": [
+    {"codigo": "EI03EO01", "seg": "EI", "comp": "O eu, o outro e o nós", "texto": "Demonstrar empatia pelos outros, percebendo que as pessoas têm diferentes sentimentos, necessidades e maneiras de pensar e agir."},
+    {"codigo": "EI03CG01", "seg": "EI", "comp": "Corpo, gestos e movimentos", "texto": "Criar com o corpo formas diversificadas de expressão de sentimentos, sensações e emoções, tanto nas situações do cotidiano quanto em brincadeiras, dança, teatro, música."},
+    {"codigo": "EI03TS02", "seg": "EI", "comp": "Traços, sons, cores e formas", "texto": "Expressar-se livremente por meio de desenho, pintura, colagem, dobradura e escultura, criando produções bidimensionais e tridimensionais."},
+    {"codigo": "EI03EF01", "seg": "EI", "comp": "Escuta, fala, pensamento e imaginação", "texto": "Expressar ideias, desejos e sentimentos sobre suas vivências, por meio da linguagem oral e escrita (escrita espontânea), de fotos, desenhos e outras formas de expressão."},
+    {"codigo": "EI03ET07", "seg": "EI", "comp": "Espaços, tempos, quantidades, relações e transformações", "texto": "Relacionar números às suas respectivas quantidades e identificar o antes, o depois e o entre em uma sequência."},
+
+    {"codigo": "EF01LP02", "seg": "AI", "comp": "Língua Portuguesa", "anos": ["1º ano"], "texto": "Escrever, espontaneamente ou por ditado, palavras e frases de forma alfabética – usando letras/grafemas que representem fonemas."},
+    {"codigo": "EF15LP03", "seg": "AI", "comp": "Língua Portuguesa", "anos": ["1º ano", "2º ano", "3º ano", "4º ano", "5º ano"], "texto": "Localizar informações explícitas em textos."},
+    {"codigo": "EF35LP03", "seg": "AI", "comp": "Língua Portuguesa", "anos": ["3º ano", "4º ano", "5º ano"], "texto": "Identificar a ideia central do texto, demonstrando compreensão global."},
+    {"codigo": "EF01MA01", "seg": "AI", "comp": "Matemática", "anos": ["1º ano"], "texto": "Utilizar números naturais como indicador de quantidade ou de ordem em diferentes situações cotidianas e reconhecer situações em que os números não indicam contagem nem ordem, mas sim código de identificação."},
+    {"codigo": "EF03MA01", "seg": "AI", "comp": "Matemática", "anos": ["3º ano"], "texto": "Ler, escrever e comparar números naturais de até a ordem de unidade de milhar, estabelecendo relações entre os registros numéricos e em língua materna."},
+    {"codigo": "EF04MA09", "seg": "AI", "comp": "Matemática", "anos": ["4º ano"], "texto": "Reconhecer as frações unitárias mais usuais (1/2, 1/3, 1/4, 1/5, 1/10 e 1/100) como unidades de medida menores do que uma unidade, utilizando a reta numérica como recurso."},
+    {"codigo": "EF05MA03", "seg": "AI", "comp": "Matemática", "anos": ["5º ano"], "texto": "Identificar e representar frações (menores e maiores que a unidade), associando-as ao resultado de uma divisão ou à ideia de parte de um todo, utilizando a reta numérica como recurso."},
+    {"codigo": "EF01CI02", "seg": "AI", "comp": "Ciências", "anos": ["1º ano"], "texto": "Localizar, nomear e representar graficamente (por meio de desenhos) partes do corpo humano e explicar suas funções."},
+    {"codigo": "EF03CI04", "seg": "AI", "comp": "Ciências", "anos": ["3º ano"], "texto": "Identificar características sobre o modo de vida (o que comem, como se reproduzem, como se deslocam etc.) dos animais mais comuns no ambiente próximo."},
+    {"codigo": "EF05CI03", "seg": "AI", "comp": "Ciências", "anos": ["5º ano"], "texto": "Selecionar argumentos que justifiquem a importância da cobertura vegetal para a manutenção do ciclo da água, a conservação dos solos, dos cursos de água e da qualidade do ar atmosférico."},
+    {"codigo": "EF04HI10", "seg": "AI", "comp": "História", "anos": ["4º ano"], "texto": "Analisar diferentes fluxos populacionais e suas contribuições para a formação da sociedade brasileira."},
+    {"codigo": "EF03GE01", "seg": "AI", "comp": "Geografia", "anos": ["3º ano"], "texto": "Identificar e comparar aspectos culturais dos grupos sociais de seus lugares de vivência, seja na cidade, seja no campo."},
+    {"codigo": "EF15AR01", "seg": "AI", "comp": "Arte", "anos": ["1º ano", "2º ano", "3º ano", "4º ano", "5º ano"], "texto": "Identificar e apreciar formas distintas das artes visuais tradicionais e contemporâneas, cultivando a percepção, o imaginário, a capacidade de simbolizar e o repertório imagético."},
+    {"codigo": "EF12EF01", "seg": "AI", "comp": "Educação Física", "anos": ["1º ano", "2º ano"], "texto": "Experimentar, fruir e recriar diferentes brincadeiras e jogos da cultura popular presentes no contexto comunitário e regional, reconhecendo e respeitando as diferenças individuais de desempenho dos colegas."},
+
+    {"codigo": "EF69LP44", "seg": "AF", "comp": "Língua Portuguesa", "anos": ["6º ano", "7º ano", "8º ano", "9º ano"], "texto": "Inferir a presença de valores sociais, culturais e humanos e de diferentes visões de mundo, em textos literários, reconhecendo nesses textos formas de estabelecer múltiplos olhares sobre as identidades, sociedades e culturas e considerando a autoria e o contexto social e histórico de sua produção."},
+    {"codigo": "EF06MA07", "seg": "AF", "comp": "Matemática", "anos": ["6º ano"], "texto": "Compreender, comparar e ordenar frações associadas às ideias de partes de inteiros e resultado de divisão, identificando frações equivalentes."},
+    {"codigo": "EF07MA18", "seg": "AF", "comp": "Matemática", "anos": ["7º ano"], "texto": "Resolver e elaborar problemas que possam ser representados por equações polinomiais de 1º grau, redutíveis à forma ax + b = c, fazendo uso das propriedades da igualdade."},
+    {"codigo": "EF09MA14", "seg": "AF", "comp": "Matemática", "anos": ["9º ano"], "texto": "Resolver e elaborar problemas de aplicação do teorema de Pitágoras ou das relações de proporcionalidade envolvendo retas paralelas cortadas por secantes."},
+    {"codigo": "EF06CI05", "seg": "AF", "comp": "Ciências", "anos": ["6º ano"], "texto": "Explicar a organização básica das células e seu papel como unidade estrutural e funcional dos seres vivos."},
+    {"codigo": "EF09CI13", "seg": "AF", "comp": "Ciências", "anos": ["9º ano"], "texto": "Propor iniciativas individuais e coletivas para a solução de problemas ambientais da cidade ou da comunidade, com base na análise de ações de consumo consciente e de sustentabilidade bem-sucedidas."},
+    {"codigo": "EF09HI01", "seg": "AF", "comp": "História", "anos": ["9º ano"], "texto": "Descrever e contextualizar os principais aspectos sociais, culturais, econômicos e políticos da emergência da República no Brasil."},
+    {"codigo": "EF06GE11", "seg": "AF", "comp": "Geografia", "anos": ["6º ano"], "texto": "Analisar distintas interações das sociedades com a natureza, com base na distribuição dos componentes físico-naturais, incluindo as transformações da biodiversidade local e do mundo."},
+    {"codigo": "EF06LI01", "seg": "AF", "comp": "Língua Inglesa", "anos": ["6º ano"], "texto": "Interagir em situações de intercâmbio oral, demonstrando iniciativa para utilizar a língua inglesa."}
+  ]
+}

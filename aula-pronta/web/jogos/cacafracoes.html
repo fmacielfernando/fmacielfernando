@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caça-frações</title><link rel="stylesheet" href="../estilo.css"><script src="../acess.js"></script>
+<style>.opcoes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;max-width:420px;margin:0 auto}
+.opcoes button{font:800 2rem var(--titulo);padding:14px;border-radius:16px;border:3px solid var(--tinta);background:var(--papel);color:var(--tinta);cursor:pointer}
+.opcoes button.certo{background:var(--verde);color:#fff}.opcoes button.errado{background:var(--rosa);color:#fff}
+#pizzas{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;min-height:190px}</style></head>
+<body><div class="wrap"><header class="topo"><a class="marca" href="../app#jogos">← Jogos</a><div class="acess"></div></header>
+<main class="cartao" style="text-align:center">
+  <h1>🍕 Caça-frações</h1>
+  <p>Que fração da pizza está pintada? <label style="display:inline;font-weight:400"><input type="checkbox" id="nivel" style="width:auto"> nível 5º ano (maiores que 1 inteiro)</label></p>
+  <div id="pizzas" role="img" aria-live="polite"></div>
+  <div class="opcoes" id="opcoes"></div>
+  <p id="msg" aria-live="assertive" style="font-size:1.2rem;min-height:2em"></p>
+  <p><b>Pontos: <span id="pts">0</span></b> • Rodada <span id="rod">1</span>/10</p>
+</main></div>
+<script>
+const falar=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';speechSynthesis.speak(u)}catch(e){}};
+const nomes={2:'meios',3:'terços',4:'quartos',5:'quintos',6:'sextos',8:'oitavos',10:'décimos'};
+let pts=0,rod=1,certa;
+function pizza(n,k){const r=80,c=90;let s=`<svg width="180" height="180" viewBox="0 0 180 180">`;
+  for(let i=0;i<n;i++){const a1=2*Math.PI*i/n-Math.PI/2,a2=2*Math.PI*(i+1)/n-Math.PI/2;
+    const x1=c+r*Math.cos(a1),y1=c+r*Math.sin(a1),x2=c+r*Math.cos(a2),y2=c+r*Math.sin(a2);
+    s+=`<path d="M${c},${c} L${x1},${y1} A${r},${r} 0 ${n==1?1:0} 1 ${x2},${y2} Z" fill="${i<k?'#FF7A1A':'#FFF3D6'}" stroke="#1E2235" stroke-width="3"/>`;}
+  return s+'</svg>';}
+function rodada(){
+  const ns=[2,3,4,5,6,8,10],n=ns[Math.floor(Math.random()*ns.length)];
+  const grande=document.getElementById('nivel').checked;
+  const k=grande?n+1+Math.floor(Math.random()*(n-1)):1+Math.floor(Math.random()*(n-1));
+  certa=`${k}/${n}`;
+  const p=document.getElementById('pizzas');p.innerHTML=k>n?pizza(n,n)+pizza(n,k-n):pizza(n,k);
+  p.setAttribute('aria-label',`${k>n?'duas pizzas':'uma pizza'} dividida em ${n} partes iguais, ${k} partes pintadas`);
+  const ops=new Set([certa]);
+  while(ops.size<4){const d=ns[Math.floor(Math.random()*ns.length)];const kk=Math.max(1,k+Math.floor(Math.random()*5)-2);ops.add(Math.random()<.5?`${kk}/${n}`:`${Math.min(kk,d*2-1)}/${d}`)}
+  const box=document.getElementById('opcoes');box.innerHTML='';
+  [...ops].sort(()=>Math.random()-.5).forEach(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>responder(b,o,n,k);box.appendChild(b)});
+  document.getElementById('msg').textContent='';
+}
+function responder(b,o,n,k){
+  document.querySelectorAll('.opcoes button').forEach(x=>x.disabled=true);
+  if(o===certa){b.classList.add('certo');pts++;const t=`Isso! ${k} ${nomes[n]}.`;document.getElementById('msg').textContent='🎉 '+t;falar(t)}
+  else{b.classList.add('errado');const t=`Quase! Eram ${k} partes de ${n}: ${certa}.`;document.getElementById('msg').textContent=t;falar(t)}
+  document.getElementById('pts').textContent=pts;
+  setTimeout(()=>{if(rod>=10){document.getElementById('msg').textContent=`Fim! Você fez ${pts} de 10. Jogue de novo!`;falar(`Fim de jogo. ${pts} pontos.`);rod=1;pts=0;setTimeout(rodada,3500)}else{rod++;rodada()}document.getElementById('rod').textContent=rod},1800);
+}
+document.getElementById('nivel').onchange=rodada;rodada();
+</script></body></html>

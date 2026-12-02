@@ -1,0 +1,74 @@
+{
+  "aviso": "Links e obras reais. Antes de indicar à turma, abra o link: sites mudam de endereço.",
+  "oficiais": [
+    {"nome": "BNCC - Base Nacional Comum Curricular", "url": "https://basenacionalcomum.mec.gov.br/", "tipo": "documento"},
+    {"nome": "Currículo da Cidade - SME São Paulo", "url": "https://educacao.sme.prefeitura.sp.gov.br/curriculo-da-cidade/", "tipo": "documento"},
+    {"nome": "Plataforma MEC de Recursos Educacionais Digitais", "url": "https://plataformaintegrada.mec.gov.br/", "tipo": "acervo"},
+    {"nome": "Domínio Público (livros, áudios e vídeos livres)", "url": "http://www.dominiopublico.gov.br/", "tipo": "livros"}
+  ],
+  "por_componente": {
+    "Língua Portuguesa": [
+      {"nome": "Museu da Língua Portuguesa - educativo", "url": "https://www.museudalinguaportuguesa.org.br/", "tipo": "acervo"},
+      {"nome": "Domínio Público - literatura brasileira", "url": "http://www.dominiopublico.gov.br/", "tipo": "livros"},
+      {"nome": "Nova Escola - planos de aula", "url": "https://novaescola.org.br/planos-de-aula/", "tipo": "planos"}
+    ],
+    "Matemática": [
+      {"nome": "Khan Academy em português", "url": "https://pt.khanacademy.org/", "tipo": "vídeos e exercícios"},
+      {"nome": "PhET - simulações (frações, áreas, gráficos)", "url": "https://phet.colorado.edu/pt_BR/", "tipo": "simulação"},
+      {"nome": "OBMEP - Portal da Matemática", "url": "https://portaldaobmep.impa.br/", "tipo": "vídeos e listas"}
+    ],
+    "Ciências": [
+      {"nome": "PhET - simulações de ciências", "url": "https://phet.colorado.edu/pt_BR/", "tipo": "simulação"},
+      {"nome": "Ciência Hoje das Crianças", "url": "https://chc.org.br/", "tipo": "revista"},
+      {"nome": "Fiocruz - divulgação científica", "url": "https://portal.fiocruz.br/", "tipo": "acervo"}
+    ],
+    "História": [
+      {"nome": "Brasiliana Fotográfica (BN + IMS)", "url": "https://brasilianafotografica.bn.gov.br/", "tipo": "imagens históricas"},
+      {"nome": "Arquivo Nacional", "url": "https://www.gov.br/arquivonacional/", "tipo": "documentos"},
+      {"nome": "Museu Afro Brasil", "url": "http://www.museuafrobrasil.org.br/", "tipo": "acervo"}
+    ],
+    "Geografia": [
+      {"nome": "IBGE Educa", "url": "https://educa.ibge.gov.br/", "tipo": "mapas e dados"},
+      {"nome": "Atlas Escolar IBGE", "url": "https://atlasescolar.ibge.gov.br/", "tipo": "mapas"},
+      {"nome": "GeoSampa - mapa da cidade de SP", "url": "https://geosampa.prefeitura.sp.gov.br/", "tipo": "mapas locais"}
+    ],
+    "Arte": [
+      {"nome": "Pinacoteca de São Paulo", "url": "https://pinacoteca.org.br/", "tipo": "acervo"},
+      {"nome": "Google Arts & Culture", "url": "https://artsandculture.google.com/", "tipo": "museus virtuais"},
+      {"nome": "Enciclopédia Itaú Cultural", "url": "https://enciclopedia.itaucultural.org.br/", "tipo": "verbetes"}
+    ],
+    "Educação Física": [
+      {"nome": "Território do Brincar", "url": "https://territoriodobrincar.com.br/", "tipo": "brincadeiras e filmes"},
+      {"nome": "Mapa do Brincar (Folha)", "url": "https://mapadobrincar.folha.com.br/", "tipo": "brincadeiras populares"}
+    ],
+    "Língua Inglesa": [
+      {"nome": "British Council - LearnEnglish Kids", "url": "https://learnenglishkids.britishcouncil.org/", "tipo": "jogos e vídeos"}
+    ],
+    "Educação Infantil": [
+      {"nome": "Território do Brincar", "url": "https://territoriodobrincar.com.br/", "tipo": "brincadeiras e filmes"},
+      {"nome": "Currículo da Cidade - Educação Infantil (SME-SP)", "url": "https://educacao.sme.prefeitura.sp.gov.br/curriculo-da-cidade/", "tipo": "documento"}
+    ]
+  },
+  "acessibilidade": [
+    {"nome": "Diretrizes do DUA (CAST, em inglês e traduções)", "url": "https://udlguidelines.cast.org/", "tipo": "DUA"},
+    {"nome": "DIVERSA - educação inclusiva na prática (Instituto Rodrigo Mendes)", "url": "https://diversa.org.br/", "tipo": "relatos"},
+    {"nome": "ARASAAC - pictogramas gratuitos (CAA)", "url": "https://arasaac.org/", "tipo": "pictogramas"},
+    {"nome": "VLibras - tradutor para Libras", "url": "https://www.gov.br/governodigital/pt-br/vlibras", "tipo": "Libras"},
+    {"nome": "INES - Instituto Nacional de Educação de Surdos", "url": "https://www.gov.br/ines/", "tipo": "Libras"}
+  ],
+  "educadores": [
+    {"nome": "Paulo Freire", "obra": "Pedagogia da Autonomia", "ideia": "Ensinar exige respeitar os saberes dos estudantes: comece a aula pelo que a turma já vive e sabe.", "uso": "Roda de conversa inicial sobre a experiência da turma."},
+    {"nome": "Antoni Zabala", "obra": "A Prática Educativa: como ensinar", "ideia": "Sequência didática é um conjunto de atividades ordenadas e articuladas para um objetivo, com começo e fim conhecidos por professor e alunos.", "uso": "Estrutura de qualquer sequência deste site."},
+    {"nome": "Joaquim Dolz e Bernard Schneuwly", "obra": "Gêneros orais e escritos na escola", "ideia": "Sequência de gênero: apresentação da situação, produção inicial, módulos que atacam as dificuldades e produção final.", "uso": "Sequências de Língua Portuguesa por gênero textual."},
+    {"nome": "Magda Soares", "obra": "Alfaletrar", "ideia": "Alfabetizar e letrar ao mesmo tempo: aprender o sistema de escrita dentro de práticas reais de leitura e escrita.", "uso": "Alfabetização no Ciclo de Alfabetização."},
+    {"nome": "Emilia Ferreiro e Ana Teberosky", "obra": "Psicogênese da Língua Escrita", "ideia": "A criança formula hipóteses sobre a escrita; a sondagem mostra em que hipótese ela está.", "uso": "Agrupamentos produtivos depois da sondagem."},
+    {"nome": "Delia Lerner", "obra": "Ler e escrever na escola: o real, o possível e o necessário", "ideia": "Ler e escrever na escola como práticas sociais, com propósitos comunicativos reais.", "uso": "Produções com destinatário real (mural, jornal, podcast)."},
+    {"nome": "Jussara Hoffmann", "obra": "Avaliação Mediadora", "ideia": "Avaliar para acompanhar e intervir, não só para classificar.", "uso": "Avaliação processual em cada etapa."},
+    {"nome": "Jo Boaler", "obra": "Mentalidades Matemáticas", "ideia": "Tarefas de piso baixo e teto alto, erro como parte da aprendizagem e matemática visual.", "uso": "Desafios abertos e representações visuais em Matemática."},
+    {"nome": "Ubiratan D'Ambrosio", "obra": "Etnomatemática", "ideia": "A matemática está nas práticas culturais de cada grupo: feira, construção, artesanato.", "uso": "Problemas a partir da comunidade."},
+    {"nome": "Kátia Stocco Smole", "obra": "Jogos de Matemática (Cadernos do Mathema)", "ideia": "Jogo com intenção pedagógica, seguido de problematização e registro.", "uso": "Seção de jogos e rodas de problematização."},
+    {"nome": "Kabengele Munanga (org.)", "obra": "Superando o Racismo na Escola", "ideia": "Educação para as relações étnico-raciais no cotidiano da escola (Lei 10.639/03).", "uso": "Temas de História, Arte e Literatura."},
+    {"nome": "Daniel Munduruku", "obra": "Coisas de Índio", "ideia": "Conhecer os povos indígenas pela voz deles (Lei 11.645/08).", "uso": "Literatura indígena em Língua Portuguesa e História."},
+    {"nome": "Anne Meyer, David Rose e David Gordon (CAST)", "obra": "Universal Design for Learning: Theory and Practice", "ideia": "Planejar desde o início com múltiplos meios de engajamento, representação e ação e expressão.", "uso": "Seção DUA de todo plano."}
+  ]
+}
