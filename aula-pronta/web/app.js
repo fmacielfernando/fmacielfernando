@@ -611,4 +611,9 @@ async function renderResultados() {
     if (await Opiniao.podeVerResultados()) { $('#aba-resultados').hidden = false; $('#aba-resultados').addEventListener('click', renderResultados); if (location.hash === '#resultados') renderResultados(); } });
   const h = location.hash.slice(1);
   abrir(document.getElementById(h)?.classList.contains('painel') ? h : 'rapido');
+  // o #aba no endereço é o id da seção: o navegador rola até ela e esconde o topo e as abas
+  scrollTo(0, 0);
 })();
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+// o Chrome volta a rolar até a âncora quando a página termina de carregar
+addEventListener('load', () => { if (document.getElementById(location.hash.slice(1))?.classList.contains('painel')) scrollTo(0, 0); }, {once: true});
