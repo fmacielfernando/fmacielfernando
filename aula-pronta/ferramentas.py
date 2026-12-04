@@ -10,7 +10,7 @@ import json
 import ia
 import re
 
-from gerador import ACERVO, CURRICULO, DIVERSIDADE, habilidades_para
+from gerador import ACERVO, CURRICULO, DIVERSIDADE, _livro_serve, habilidades_para
 
 # ------------------------------------------------------------------ conteúdo fixo (modo modelo)
 INCLUSAO = {
@@ -234,17 +234,7 @@ def modelo(tipo: str, t: dict, p: dict) -> dict:
 FOCOS = {"Africana e afro-brasileira": {"afro"}, "Indígena": {"indigena"}, "As duas": {"afro", "indigena"}}
 
 
-def _serve_para(faixa: str, seg: str, ano: str) -> bool:
-    """A faixa do livro ("EI e 1º ao 3º", "8º e 9º (trechos)", "professor") serve para a turma?"""
-    if seg == "EI":
-        return "EI" in faixa
-    n = int(ano[0]) if ano[:1].isdigit() else 0
-    nums = [int(x) for x in re.findall(r"(\d)º", faixa)]
-    if not nums:
-        return False
-    if " ao " in faixa:
-        return nums[0] <= n <= nums[-1]
-    return n in nums
+_serve_para = _livro_serve
 
 
 def diversidade_modelo(seg: str, ano: str, comp: str, tema: str, foco: str) -> dict:

@@ -6,7 +6,8 @@ Configure por variáveis de ambiente OU pelo arquivo aula-pronta/ia.json:
   QWEN_API_KEY=sk-...           (ou DASHSCOPE_API_KEY)
   QWEN_MODELO=qwen-plus         (qwen-flash é mais barato; qwen-max é o mais forte)
   QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1
-ia.json: {"chave": "sk-...", "modelo": "qwen-plus", "base_url": "..."}
+  QWEN_PENSAR=1                 (liga o "raciocínio" do modelo: melhor, mas bem mais lento)
+ia.json: {"chave": "sk-...", "modelo": "qwen-plus", "base_url": "...", "pensar": false}
 
 Sem chave, a plataforma funciona no "modo modelo" (planos montados a partir dos dados locais).
 """
@@ -34,6 +35,8 @@ def _config() -> dict:
     return {
         "chave": chave.strip().strip('"').strip("'"),
         "modelo": os.environ.get("QWEN_MODELO") or c.get("modelo") or "qwen-plus",
+        # modelos que "pensam" antes de responder ficam lentos (2 min por plano): desligado por padrão
+        "pensar": str(os.environ.get("QWEN_PENSAR", c.get("pensar", False))).lower() in ("1", "true", "sim"),
         "base_url": (os.environ.get("QWEN_BASE_URL") or c.get("base_url") or BASE_PADRAO).rstrip("/"),
     }
 
@@ -62,12 +65,13 @@ def conversar(sistema: str, usuario: str, max_tokens: int = 3500, temperatura: f
         "max_tokens": max_tokens,
         "temperature": temperatura,
         "response_format": {"type": "json_object"},
+        "enable_thinking": c["pensar"],
     }
     req = urllib.request.Request(
         f"{c['base_url']}/chat/completions", data=json.dumps(corpo).encode(),
         headers={"Authorization": f"Bearer {c['chave']}", "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.urlopen(req, timeout=180) as r:
             dados = json.loads(r.read())
     except urllib.error.HTTPError as e:
         raise ErroIA(f"{e.code}: {e.read().decode(errors='ignore')[:200]}") from e

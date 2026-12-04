@@ -48,7 +48,14 @@ python3 servidor.py
 ```
 Ou crie `aula-pronta/ia.json` com `{"chave": "sk-...", "modelo": "qwen-plus"}` (esse arquivo não vai para o Git).
 
-**Travas de qualidade:** a IA só pode usar os códigos de habilidade de `dados/curriculo.json` e os links de `dados/acervo.json`; o servidor descarta qualquer código ou link fora dessas listas.
+**Chave do Token Plan (Qwen Cloud):** ela usa outro endereço e outros nomes de modelo. Exemplo que funciona:
+`{"chave": "sk-sp-...", "modelo": "qwen3.8-flash", "base_url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"}`.
+Os modelos liberados aparecem em `GET <base_url>/models` (`qwen-plus` não existe nesse plano).
+
+**Velocidade:** o "raciocínio" do modelo fica desligado por padrão (`"pensar": false`). Ligado, um plano leva cerca de 2 minutos;
+desligado, de 25 a 60 s no `qwen3.8-flash` (testado em 03/12/2026, cerca de 7 mil tokens por plano).
+
+**Travas de qualidade:** a IA só pode usar os códigos de habilidade de `dados/curriculo.json` e os links de `dados/acervo.json`; o servidor descarta qualquer código ou link fora dessas listas. Em temas afro e indígenas, a IA recebe também os livros conferidos de `dados/diversidade.json` (só pode citar esses) e os cuidados "evite → faça".
 
 ## Arquivos
 

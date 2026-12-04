@@ -115,6 +115,18 @@ def educadores_para(comp: str, seg: str, tema: str = "") -> list:
     return saida[:5]
 
 
+def _livro_serve(faixa: str, seg: str, ano: str) -> bool:
+    """A faixa do livro ("EI e 1º ao 3º", "8º e 9º (trechos)") serve para a turma?"""
+    import re
+    if seg == "EI":
+        return "EI" in faixa
+    n = int(ano[0]) if ano[:1].isdigit() else 0
+    nums = [int(x) for x in re.findall(r"(\d)º", faixa)]
+    if not nums:
+        return False
+    return nums[0] <= n <= nums[-1] if " ao " in faixa else n in nums
+
+
 def ciclo_sp(ano: str) -> str:
     for ciclo, anos in CURRICULO["ciclos_sp"].items():
         if ano in anos:
@@ -221,13 +233,16 @@ Escreve planos de aula e sequências didáticas práticos, muito ilustrativos e 
 - a estrutura de sequência didática de Antoni Zabala e de Dolz e Schneuwly.
 REGRAS:
 1. Use SOMENTE códigos de habilidades da lista fornecida. Nunca invente códigos.
-2. Links de fontes: use SOMENTE os da lista fornecida. Livros: só os da lista de educadores.
+2. Links de fontes: use SOMENTE os da lista fornecida. Livros: só os da lista de educadores e, quando houver, os da lista
+   livros_infantis_e_juvenis_disponiveis, com título e autor exatamente como estão lá. Nunca cite outro livro.
 3. Não invente citações literais de autores; resuma ideias.
 4. Atividades concretas, com materiais baratos, passo a passo, que um professor sem tempo consiga aplicar amanhã.
-5. Educação das relações étnico-raciais (Leis 10.639/2003 e 11.645/2008): sempre que couber, traga referências, autores,
-   personagens e exemplos negros e indígenas como protagonistas, e não só como vítimas. Povos indígenas existem hoje
+5. Educação das relações étnico-raciais (Leis 10.639/2003 e 11.645/2008): quando o TEMA tratar de povos negros,
+   africanos ou indígenas, traga referências, autores, personagens e exemplos negros e indígenas como protagonistas, e não
+   só como vítimas. Em outros temas, não force o assunto; basta usar nomes, imagens e exemplos diversos. Povos indígenas existem hoje
    (em São Paulo: Guarani Mbya no Jaraguá e em Parelheiros) e são muitos povos diferentes. Diga "indígena", não "índio".
-   Nada de fantasia de "índio", pintura no rosto sem contexto, "black face" ou caricatura. A África é um continente com
+   Nada de fantasia de "índio", cocar ou adereço "inspirado" em povos indígenas, pintura no rosto sem contexto,
+   "black face" ou caricatura. A África é um continente com
    54 países e reinos antigos, e não começa na escravidão. Use "pessoas escravizadas", não "escravos".
 6. Responda APENAS com um objeto JSON válido, em português do Brasil."""
 
@@ -261,6 +276,10 @@ def plano_ia(p: dict) -> dict:
         "fontes_disponiveis": fontes_para(p["comp"], p["seg"], p["tema"]) + ACERVO["acessibilidade"],
         "educadores_disponiveis": ACERVO["educadores"],
     }
+    if destaques_do_tema(p["tema"]):   # tema étnico-racial: livros conferidos e cuidados entram no pedido
+        pedido["livros_infantis_e_juvenis_disponiveis"] = [
+            {k: l[k] for k in ("titulo", "autor", "tema")} for l in DIVERSIDADE["literatura"] if _livro_serve(l["faixa"], p["seg"], p["ano"])]
+        pedido["cuidados_obrigatorios"] = [f"Evite: {c['evite']} Faça: {c['faca']}" for c in DIVERSIDADE["cuidados"]]
     usuario = ("Crie a sequência didática pedida. Dados:\n" + json.dumps(pedido, ensure_ascii=False)
                + f"\n\nCrie exatamente {p['aulas']} etapas (uma por aula). Formato da resposta:\n" + FORMATO)
     texto, uso = ia.conversar(SISTEMA_PLANO, usuario, max_tokens=4000)
