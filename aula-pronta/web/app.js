@@ -213,13 +213,15 @@ function renderRoteiro(r) {
   const total = arr(r.cenas).reduce((s, c) => s + (+c.duracao_s || 10), 0);
   $('#v-res').innerHTML = `<div class="cartao">
     ${r.aviso ? `<p class="aviso">${esc(r.aviso)}</p>` : ''}
-    <h2>${esc(r.titulo)}</h2><p><span class="chip">${total} s</span><span class="chip">${esc(r.formato || '')}</span><span class="chip am">${esc(r.origem || '')}</span></p>
+    <h2>${esc(r.titulo)}</h2><p><span class="chip">${r.minutos_estimados ? '≈ ' + String(r.minutos_estimados).replace('.', ',') + ' min de narração' : total + ' s'}</span><span class="chip">${esc(r.formato || '')}</span><span class="chip am">${esc(r.origem || '')}</span></p>
     <div class="v-mp4" id="v-mp4">
       <h3 style="margin-top:0">🎞️ Videoaula em MP4</h3>
-      <p style="color:var(--suave);margin:4px 0 10px">Narração, imagens com licença aberta, legenda e o visual da matéria. Leva uns 2 minutos.</p>
+      <p style="color:var(--suave);margin:4px 0 10px">Narração, imagens, desenhos animados, legenda e o visual da matéria. Fica pronta mais ou menos no tempo do próprio vídeo.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap" role="radiogroup" aria-label="Formato">
         <label class="opcao"><input type="radio" name="v-formato" value="libras" checked> 🤟 Com espaço para intérprete de Libras</label>
         <label class="opcao"><input type="radio" name="v-formato" value="cheio"> 🖥️ Tela cheia</label>
+        ${arr(INFO.narradores).length ? `<p style="margin:10px 0 4px"><b>🎙️ Narrador</b></p>` + arr(INFO.narradores).map((n, k) => `<label class="opcao"><input type="radio" name="v-narrador" value="${esc(n.id)}" ${k === 0 ? 'checked' : ''}> ${esc(n.nome)}</label>`).join('')
+          + `<p class="v-img-info">A sua voz clonada roda no processador e demora: uns 15 minutos para cada minuto de vídeo. Dá para deixar gerando e voltar depois.</p>` : ''}
       </div>
       <p style="margin:12px 0 0"><button class="btn prim" id="v-fazer">🎬 Fazer o vídeo</button></p>
       <div id="v-andamento" aria-live="polite"></div>
@@ -227,7 +229,7 @@ function renderRoteiro(r) {
     <details style="margin-top:12px"><summary>Prévia rápida do roteiro (sem narração gravada)</summary><div id="v-player"></div></details>
     ${INFO.video_integrado ? '<p style="margin-top:12px"><button class="btn peq" id="v-enviar">🚀 Enviar ao programa de vídeo</button></p>' : ''}
     <div id="v-msg"></div>
-    ${arr(r.cenas).map(c => `<div class="cena"><div style="background:${corCena(c.n)};color:#fff;border-radius:10px;padding:10px;font-weight:700;text-align:center">Cena ${esc(c.n)}<br><small>${esc(c.duracao_s)} s</small></div>
+    ${arr(r.cenas).map(c => `<div class="cena"><div style="background:${corCena(c.n)};color:#fff;border-radius:10px;padding:10px;font-weight:700;text-align:center">Cena ${esc(c.n)}<br><small>≈ ${Math.round(String(c.narracao || '').split(/\s+/).length / (r.publico === 'pequenos' ? 140 : 165) * 60)} s</small></div>
       <div><p><b>🎙️</b> ${esc(c.narracao)}</p><div class="v-img" data-i="${arr(r.cenas).indexOf(c)}"></div><p><b>🔤 Na tela:</b> ${esc(c.texto_na_tela)}</p>
       <p style="color:var(--suave)"><b>Audiodescrição:</b> ${esc(c.audiodescricao)}</p></div></div>`).join('')}
     <h3>Fontes</h3><ul>${arr(r.fontes).map(f => `<li><a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a></li>`).join('')}</ul></div>`;
@@ -261,6 +263,14 @@ function montarImagens(r) {
     el.innerHTML = '<p class="v-img-info"><span class="carregando"></span> Procurando imagens e desenhos…</p>';
     // desenhos do acervo que a narração cita: com 2 ou mais, a cena começa como lousa desenhada
     try { c._citados = (await api('/api/video/desenhos', {texto: c.narracao || ''})).itens; } catch (e) { c._citados = []; }
+    const pausa = /\bpause\b/i.test((c.texto_na_tela || '') + ' ' + (c.narracao || '')) && (c.narracao || '').includes('?');
+    if (!c.visual && pausa) { c.visual = 'cartao'; c.sem_imagem = true; }  // vira o quadro "Pause e responda"
+    if (!c.visual && arr(c.desenhos).length) {  // a IA montou a lousa desta cena (ex.: blocos ➜ casa)
+      try {
+        const esc_ = (await api('/api/video/desenhos', {nomes: c.desenhos})).itens;
+        if (esc_.length) { c.visual = 'desenho'; c.lousa = esc_.map(x => x.id); c._lousa = esc_; }
+      } catch (e) { /* segue com a escolha automática */ }
+    }
     if (!c.visual) {
       c.visual = c._citados.length >= 2 ? 'desenho' : (c.busca_imagem ? 'foto' : 'cartao');
       if (c.visual === 'desenho') c.lousa = c._citados.map(x => x.id);
@@ -295,13 +305,15 @@ function painelLousa(corpo, c, i) {
   c._lousa = c._lousa || [];
   const ids = arr(c.lousa);
   const itens = ids.map(id => c._lousa.find(x => x.id === id) || arr(c._citados).find(x => x.id === id) || {id, rotulo: id.split(':').pop(), miniatura: '/api/video/desenho?id=' + encodeURIComponent(id)});
-  corpo.innerHTML = `<div class="v-lousa">${itens.length ? itens.map(x => `<figure><img src="${esc(x.miniatura)}" alt="${esc(x.rotulo)}"><figcaption>${esc(x.rotulo)}</figcaption>
+  corpo.innerHTML = `<div class="v-lousa${c.seta ? ' com-seta' : ''}">${itens.length ? itens.map(x => `<figure><img src="${esc(x.miniatura)}" alt="${esc(x.rotulo)}"><figcaption>${esc(x.rotulo)}</figcaption>
       <button type="button" class="v-tira" data-tira="${esc(x.id)}" aria-label="Tirar ${esc(x.rotulo)}">✕</button></figure>`).join('')
       : '<p class="v-img-info">Nenhum desenho ainda. Procure abaixo.</p>'}</div>
-    <p class="v-img-info">Os desenhos são traçados no quadro na hora em que a narração fala deles (até 6 por cena).</p>
+    <label class="v-seta"><input type="checkbox" ${c.seta ? 'checked' : ''}> ➜ Setas entre os desenhos (partes que formam o todo, etapas, causa e efeito)</label>
+    <p class="v-img-info">Os desenhos são traçados no quadro na hora em que a narração fala deles, na ordem acima (até 6 por cena).</p>
     <form class="v-img-busca"><label class="sr" for="vd-${i}">Procurar desenho</label>
       <input id="vd-${i}" placeholder="ex.: sol, coração, vulcão, arara"><button class="btn peq prim">🔎 Procurar desenho</button></form>
     <div class="v-img-grade v-des-grade"></div>`;
+  corpo.querySelector('.v-seta input').onchange = e => { c.seta = e.target.checked; };
   corpo.querySelectorAll('[data-tira]').forEach(b => b.onclick = () => { c.lousa = arr(c.lousa).filter(x => x !== b.dataset.tira); painelLousa(corpo, c, i); });
   const grade = corpo.querySelector('.v-des-grade');
   corpo.querySelector('form').onsubmit = async e => {
@@ -366,11 +378,12 @@ function painelFoto(corpo, c, i) {
 
 async function fazerVideo(r) {
   const formato = (document.querySelector('[name="v-formato"]:checked') || {}).value || 'libras';
+  const narrador = (document.querySelector('[name="v-narrador"]:checked') || {}).value || '';
   const and = $('#v-andamento'), bt = $('#v-fazer');
   bt.disabled = true;
   and.innerHTML = '<p><span class="carregando"></span> Mandando para a fila...</p>';
   let id;
-  try { id = (await api('/api/video/gerar', {roteiro: {...r, ano: r.ano || $('#v-ano').value || turmaPadrao().ano, comp: r.comp || $('#v-comp').value || turmaPadrao().comp}, formato})).id; }
+  try { id = (await api('/api/video/gerar', {roteiro: {...r, ano: r.ano || $('#v-ano').value || turmaPadrao().ano, comp: r.comp || $('#v-comp').value || turmaPadrao().comp, narrador}, formato})).id; }
   catch (err) { and.innerHTML = `<p class="aviso">${esc(err.message)}</p>`; bt.disabled = false; return; }
   const passo = async () => {
     let e;
@@ -403,7 +416,7 @@ $('#f-video').onsubmit = async e => {
   $('#v-res').innerHTML = '<div class="cartao"><span class="carregando"></span> Escrevendo o roteiro...</div>';
   const contexto = ULTIMO_PLANO && (ULTIMO_PLANO.tema === $('#v-tema').value || ULTIMO_PLANO.titulo === $('#v-tema').value)
     ? arr(ULTIMO_PLANO.etapas).map(x => x.titulo + ': ' + arr(x.atividades).join('; ')).join(' | ') : '';
-  try { renderRoteiro(await api('/api/video/roteiro', {tema: $('#v-tema').value, ano: $('#v-ano').value, comp: $('#v-comp').value, cenas: $('#v-cenas').value, publico: $('#v-publico').value, contexto})); }
+  try { renderRoteiro(await api('/api/video/roteiro', {tema: $('#v-tema').value, ano: $('#v-ano').value, comp: $('#v-comp').value, minutos: $('#v-minutos').value, publico: $('#v-publico').value, contexto})); }
   catch (err) { $('#v-res').innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
 };
 

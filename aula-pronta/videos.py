@@ -21,7 +21,8 @@ SAIDA = os.path.join(VIDEO, "saida", "app")
 PYTHON = os.environ.get("VIDEO_PYTHON") or os.path.join(VIDEO, ".venv", "bin", "python")
 MAX_GUARDADOS = 40                 # os mais antigos são apagados
 MAX_FILA = 6
-TEMPO_LIMITE = 15 * 60             # segundos por vídeo
+TEMPO_LIMITE = 45 * 60             # segundos por vídeo (um de 10 minutos leva uns 10 a 15)
+TEMPO_LIMITE_QWEN = 10 * 3600      # com a voz clonada (Qwen, no processador) a narração leva ~15x a duração
 PUBLICOS = {"video.mp4", "legendas.srt", "legendas.vtt", "previa.html", "zona-libras.png", "info.json"}
 
 _trava = threading.Lock()
@@ -58,7 +59,8 @@ def pedir(roteiro: dict, formato: str) -> dict:
         os.makedirs(_pasta(id_), exist_ok=True)
         with open(os.path.join(_pasta(id_), "roteiro.json"), "w", encoding="utf-8") as f:
             json.dump(roteiro, f, ensure_ascii=False)
-        _jobs[id_] = {"estado": "fila", "formato": formato, "inicio": time.time()}
+        _jobs[id_] = {"estado": "fila", "formato": formato, "inicio": time.time(),
+                      "lento": str(roteiro.get("narrador", "")).startswith("qwen:")}
         _fila.append(id_)
         if not _trabalhando:
             _trabalhando = True
@@ -79,7 +81,8 @@ def _trabalhar() -> None:
         try:
             r = subprocess.run([PYTHON, os.path.join(VIDEO, "motor.py"), os.path.join(pasta, "roteiro.json"), pasta,
                                 "--formato", _jobs[id_]["formato"]],
-                               capture_output=True, text=True, timeout=TEMPO_LIMITE)
+                               capture_output=True, text=True,
+                               timeout=TEMPO_LIMITE_QWEN if _jobs[id_].get("lento") else TEMPO_LIMITE)
             with open(os.path.join(pasta, "motor.log"), "w", encoding="utf-8") as f:
                 f.write(r.stdout + "\n--- erros ---\n" + r.stderr)
             if r.returncode == 0 and os.path.exists(os.path.join(pasta, "video.mp4")):

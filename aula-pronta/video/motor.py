@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import os
 import json
 import re
 import shutil
@@ -78,7 +79,18 @@ def normalizar(rot: dict) -> dict:
             tela = _sem_emoji(c.get("texto_na_tela", ""))
             img = c.get("imagem") if isinstance(c.get("imagem"), dict) else None
             visual = c.get("visual") or ""
-            if not visual and not c.get("sem_imagem") and not str(c.get("commons") or "").startswith("File:") \
+            pausa = bool(re.search(r"\bpause\b", (tela + " " + c.get("narracao", "")).lower()) and "?" in c.get("narracao", ""))
+            if pausa and not c.get("visual"):  # "pause e responda" fica no quadro de pergunta
+                c.pop("desenhos", None)
+                visual = "pergunta"
+            if not c.get("lousa") and isinstance(c.get("desenhos"), list) and c["desenhos"]:  # a IA escolheu os desenhos da cena
+                ids = [it["id"] for it in (banco_klipbolt.resolver(str(n)) for n in c["desenhos"][:6] if str(n).strip().lower() not in ("seta", "setas")) if it]
+                if ids:
+                    c["lousa"] = list(dict.fromkeys(ids))
+                    visual = visual or "desenho"
+            if visual == "pergunta":
+                pass
+            elif not visual and not c.get("sem_imagem") and not str(c.get("commons") or "").startswith("File:") \
                     and not (isinstance(c.get("desenho"), dict) and c["desenho"].get("desenho")) \
                     and len(banco_klipbolt.citados(c.get("narracao", ""), 6)) >= 2:
                 visual = "desenho"  # a fala cita vários desenhos do acervo: lousa desenhada ao vivo
@@ -87,7 +99,7 @@ def normalizar(rot: dict) -> dict:
                 img = None
                 c.setdefault("titulo", tela)
                 c["tipo"] = "imagem"
-            elif c.get("sem_imagem") or visual == "cartao":  # o professor escolheu: sem imagem, só o cartão
+            elif c.get("sem_imagem") or visual in ("cartao", "pergunta"):  # sem imagem: só o cartão (ou a pergunta)
                 img = None
             elif str(c.get("commons") or "").startswith("File:"):  # imagem escolhida pelo professor
                 img = {"commons": c["commons"]}
@@ -105,7 +117,8 @@ def normalizar(rot: dict) -> dict:
                 c["tipo"] = "pergunta"
                 c["titulo"] = tela or "Pause e responda"
                 perg = next((f for f in c["falas"] if "?" in f), c["falas"][-1])
-                c["texto"] = re.sub(r"(?i)^\s*pause( o vídeo)? e responda\s*[:!.,-]?\s*", "", perg) or perg
+                c["texto"] = re.sub(r"(?i)^.{0,30}?\bpause\b.{0,25}?\bresponda\b\s*[:!.,-]?\s*", "", perg) or perg
+                c["texto"] = c["texto"][:1].upper() + c["texto"][1:]
             else:  # sem imagem confiável: um cartão com a ideia em letra grande (melhor que uma foto errada)
                 c.pop("imagem", None)
                 c["tipo"] = "abertura" if not cenas else "texto"
@@ -159,6 +172,12 @@ def _plano_lousa(c: dict) -> list:
         while livres_postos < meta:
             entram.append({**livres[livres_postos], "rotulo": banco_klipbolt.rotulo(livres[livres_postos])})
             livres_postos += 1
+        if not na_lousa and not entram:  # lousa vazia na primeira fala: já começa com o primeiro desenho da cena
+            proximo = next((cit[0] for cit in citacoes[i + 1:] if cit), None) or (livres[livres_postos] if livres_postos < len(livres) else None)
+            if proximo:
+                entram.append({**proximo, "rotulo": banco_klipbolt.rotulo(proximo)})
+                if livres_postos < len(livres) and proximo["id"] == livres[livres_postos]["id"]:
+                    livres_postos += 1
         novos = []
         for it in entram:
             palavras = set(it["chave"].split())
@@ -170,12 +189,12 @@ def _plano_lousa(c: dict) -> list:
     return [(itens, novos, len(na_lousa)) for itens, novos in plano]  # len(na_lousa): lugares reservados desde o começo
 
 
-def _lousa_imagem(estado: tuple, t: dict) -> dict | None:
+def _lousa_imagem(estado: tuple, t: dict, seta: bool = False) -> dict | None:
     itens, novos, vagas = estado
     if not itens:
         return None
     import hashlib
-    svg = banco_klipbolt.lousa_svg(itens, novos, t, vagas=vagas)
+    svg = banco_klipbolt.lousa_svg(itens, novos, t, vagas=vagas, seta=seta)
     destino = desenhos.CACHE / ("lousa-" + hashlib.sha1(svg.encode()).hexdigest()[:16] + ".svg")
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(svg, encoding="utf-8")
@@ -194,7 +213,7 @@ def planejar(rot: dict, t: dict, formato: str, avisos: list) -> list[dict]:
         lousa = _plano_lousa(c) if c.get("lousa") else None
         for i, f in enumerate(c["falas"]):
             if lousa:
-                img = _lousa_imagem(lousa[i], t)
+                img = _lousa_imagem(lousa[i], t, bool(c.get("seta")))
             elif f.get("imagem"):
                 img = _imagem(f["imagem"], t, avisos)
             quadros.append({
@@ -216,7 +235,7 @@ def creditos(quadros: list, rot: dict) -> list[str]:
                 vistos.add(cred)
                 linhas.append(cred)
     linhas += [f"Fonte: {f['nome']} — {f.get('url', '')}" for f in rot.get("fontes", [])]
-    linhas.append("Desenhos, roteiro e montagem: Aula Pronta. Voz sintetizada (Microsoft Edge, pt-BR).")
+    linhas.append("Desenhos, roteiro e montagem: Aula Pronta. Voz sintetizada.")
     return linhas
 
 
@@ -297,9 +316,12 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
                     "ano": rot.get("ano", ""), "progresso": 1, "fim_de_cena": True, "cena": len(rot["cenas"]), "pausa_extra": 0})
 
     # voz: uma gravação por frase
-    _estado(saida, "Gravando a narração", 25)
     falas = [q["fala"] for q in quadros if q["fala"]]
-    wavs, com_voz = voz.gravar(falas, t["voz"], t["ritmo"]) if falas else ([], True)
+    narrador = str(rot.get("narrador") or os.environ.get("NARRADOR") or "kokoro")
+    if narrador == "kokoro" and not any(n["id"] == "kokoro" for n in voz.narradores()):
+        narrador = "edge"
+    _estado(saida, "Gravando a narração" + (" com a sua voz (demora: uns 15 minutos por minuto de vídeo)" if narrador.startswith("qwen:") else ""), 25)
+    wavs, com_voz = voz.gravar(falas, t["voz"], t["ritmo"], narrador, t["seg"], avisos) if falas else ([], True)
     if not com_voz:
         avisos.append("Sem conexão com o serviço de voz: o vídeo saiu com silêncio no lugar da narração.")
     partes, duracoes, k = [], [], 0
@@ -359,7 +381,7 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
     (saida / "legendas.vtt").write_text("\n".join(vtt), encoding="utf-8")
 
     info = {"titulo": rot["titulo"], "ano": rot.get("ano"), "comp": rot.get("comp"), "segmento_visual": t["seg"],
-            "formato": formato, "duracao_s": round(total, 2), "quadros": len(quadros), "voz": t["voz"],
+            "formato": formato, "duracao_s": round(total, 2), "quadros": len(quadros), "voz": t["voz"], "narrador": narrador,
             "zona_libras": ZONA_LIBRAS if formato == "libras" else None,
             "tempos": [{"inicio": round(a, 2), "fim": round(b, 2), "fala": q["fala"]} for q, (a, b) in zip(quadros, tempos)],
             "creditos": quadros[-1]["creditos"], "avisos": avisos, "gerado_em_s": round(time.time() - t0, 1)}

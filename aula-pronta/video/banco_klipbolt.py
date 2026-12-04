@@ -17,11 +17,13 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
+import cores
+
 PASTA = Path(os.environ.get("KLIPBOLT_BIBLIOTECA") or Path.home() / "projetos/klipbolt/runtime/prototipo-boneco")
 LICENCAS_AUTO = {"MIT", "Apache-2.0", "ISC", "própria"}
 # palavras que descrevem o estilo, não o objeto ("gato desenhado" -> "gato")
 RUIDO = {"desenhado", "desenhada", "animado", "animada", "sorridente", "feliz", "fofo", "fofa", "simples", "estilizado",
-         "estilizada", "grafico", "gráfico", "pictograma", "de", "do", "da", "dos", "das", "com", "e", "o", "a", "um", "uma"}
+         "estilizada", "grafico", "gráfico", "pictograma", "orgao", "órgão", "de", "do", "da", "dos", "das", "com", "e", "o", "a", "um", "uma"}
 
 
 def normal(t: str) -> str:
@@ -103,7 +105,9 @@ def citados(texto: str, limite: int = 4) -> list[dict]:
     'estrela do mar' vence 'estrela'."""
     alvo = " " + chave(texto) + " "
     achados, usados = [], set()
-    for it in sorted(catalogo(), key=lambda i: (-len(i["chave"]), _ordem(i))):
+    # só desenhos e figuras: os ícones (Iconify) entram quando o professor escolhe, porque nomes soltos como
+    # "objeto" ou "forma" trazem ícones abstratos
+    for it in sorted((i for i in catalogo() if not i["id"].startswith("auto:")), key=lambda i: (-len(i["chave"]), _ordem(i))):
         k = it["chave"]
         if k in usados or f" {k} " not in alvo:
             continue
@@ -201,9 +205,11 @@ def svg_item(it: dict, t: dict, novo: bool = True) -> tuple[str, tuple[float, fl
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     caixa = (min(xs), min(ys), max(xs), max(ys))
     claro = _mistura(t["c2"], "#FFFFFF", .62)
-    cores = {"base": claro, "dentro": _mistura(t["acento"], "#FFFFFF", .35), "branco": "#FFFFFF"}
-    pinta = "".join(f'<polygon data-pinta="1" points="{_pontos(pa["p"])}" fill="{cores.get(pa.get("papel"), claro)}" stroke="none"/>'
-                    for pa in sorted(d.get("partes", []), key=lambda pa: -pa.get("area", 0)) if len(pa.get("p", [])) > 2)
+    padrao = {"base": claro, "dentro": _mistura(t["acento"], "#FFFFFF", .35), "branco": "#FFFFFF"}
+    partes = sorted((pa for pa in d.get("partes", []) if len(pa.get("p", [])) > 2), key=lambda pa: -pa.get("area", 0))
+    nome = Path(it["arquivo"]).stem if it["id"].startswith("v3:") else ""
+    tintas = cores.cores_das_partes(nome, partes, caixa, padrao)  # gerente de cores: cada desenho com as cores de verdade
+    pinta = "".join(f'<polygon data-pinta="1" points="{_pontos(pa["p"])}" fill="{cor}" stroke="none"/>' for pa, cor in zip(partes, tintas))
     tracos = "".join(f'<polyline points="{_pontos(tr)}" fill="none" stroke="#24242E" stroke-width="5" '
                      f'stroke-linecap="round" stroke-linejoin="round"/>'
                      for tr in d["tracos"] if len(tr) > 1)
@@ -215,7 +221,19 @@ def _mistura(a: str, b: str, k: float) -> str:
     return "#" + "".join(f"{round(x + (y - x) * k):02X}" for x, y in zip(ca, cb))
 
 
-def lousa_svg(itens: list[dict], novos: set, t: dict, W: int = 1600, H: int = 840, vagas: int = 0) -> str:
+def nomes_vetoriais() -> list[str]:
+    """Nomes dos desenhos em traços (os que são desenhados ao vivo), para a IA escolher."""
+    fora = {"seta", "interrogacao"}  # setas e sinais a lousa desenha sozinha (seta: true)
+    return sorted({Path(it["arquivo"]).stem for it in catalogo() if it["id"].startswith("v3:")} - fora)
+
+
+def resolver(nome: str) -> dict | None:
+    """'tijolos' ou 'blocos' -> o desenho do acervo (nome exato primeiro)."""
+    r = buscar(nome, 1)
+    return r[0] if r else None
+
+
+def lousa_svg(itens: list[dict], novos: set, t: dict, W: int = 1600, H: int = 840, vagas: int = 0, seta: bool = False) -> str:
     """Quadro com até 6 desenhos lado a lado, cada um com o nome embaixo. Os de `novos` são desenhados agora.
     vagas: quantos desenhos a cena terá no fim; os lugares ficam reservados e ninguém muda de posição."""
     n = max(1, len(itens), vagas)
@@ -226,7 +244,7 @@ def lousa_svg(itens: list[dict], novos: set, t: dict, W: int = 1600, H: int = 84
     for i, it in enumerate(itens):
         cx, cy = (i % colunas) * cw, (i // colunas) * ch
         rot_h = 84 if linhas == 1 else 74
-        bw, bh = cw - 60, ch - rot_h - 50
+        bw, bh = cw - (170 if seta else 60), ch - rot_h - 50
         g, (x0, y0, x1, y1) = svg_item(it, t)
         s = min(bw / max(1, x1 - x0), bh / max(1, y1 - y0))
         g = g.replace('stroke-width="5"', f'stroke-width="{6 / s:.2f}"')  # espessura igual em todos, seja qual for a escala
@@ -235,7 +253,12 @@ def lousa_svg(itens: list[dict], novos: set, t: dict, W: int = 1600, H: int = 84
         nome = it.get("rotulo") or rotulo(it)
         tam = 60 if linhas == 1 else 54
         marca = ' data-novo="1"' if it["id"] in novos else ""
-        corpo += (f'<g{marca}><g transform="translate({tx:.1f},{ty:.1f}) scale({s:.4f})">{g}</g>'
+        flecha = ""
+        if seta and i % colunas > 0:  # seta vinda do desenho anterior (partes -> todo, causa -> efeito)
+            ya, xa, xb = cy + 25 + bh / 2, cx - 62, cx + 52
+            flecha = (f'<path d="M{xa:.0f},{ya:.0f} L{xb:.0f},{ya:.0f} M{xb - 30:.0f},{ya - 26:.0f} L{xb:.0f},{ya:.0f} L{xb - 30:.0f},{ya + 26:.0f}" '
+                      f'fill="none" stroke="{t["acento"] if t["acento"] != "#FFF3B0" else t["c1"]}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>')
+        corpo += (f'<g{marca}>{flecha}<g transform="translate({tx:.1f},{ty:.1f}) scale({s:.4f})">{g}</g>'
                   f'<text x="{cx + cw / 2:.1f}" y="{cy + ch - 24:.1f}" font-family="{t["titulo"]}, sans-serif" font-size="{tam}" '
                   f'font-weight="800" fill="{t["c1"]}" text-anchor="middle">{_esc(nome)}</text></g>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" data-lousa="1" viewBox="0 0 {W} {H}" width="{W}" height="{H}">'

@@ -30,6 +30,7 @@ import sys as _sys
 _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "video"))
 import imagens  # noqa: E402  (banco de imagens do motor: só biblioteca padrão)
 import banco_klipbolt  # noqa: E402  (acervo de desenhos do KlipBolt, só leitura)
+import voz  # noqa: E402  (narradores: Kokoro, Edge, voz clonada Qwen)
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(PASTA, "web")
@@ -91,25 +92,33 @@ def _roteiro_limpo(r) -> dict:
     r = r if isinstance(r, dict) else {}
     txt = lambda v, n: str(v or "")[:n]  # noqa: E731
     cenas = []
-    for c in r.get("cenas", [])[:12] if isinstance(r.get("cenas"), list) else []:
-        if not isinstance(c, dict) or not txt(c.get("narracao"), 600).strip():
+    for c in r.get("cenas", [])[:24] if isinstance(r.get("cenas"), list) else []:
+        if not isinstance(c, dict) or not txt(c.get("narracao"), 1500).strip():
             continue
         des = c.get("desenho") if isinstance(c.get("desenho"), dict) else None
         if des:
             des = {str(k)[:12]: (v if isinstance(v, (int, float)) else [str(x)[:8] for x in v][:6] if isinstance(v, list) else str(v)[:30])
                    for k, v in list(des.items())[:6]}
         commons = txt(c.get("commons"), 200)
-        cenas.append({"n": len(cenas) + 1, "narracao": txt(c.get("narracao"), 600), "texto_na_tela": txt(c.get("texto_na_tela"), 80),
+        cenas.append({"n": len(cenas) + 1, "narracao": txt(c.get("narracao"), 1500), "texto_na_tela": txt(c.get("texto_na_tela"), 80),
                       "busca_imagem": txt(c.get("busca_imagem"), 80), "desenho": des,
                       "commons": commons if commons.startswith("File:") and "\n" not in commons else "",
                       "sem_imagem": bool(c.get("sem_imagem")),
                       "visual": c.get("visual") if c.get("visual") in ("foto", "desenho", "cartao") else "",
-                      "lousa": [str(x)[:120] for x in c.get("lousa", [])][:6] if isinstance(c.get("lousa"), list) else []})
+                      "lousa": [str(x)[:120] for x in c.get("lousa", [])][:6] if isinstance(c.get("lousa"), list) else [],
+                      "desenhos": [str(x)[:40] for x in c.get("desenhos", [])][:6] if isinstance(c.get("desenhos"), list) else [],
+                      "seta": bool(c.get("seta"))})
     fontes = [{"nome": txt(f.get("nome"), 120), "url": txt(f.get("url"), 300)}
               for f in (r.get("fontes") or [])[:5] if isinstance(f, dict) and str(f.get("url", "")).startswith("http")]
     seg = r.get("seg") if r.get("seg") in ("EI", "AI", "AF") else ""
     return {"titulo": txt(r.get("titulo"), 90) or "Videoaula", "ano": txt(r.get("ano"), 30), "comp": txt(r.get("comp"), 80),
-            "seg": seg, "cenas": cenas, "fontes": fontes}
+            "seg": seg, "cenas": cenas, "fontes": fontes, "narrador": _narrador(r.get("narrador"))}
+
+
+def _narrador(n) -> str:
+    """Só um narrador que existe neste computador (kokoro, edge ou qwen:<voz própria>)."""
+    validos = {x["id"] for x in voz.narradores()}
+    return n if isinstance(n, str) and n in validos else ("kokoro" if "kokoro" in validos else "edge")
 
 
 def _int(v, padrao, minimo, maximo):
@@ -190,7 +199,8 @@ class Handler(SimpleHTTPRequestHandler):
         if rota == "/api/info":
             return self._json({"ia": ia.descricao(), "ia_ativa": ia.disponivel(),
                                "video_integrado": bool(os.environ.get("VIDEO_WEBHOOK_URL")),
-                               "video_motor": videos.disponivel()})
+                               "video_motor": videos.disponivel(),
+                               "narradores": voz.narradores() if videos.disponivel() else []})
         if rota == "/api/curriculo":
             return self._json(gerador.CURRICULO)
         if rota == "/api/sequencias":
@@ -260,7 +270,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not str(d.get("tema", "")).strip():
                 return self._json({"erro": "informe o tema"}, 400)
             r = gerador.roteiro_video({"tema": str(d["tema"])[:200], "ano": str(d.get("ano", ""))[:30],
-                                       "comp": str(d.get("comp", ""))[:80], "cenas": _int(d.get("cenas"), 6, 3, 10),
+                                       "comp": str(d.get("comp", ""))[:80], "minutos": _int(d.get("minutos"), 3, 1, 15),
                                        "contexto": str(d.get("contexto", ""))[:1500],
                                        "publico": "pequenos" if d.get("publico") == "pequenos" else "grandes"})
             r["srt"] = gerador.legenda_srt(r)
@@ -273,7 +283,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"erro": f"o banco de imagens não respondeu ({type(e).__name__})"}, 502)
 
         if rota == "/api/video/desenhos":
-            if d.get("termo"):
+            if isinstance(d.get("nomes"), list):  # os desenhos que a IA escolheu para a cena, na ordem
+                lista = []
+                for nome in [n for n in d["nomes"][:6] if str(n).strip().lower() not in ("seta", "setas")]:
+                    it = banco_klipbolt.resolver(str(nome)[:40])
+                    if it and it["id"] not in {x["id"] for x in lista}:
+                        lista.append({"id": it["id"], "rotulo": banco_klipbolt.rotulo(it)})
+            elif d.get("termo"):
                 itens = banco_klipbolt.buscar(str(d["termo"])[:60], 12)
                 lista = [{"id": it["id"], "rotulo": banco_klipbolt.rotulo(it)} for it in itens]
             else:

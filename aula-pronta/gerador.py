@@ -345,7 +345,7 @@ def gerar_plano(p: dict) -> dict:
 
 
 # ---------------------------------------------------------------- vídeo curto
-SISTEMA_VIDEO = """Você roteiriza vídeos didáticos curtos (60 a 90 segundos) para crianças e adolescentes.
+SISTEMA_VIDEO = """Você roteiriza videoaulas didáticas (de 3 a 10 minutos, conforme o pedido) para crianças e adolescentes.
 Linguagem simples, frases curtas, uma ideia por cena, sempre com legenda e pensando em acessibilidade
 (descrição da imagem para audiodescrição). As imagens vêm de um banco de imagens reais com licença aberta.
 Use SOMENTE as fontes fornecidas. Responda APENAS com JSON válido."""
@@ -388,10 +388,46 @@ def roteiro_modelo(tema: str, ano: str, comp: str, cenas: int = 6, publico: str 
             "formato": "vertical 9:16 ou horizontal 16:9", "origem": "modelo"}
 
 
+PALAVRAS_POR_MINUTO = {"pequenos": 140, "grandes": 165}  # ritmo do narrador Kokoro (o KlipBolt mede ~2,65 palavras/s)   # ritmo das vozes (Fund 1 um pouco mais devagar)
+
+
+def _instrucao_lousa() -> str:
+    """Lista de desenhos animados do acervo (KlipBolt) para a IA montar a lousa; vazio se o acervo não está aqui."""
+    try:
+        import sys
+        sys.path.insert(0, os.path.join(PASTA, "video"))
+        import banco_klipbolt
+        nomes = banco_klipbolt.nomes_vetoriais()
+    except Exception:  # noqa: BLE001
+        return ""
+    if not nomes:
+        return ""
+    return ("LOUSA ANIMADA: em vez de foto, uma cena pode ter até 5 desenhos traçados ao vivo, que surgem quando a narração os cita. "
+            "Em 'desenhos' liste, NA ORDEM em que a narração fala deles, nomes EXATOS desta lista: " + ", ".join(nomes) + ". "
+            "Use a lousa para CONSTRUIR a ideia: partes que formam o todo, comparações e analogias (ex.: a célula é como um "
+            "tijolo e o corpo como a casa: desenhos ['blocos','casa'] e a narração fala dos blocos e depois da casa), causa e efeito, "
+            "etapas de um processo. Quando for sequência ou transformação, ponha \"seta\": true (aparece uma seta entre um desenho "
+            "e o seguinte). A narração deve citar cada desenho pelo nome. Use a lousa em pelo menos metade das cenas quando a lista "
+            "tiver desenhos do tema; nas outras, foto (busca_imagem).\n")
+
+
+def plano_de_duracao(minutos: float, publico: str) -> dict:
+    """Quantas cenas e quantas palavras de narração cabem no tempo pedido."""
+    minutos = max(1.0, min(15.0, float(minutos)))
+    total = int(minutos * PALAVRAS_POR_MINUTO.get(publico, 140))
+    cenas = max(4, min(18, round(minutos * 1.7) + 1))
+    return {"minutos": minutos, "palavras": total, "cenas": cenas, "por_cena": total // cenas}
+
+
+def _palavras(r: dict) -> int:
+    return sum(len(str(c.get("narracao", "")).split()) for c in r.get("cenas", []) if isinstance(c, dict))
+
+
 def roteiro_video(dados: dict) -> dict:
     tema, ano, comp = dados["tema"], dados.get("ano", ""), dados.get("comp", "")
-    cenas = int(dados.get("cenas") or 6)
     publico = dados.get("publico", "grandes")
+    alvo = plano_de_duracao(dados.get("minutos") or 3, publico)
+    cenas = int(dados.get("cenas") or alvo["cenas"])
     if not ia.disponivel():
         return roteiro_modelo(tema, ano, comp, cenas, publico)
     fontes = fontes_para(comp, "AI", tema) if comp else ACERVO["oficiais"]
@@ -399,7 +435,10 @@ def roteiro_video(dados: dict) -> dict:
               "convite a gestos e respostas em voz alta, personagens fofos, cores vivas." if publico == "pequenos" else
               "PÚBLICO MAIOR (3º ao 9º ano): uma curiosidade para abrir, conceitos corretos, exemplo do cotidiano de SP, "
               "uma cena 'Pause e responda' com pergunta desafiadora.")
-    usuario = (f"{estilo}\nTema: {tema}. Ano: {ano}. Componente: {comp}. Número de cenas: {cenas}. "
+    usuario = (f"{estilo}\nTema: {tema}. Ano: {ano}. Componente: {comp}.\n"
+               f"DURAÇÃO: videoaula de {alvo['minutos']:g} minutos narrada. Escreva {cenas} cenas com cerca de {alvo['por_cena']} "
+               f"palavras de narração CADA (no total uns {alvo['palavras']} palavras; conte). Desenvolva o conteúdo de verdade: "
+               "explique, dê exemplos do cotidiano, compare, retome o que foi dito; nada de encher com frases vazias. "
                f"Contexto do plano: {dados.get('contexto', '')[:1500]}\nFontes disponíveis: {json.dumps(fontes, ensure_ascii=False)}\n"
                "IMAGENS: cada cena mostra UMA imagem real do Wikimedia Commons. Em 'busca_imagem' escreva 2 a 4 palavras EM INGLÊS "
                "de algo concreto e fotografável ligado à fala (objeto, animal, planta, lugar, mapa, obra de arte, documento histórico), "
@@ -409,15 +448,30 @@ def roteiro_video(dados: dict) -> dict:
                "Nunca peça fotos de crianças ou de pessoas identificáveis. Em temas afro-brasileiros e indígenas prefira obras, "
                "lugares, mapas e objetos culturais, nunca imagens de escravidão violenta ou estereótipos. "
                f"Em Matemática ou alfabetização, use 'desenho' no lugar da foto quando couber: {DESENHOS_VIDEO}.\n"
+               + _instrucao_lousa() +
                'Formato: {"titulo":"...","cenas":[{"n":1,"duracao_s":10,"narracao":"...","texto_na_tela":"até 5 palavras",'
-               '"busca_imagem":"...","desenho":null,"imagem":"descrição da imagem","audiodescricao":"..."}],'
+               '"busca_imagem":"...","desenho":null,"desenhos":[],"seta":false,"imagem":"descrição da imagem","audiodescricao":"..."}],'
                '"fontes":[{"nome":"...","url":"..."}],"voz":"..."}')
     try:
-        texto, uso = ia.conversar(SISTEMA_VIDEO, usuario, max_tokens=2600)
+        limite = min(12000, 1800 + alvo["palavras"] * 4)
+        texto, uso = ia.conversar(SISTEMA_VIDEO, usuario, max_tokens=limite)
         r = ia.extrair_json(texto)
+        if _palavras(r) < 0.75 * alvo["palavras"]:  # ficou curto: pede uma vez para desenvolver mais
+            texto, uso = ia.conversar(SISTEMA_VIDEO, usuario + "\n\nO roteiro abaixo ficou CURTO demais "
+                                      f"({_palavras(r)} palavras; o pedido é {alvo['palavras']}). Reescreva no mesmo formato, "
+                                      f"com {cenas} cenas de cerca de {alvo['por_cena']} palavras cada:\n"
+                                      + json.dumps(r, ensure_ascii=False)[:6000], max_tokens=limite)
+            r2 = ia.extrair_json(texto)
+            if _palavras(r2) > _palavras(r):
+                r = r2
         urls = {f["url"] for f in fontes}
         r["fontes"] = [f for f in r.get("fontes", []) if isinstance(f, dict) and f.get("url") in urls] or fontes[:3]
-        r.update({"ano": ano, "comp": comp, "publico": publico, "formato": "vertical 9:16 ou horizontal 16:9", "origem": ia.descricao()})
+        r.update({"ano": ano, "comp": comp, "publico": publico, "formato": "horizontal 16:9", "origem": ia.descricao(),
+                  "minutos_pedidos": alvo["minutos"],
+                  "minutos_estimados": round(_palavras(r) / PALAVRAS_POR_MINUTO.get(publico, 140), 1)})
+        if r["minutos_estimados"] < 0.8 * alvo["minutos"]:
+            r["aviso"] = (f"O roteiro saiu com cerca de {r['minutos_estimados']:g} min, menos que os {alvo['minutos']:g} pedidos. "
+                          "Gere de novo ou acrescente cenas.")
         return r
     except Exception as e:
         r = roteiro_modelo(tema, ano, comp, cenas, publico)

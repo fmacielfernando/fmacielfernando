@@ -111,3 +111,6 @@ textarea{min-height:80px}
 .v-lousa img{width:100%;height:90px;object-fit:contain}
 .v-lousa figcaption{font-size:.8rem;font-weight:700;color:#1E2235}
 .v-tira{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:var(--linha);cursor:pointer;color:#1E2235}
+.v-seta{display:flex;gap:8px;align-items:center;font-weight:600;font-size:.9rem;margin:8px 0 2px}
+.v-seta input{width:auto;margin:0}
+.v-lousa.com-seta figure+figure::before{content:"➜";position:absolute;left:-14px;top:40px;font-size:1.1rem;color:var(--laranja)}

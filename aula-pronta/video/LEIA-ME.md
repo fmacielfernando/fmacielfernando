@@ -118,3 +118,13 @@ python3 libras.py video.mp4 interprete.mp4 final.mp4 --atraso 0.8      # acerta 
 
 Se sobrar verde em volta do intérprete, suba o `--corte` (ex.: 0.24). Se sumir parte da roupa, desça (ex.: 0.12).
 Com `--formato cheio` o quadro ocupa a tela toda, para os vídeos que não terão intérprete.
+
+## Narrador, cores e lousa que constrói a ideia
+
+- **Narrador** (escolha na aba 🎬, antes de fazer o vídeo):
+  - **Kokoro** (padrão): voz neural local, sem internet. Fund 1 usa `pf_dora`, um pouco mais devagar; Fund 2 usa `pm_alex`. Roda no ambiente de voz do KlipBolt (`KOKORO_PYTHON`, `KOKORO_MODELOS`), pelo `voz_kokoro.py`.
+  - **Edge**: as vozes do Microsoft Edge (precisa de internet). É também a reserva se outro narrador falhar.
+  - **Minha voz (Qwen)**: a voz clonada do professor, gerada pelo `clona_lote.py` do KlipBolt. Roda no processador e leva cerca de 15 minutos para cada minuto de vídeo.
+- **Duração**: 3, 4, 5, 7 ou 10 minutos, como no KlipBolt. A IA escreve cerca de 140 palavras por minuto no Fund 1 e 165 no Fund 2.
+- **Gerente de cores** (`cores.py`): pinta cada desenho com as cores de verdade, área por área (sol amarelo, árvore com tronco marrom, morango com folhas verdes…). Um desenho sem paleta fica na cor da matéria.
+- **Lousa que constrói a ideia**: a IA escolhe os desenhos de cada cena (`desenhos`) na ordem da fala, para mostrar as partes que formam o todo, analogias (blocos ➜ casa) e etapas. `seta: true` liga uma seta entre um desenho e o seguinte. O professor pode trocar, tirar ou reordenar os desenhos e ligar ou desligar as setas.

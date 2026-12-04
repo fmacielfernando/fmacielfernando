@@ -248,7 +248,8 @@ def quadro_html(f: dict, t: dict, formato: str = "libras", previa: bool = False,
     else:
         faixa = f'<div class="faixa">{_e(f.get("faixa"))}</div>' if f.get("faixa") else ""
         corpo = f'{titulo}<div class="quadro">{_img(f.get("imagem"))}{faixa}</div>'
-    legenda = f'<div class="legenda">{_e(f.get("legenda"))}</div>' if f.get("legenda") and tipo != "abertura" or (tipo == "abertura" and f.get("imagem") and f.get("legenda")) else ""
+    tam_leg = 40 if len(f.get("legenda") or "") <= 130 else 35 if len(f.get("legenda") or "") <= 175 else 31  # cabe em 3 linhas
+    legenda = f'<div class="legenda" style="font-size:{tam_leg}px">{_e(f.get("legenda"))}</div>' if f.get("legenda") and tipo != "abertura" or (tipo == "abertura" and f.get("imagem") and f.get("legenda")) else ""
     prog = f'<div class="progresso"><i style="width:{100 * f.get("progresso", 0):.1f}%"></i></div>'
     zona = ('<div class="zona">Intérprete de Libras<br>(espaço reservado)</div>' if previa and formato == "libras" else "")
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>{css(t, formato)}</style></head>'

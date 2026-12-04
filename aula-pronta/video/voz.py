@@ -1,19 +1,97 @@
 """Narração: uma gravação por frase (assim cada frase casa exatamente com o seu quadro e a sua legenda).
 
-Voz grátis: edge-tts (vozes neurais em português do Brasil). Sem internet, gera silêncio com a duração
-estimada da fala, para dar para testar o vídeo mesmo assim (o aviso aparece no info.json).
+Narradores:
+  kokoro        Kokoro (voz neural local, sem internet; padrão). Roda no ambiente de voz do KlipBolt (KOKORO_PYTHON).
+                Fund 1: pf_dora um pouco mais devagar; Fund 2: pm_alex.
+  edge          vozes neurais do Microsoft Edge (precisam de internet): Francisca no Fund 1, Antonio no Fund 2.
+  qwen:<voz>    voz clonada do próprio professor (Qwen3-TTS, KlipBolt). Só no processador: ~15x mais lenta que o vídeo.
+Se o narrador escolhido falhar, o vídeo sai com o Edge e o aviso vai para o info.json. Sem internet nem Kokoro,
+gera silêncio com a duração estimada da fala, para dar para testar o vídeo mesmo assim.
 Tudo fica em cache: refazer o vídeo não grava de novo as frases que não mudaram.
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
+import os
 import subprocess
 import wave
 from pathlib import Path
 
-CACHE = Path(__file__).resolve().parent / "cache" / "voz"
+AQUI = Path(__file__).resolve().parent
+CACHE = AQUI / "cache" / "voz"
 TAXA = 24000
+_KB = Path(os.environ.get("KLIPBOLT_RUNTIME") or Path.home() / "projetos/klipbolt/runtime")
+KOKORO_PY = Path(os.environ.get("KOKORO_PYTHON") or _KB / "teste-voz/.venv/bin/python")
+KOKORO_MOD = Path(os.environ.get("KOKORO_MODELOS") or _KB / "teste-voz/modelos")
+KOKORO_VOZES = {"AI": ("pf_dora", 0.92), "AF": ("pm_alex", 1.0)}
+QWEN_PY = Path(os.environ.get("QWEN_TTS_PYTHON") or _KB / "teste-voz/.venv-qwen/bin/python")
+QWEN_SCRIPT = _KB / "teste-voz/clona_lote.py"
+QWEN_VOZES = _KB / "estudio_canal/vozes"
+
+
+def narradores() -> list[dict]:
+    """Os narradores que funcionam neste computador (para a tela do professor)."""
+    lista = [{"id": "kokoro", "nome": "Kokoro (voz local, sem internet)", "ok": KOKORO_PY.exists() and (KOKORO_MOD / "kokoro-v1.0.onnx").exists()},
+             {"id": "edge", "nome": "Microsoft Edge (precisa de internet)", "ok": True}]
+    nomes = {}
+    try:
+        nomes = {v["id"]: v.get("nome", v["id"]) for v in json.loads((_KB / "estudio_canal/dados/vozes.json").read_text(encoding="utf-8"))["vozes"]}
+    except (OSError, ValueError, KeyError):
+        pass
+    if QWEN_PY.exists() and QWEN_SCRIPT.exists() and QWEN_VOZES.is_dir():
+        for d in sorted(QWEN_VOZES.iterdir()):
+            if (d / "ref.wav").exists() and d.name.startswith("fernando"):
+                lista.append({"id": f"qwen:{d.name}", "nome": f"Minha voz: {nomes.get(d.name, d.name)} (Qwen, lenta)", "ok": True, "lenta": True})
+    return [n for n in lista if n["ok"]]
+
+
+def _padronizar(wav: Path) -> None:
+    """Deixa o WAV em mono, 16 bits, 24 kHz (o que o juntar espera)."""
+    try:
+        with wave.open(str(wav)) as w:
+            if (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (1, 2, TAXA):
+                return
+    except (wave.Error, EOFError):
+        pass
+    tmp = wav.with_suffix(".pad.wav")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-ar", str(TAXA), "-ac", "1", "-sample_fmt", "s16", str(tmp)], check=True)
+    tmp.replace(wav)
+
+
+def _lote(frases: list[str], narrador: str, seg: str) -> list[Path]:
+    """Kokoro ou Qwen: grava as frases que faltam num processo só (o modelo carrega uma vez)."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    if narrador == "kokoro":
+        voz, rapidez = KOKORO_VOZES.get(seg, KOKORO_VOZES["AI"])
+        marca = f"kokoro|{voz}|{rapidez}"
+    else:
+        voz, rapidez = narrador.split(":", 1)[1], 1.0
+        marca = f"qwen|{voz}"
+    saidas = [CACHE / (hashlib.sha1(f"{marca}|{f}".encode()).hexdigest()[:20] + ".wav") for f in frases]
+    faltam = [(str(w), f) for w, f in zip(saidas, frases) if not w.exists()]
+    if faltam:
+        pedido = CACHE / f"pedido-{hashlib.sha1(marca.encode()).hexdigest()[:8]}-{os.getpid()}.json"
+        if narrador == "kokoro":
+            pedido.write_text(json.dumps({"modelo": str(KOKORO_MOD / "kokoro-v1.0.onnx"), "vozes": str(KOKORO_MOD / "voices-v1.0.bin"),
+                                          "itens": [[w, f, voz, rapidez] for w, f in faltam]}, ensure_ascii=False), encoding="utf-8")
+            cmd = [str(KOKORO_PY), str(AQUI / "voz_kokoro.py"), str(pedido)]
+        else:
+            ref = QWEN_VOZES / voz
+            ref_txt = (ref / "ref.txt").read_text(encoding="utf-8") if (ref / "ref.txt").exists() else ""
+            pedido.write_text(json.dumps({"ref": str(ref / "ref.wav"), "ref_texto": ref_txt, "itens": [[w, f] for w, f in faltam]},
+                                         ensure_ascii=False), encoding="utf-8")
+            cmd = ["nice", "-n", "10", str(QWEN_PY), str(QWEN_SCRIPT), str(pedido)]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=6 * 3600)
+        finally:
+            pedido.unlink(missing_ok=True)
+    for w in saidas:
+        if not w.exists():
+            raise RuntimeError("o narrador não gravou todas as frases")
+        _padronizar(w)
+    return saidas
 
 
 def _para_wav(mp3: Path, wav: Path) -> None:
@@ -53,8 +131,15 @@ async def _uma(texto: str, voz: str, ritmo: str, sem: asyncio.Semaphore) -> tupl
             return falso, False
 
 
-def gravar(frases: list[str], voz: str, ritmo: str = "+0%") -> tuple[list[Path], bool]:
-    """Devolve um .wav por frase e se todas saíram com voz de verdade."""
+def gravar(frases: list[str], voz: str, ritmo: str = "+0%", narrador: str = "edge", seg: str = "AI",
+           avisos: list | None = None) -> tuple[list[Path], bool]:
+    """Devolve um .wav por frase e se todas saíram com voz de verdade. voz/ritmo: a voz do Edge (reserva)."""
+    if narrador == "kokoro" or narrador.startswith("qwen:"):
+        try:
+            return _lote(frases, narrador, seg), True
+        except Exception as e:  # noqa: BLE001
+            if avisos is not None:
+                avisos.append(f"O narrador {narrador} falhou ({type(e).__name__}); a narração saiu com a voz do Edge.")
     async def tudo():
         sem = asyncio.Semaphore(4)
         return await asyncio.gather(*(_uma(f, voz, ritmo, sem) for f in frases))
