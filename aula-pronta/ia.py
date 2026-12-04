@@ -6,6 +6,7 @@ Configure por variáveis de ambiente OU pelo arquivo aula-pronta/ia.json:
   QWEN_API_KEY=sk-...           (ou DASHSCOPE_API_KEY)
   QWEN_MODELO=qwen-plus         (qwen-flash é mais barato; qwen-max é o mais forte)
   QWEN_BASE_URL=https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+  QWEN_MODELO_FERRAMENTAS=...   (opcional: outro modelo para as ferramentas de 1 clique)
   QWEN_PENSAR=1                 (liga o "raciocínio" do modelo: melhor, mas bem mais lento)
 ia.json: {"chave": "sk-...", "modelo": "qwen-plus", "base_url": "...", "pensar": false}
 
@@ -35,6 +36,8 @@ def _config() -> dict:
     return {
         "chave": chave.strip().strip('"').strip("'"),
         "modelo": os.environ.get("QWEN_MODELO") or c.get("modelo") or "qwen-plus",
+        # textos curtos das ferramentas de 1 clique podem usar um modelo mais caprichoso (ex.: acerta rimas)
+        "modelo_ferramentas": os.environ.get("QWEN_MODELO_FERRAMENTAS") or c.get("modelo_ferramentas") or "",
         # modelos que "pensam" antes de responder ficam lentos (2 min por plano): desligado por padrão
         "pensar": str(os.environ.get("QWEN_PENSAR", c.get("pensar", False))).lower() in ("1", "true", "sim"),
         "base_url": (os.environ.get("QWEN_BASE_URL") or c.get("base_url") or BASE_PADRAO).rstrip("/"),
@@ -45,22 +48,27 @@ def disponivel() -> bool:
     return bool(_config()["chave"])
 
 
-def descricao() -> str:
+def descricao(modelo: str = "") -> str:
     c = _config()
-    return f"Qwen ({c['modelo']})" if c["chave"] else "modo modelo (sem IA)"
+    return f"Qwen ({modelo or c['modelo']})" if c["chave"] else "modo modelo (sem IA)"
+
+
+def modelo_ferramentas() -> str:
+    c = _config()
+    return c["modelo_ferramentas"] or c["modelo"]
 
 
 class ErroIA(Exception):
     pass
 
 
-def conversar(sistema: str, usuario: str, max_tokens: int = 3500, temperatura: float = 0.7) -> tuple[str, dict]:
+def conversar(sistema: str, usuario: str, max_tokens: int = 3500, temperatura: float = 0.7, modelo: str = "") -> tuple[str, dict]:
     """Devolve (texto, uso_de_tokens)."""
     c = _config()
     if not c["chave"]:
         raise ErroIA("IA não configurada")
     corpo = {
-        "model": c["modelo"],
+        "model": modelo or c["modelo"],
         "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}],
         "max_tokens": max_tokens,
         "temperature": temperatura,

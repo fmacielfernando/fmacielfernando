@@ -5,11 +5,18 @@
   // relevância ao tema (espelha gerador.relevancia)
   const semAc = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const VAZ = new Set('a o as os um uma uns umas de da do das dos e em no na nos nas para por com sem que se ao aos entre sobre como mais seu sua seus suas ou ate meu minha'.split(' '));
-  const raiz = t => new Set(semAc(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !VAZ.has(w)).map(w => w.slice(0, 5)));
+  const pBase = w => { for (const [f, t] of [['coes', 'cao'], ['oes', 'ao'], ['aes', 'ao'], ['ais', 'al'], ['eis', 'el'], ['ns', 'm'], ['es', 'e'], ['s', '']])
+    if (w.endsWith(f) && w.length - f.length >= 3) return w.slice(0, -f.length) + t; return w; };
+  const raiz = t => new Set(semAc(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !VAZ.has(w)).map(w => pBase(w).slice(0, 5)));
   const destTema = t => { const x = semAc(t); return Object.keys(D.gatilhos).filter(k => D.gatilhos[k].some(g => x.includes(g))); };
-  const relev = (h, tema) => { if (!tema) return 0; const rh = raiz(h.texto); let n = 0; raiz(tema).forEach(r => rh.has(r) && n++);
-    const dt = destTema(tema), dh = h.destaques || [];
-    if (dt.some(d => dh.includes(d))) n += dt.some(d => d !== 'diversidade' && dh.includes(d)) ? 3 : 1.5; return n; };
+  const DF = {}; C.habilidades.forEach(h => raiz(h.texto).forEach(r => DF[r] = (DF[r] || 0) + 1));
+  const peso = r => Math.log((C.habilidades.length + 1) / ((DF[r] || 0) + 1));
+  const cobert = (h, tema) => { const rt = [...raiz(tema)], rh = raiz(h.texto), tot = rt.reduce((a, r) => a + peso(r), 0);
+    return tot ? rt.filter(r => rh.has(r)).reduce((a, r) => a + peso(r), 0) / tot : 0; };
+  const bonus = (h, tema) => { const dt = destTema(tema), dh = h.destaques || [];
+    return dt.some(d => dh.includes(d)) ? (dt.some(d => d !== 'diversidade' && dh.includes(d)) ? 3 : 1.5) : 0; };
+  const relev = (h, tema) => tema ? 10 * cobert(h, tema) + bonus(h, tema) : 0;
+  const relevante = (h, tema) => !!tema && (cobert(h, tema) >= 0.5 || bonus(h, tema) >= 3);
   const habilidadesPara = (seg, comp, ano, tema = '') => { const hs = C.habilidades.filter(h => h.seg === seg && h.comp === comp);
     const doAno = hs.filter(h => !h.anos || h.anos.includes(ano)); const l = doAno.length ? doAno : hs;
     return tema ? l.map((h, i) => [h, i]).sort((a, b) => relev(b[0], tema) - relev(a[0], tema) || a[1] - b[1]).map(x => x[0]) : l; };
@@ -27,6 +34,7 @@
     if (dt.length) nomes = [...(dt.includes('indigena') ? ['Daniel Munduruku', 'Ailton Krenak'] : []),
       ...(dt.includes('afro') || dt.includes('diversidade') ? ['Nilma Lino Gomes', 'Kabengele Munanga (org.)'] : []),
       ...(seg === 'EI' ? ['Eliane Cavalleiro'] : []), 'Petronilha Beatriz Gonçalves e Silva', ...nomes];
+    if (seg === 'AI' && comp === 'Língua Portuguesa') nomes.splice(1, 0, 'Emilia Ferreiro e Ana Teberosky');
     return [...new Set(nomes)].map(n => A.educadores.find(e => e.nome === n)).filter(Boolean).slice(0, 5); };
   const cicloSp = ano => { for (const [c, anos] of Object.entries(C.ciclos_sp)) if (anos.includes(ano)) return 'Ciclo ' + c;
     return C.segmentos.EI.anos.includes(ano) ? 'Educação Infantil' : ''; };
@@ -36,7 +44,8 @@
 
   function plano(p) {
     const n = Math.max(1, Math.min(10, +p.aulas || 4)), min = +p.minutos || 50, tema = p.tema, hs = habilidadesPara(p.seg, p.comp, p.ano, p.tema);
-    const esc = hs.filter(h => (p.habilidades || []).includes(h.codigo)); const escolhidas = esc.length ? esc : hs.slice(0, 2);
+    const esc = hs.filter(h => (p.habilidades || []).includes(h.codigo)); const rel = hs.slice(0, 2).filter(h => relevante(h, tema));
+    const escolhidas = esc.length ? esc : rel.length ? rel : hs.slice(0, 2);
     const vezes = {};
     const etapas = distribuir(n).map((ms, i) => {
       let titulo = ms.map(m => F.momentos[m][0].split(':')[0]).join(' + ');
@@ -86,9 +95,10 @@
     if (tipo === 'sondagem') return r('Sondagem e agrupamentos', [{titulo: 'Como fazer', itens: F.sondagem[seg === 'EI' ? 'EI' : comp === 'Matemática' ? 'MA' : 'LP']},
       {titulo: 'Dica', texto: 'Repita a sondagem a cada bimestre e compare: é a melhor evidência de avanço.'}]);
     if (tipo === 'diversidade') return r(...diversidade(seg, ano, comp, tema, String(p.foco || 'As duas')));
-    const hs = habilidadesPara(seg, comp, ano, tema).slice(0, 2);
+    const hs = habilidadesPara(seg, comp, ano, tema).slice(0, 2).filter(h => relevante(h, tema));
     if (tipo === 'prova') { const n = +p.questoes || 5;
-      return r(`Avaliação: ${tema} (${ano})`, [{titulo: 'Habilidades avaliadas', itens: hs.map(h => h.codigo + ' ' + h.texto)},
+      return r(`Avaliação: ${tema} (${ano})`, [{titulo: 'Habilidades avaliadas', itens: hs.length ? hs.map(h => h.codigo + ' ' + h.texto)
+          : [`Nenhuma habilidade do ${ano} cita "${tema}" com essas palavras. Escolha a habilidade na aba 📋 Criar plano (dá para buscar por palavra).`]},
         {titulo: 'Questões (complete com o conteúdo — com a IA ligada, vêm prontas)', itens: [...F.questoes, ...F.questoes].slice(0, n).map(m => m.replace('...', `(sobre ${tema})`))},
         {titulo: 'Rubrica de correção', itens: F.rubrica.map(([a, b]) => `${a}: ${b}`)},
         {titulo: 'Versão acessível', texto: 'Fonte 18+, uma questão por bloco, enunciado lido em voz alta, opção de resposta oral.'}]); }

@@ -43,10 +43,31 @@ def _sem_acento(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
 
 
+def _palavra(w: str) -> str:
+    """Junta singular e plural (frações → fracao, animais → animal) antes de cortar a raiz."""
+    for fim, troca in (("coes", "cao"), ("oes", "ao"), ("aes", "ao"), ("ais", "al"), ("eis", "el"), ("ns", "m"), ("es", "e"), ("s", "")):
+        if w.endswith(fim) and len(w) - len(fim) >= 3:
+            return w[: -len(fim)] + troca
+    return w
+
+
 def _raizes(s: str) -> set:
     palavras = [w for w in "".join(c if c.isalnum() else " " for c in _sem_acento(s)).split()
                 if len(w) >= 4 and w not in _PALAVRAS_VAZIAS]
-    return {w[:5] for w in palavras}
+    return {_palavra(w)[:5] for w in palavras}
+
+
+# peso de cada raiz: quanto mais rara na BNCC, mais ela identifica o tema ("sistema" pesa pouco, "solar" pesa muito)
+_DF: dict = {}
+for _h in CURRICULO["habilidades"]:
+    for _r in _raizes(_h["texto"]):
+        _DF[_r] = _DF.get(_r, 0) + 1
+_N = len(CURRICULO["habilidades"])
+
+
+def _peso(r: str) -> float:
+    import math
+    return math.log((_N + 1) / (_DF.get(r, 0) + 1))
 
 
 def destaques_do_tema(tema: str) -> set:
@@ -54,16 +75,30 @@ def destaques_do_tema(tema: str) -> set:
     return {k for k, gatilhos in _GATILHOS.items() if any(g in t for g in gatilhos)}
 
 
+def _cobertura(h: dict, tema: str) -> float:
+    """Parte do "peso" das palavras do tema que aparece no texto da habilidade (0 a 1)."""
+    rt = _raizes(tema)
+    total = sum(_peso(r) for r in rt)
+    return sum(_peso(r) for r in rt & _raizes(h["texto"])) / total if total else 0.0
+
+
+def _bonus_destaque(h: dict, tema: str) -> float:
+    dest, dh = destaques_do_tema(tema), set(h.get("destaques", []))
+    if not dest & dh:
+        return 0.0
+    return 3.0 if dest & {"afro", "indigena"} & dh else 1.5
+
+
 def relevancia(h: dict, tema: str) -> float:
     """Pontua uma habilidade pelo quanto o texto dela conversa com o tema."""
     if not tema:
         return 0.0
-    comum = _raizes(tema) & _raizes(h["texto"])
-    nota = float(len(comum))
-    dest = destaques_do_tema(tema)
-    if dest & set(h.get("destaques", [])):
-        nota += 3 if dest & {"afro", "indigena"} & set(h.get("destaques", [])) else 1.5
-    return nota
+    return 10 * _cobertura(h, tema) + _bonus_destaque(h, tema)
+
+
+def relevante(h: dict, tema: str) -> bool:
+    """A habilidade trata mesmo do tema? (cobre a maior parte do peso do tema ou tem o selo afro/indígena pedido)"""
+    return bool(tema) and (_cobertura(h, tema) >= 0.5 or _bonus_destaque(h, tema) >= 3)
 
 
 def habilidades_para(seg: str, comp: str, ano: str, tema: str = "") -> list:
@@ -173,7 +208,8 @@ def plano_modelo(p: dict) -> dict:
     tema, seg, ano, comp = p["tema"], p["seg"], p["ano"], p["comp"]
     n, minutos = p["aulas"], p["minutos"]
     hs = habilidades_para(seg, comp, ano, tema)
-    escolhidas = [h for h in hs if h["codigo"] in p.get("habilidades", [])] or hs[:2]
+    escolhidas = ([h for h in hs if h["codigo"] in p.get("habilidades", [])]
+                  or [h for h in hs[:2] if relevante(h, tema)] or hs[:2])
     etapas, vezes = [], {}
     for i, momentos in enumerate(_distribuir(n), start=1):
         titulo = " + ".join(MOMENTOS[m][0].split(":")[0] for m in momentos)

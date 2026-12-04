@@ -55,6 +55,11 @@ Os modelos liberados aparecem em `GET <base_url>/models` (`qwen-plus` não exist
 **Velocidade:** o "raciocínio" do modelo fica desligado por padrão (`"pensar": false`). Ligado, um plano leva cerca de 2 minutos;
 desligado, de 25 a 60 s no `qwen3.8-flash` (testado em 03/12/2026, cerca de 7 mil tokens por plano).
 
+**Ferramentas de 1 clique:** podem usar outro modelo com `"modelo_ferramentas": "qwen3.7-plus"` (ou `QWEN_MODELO_FERRAMENTAS`).
+São textos curtos (7 a 25 s cada) e o `plus` acerta melhor rimas, ciências e o tom do bilhete às famílias que o `flash`.
+Sem essa chave, as ferramentas usam o mesmo modelo dos planos. Os códigos de habilidade que a IA citar são conferidos
+com a lista oficial; se algum não existir, aparece um aviso.
+
 **Travas de qualidade:** a IA só pode usar os códigos de habilidade de `dados/curriculo.json` e os links de `dados/acervo.json`; o servidor descarta qualquer código ou link fora dessas listas. Em temas afro e indígenas, a IA recebe também os livros conferidos de `dados/diversidade.json` (só pode citar esses) e os cuidados "evite → faça".
 
 ## Arquivos

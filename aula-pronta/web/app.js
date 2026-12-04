@@ -8,8 +8,7 @@ let CUR, SEQ, ACV, DIV, ULTIMO_PLANO, ULTIMO_ROTEIRO;
 const SELO = {afro: ['✊🏾', 'Afro-brasileira e africana', 'afro'], indigena: ['🪶', 'Indígena', 'ind'], diversidade: ['🌈', 'Diversidade', 'div']};
 const selos = h => arr(h.destaques).map(d => SELO[d] ? `<span class="chip ${SELO[d][2]}" title="${esc(SELO[d][1])}">${SELO[d][0]} ${esc(SELO[d][1])}</span>` : '').join('');
 const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const VAZIAS = new Set('para pelo pela com sem que como mais entre sobre seus suas minha'.split(' '));
-const raizes = t => new Set(semAcento(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !VAZIAS.has(w)).map(w => w.slice(0, 5)));
+const VAZIAS = new Set('para pelo pela com sem que como mais entre sobre seus suas minha meus ate'.split(' '));
 const GATILHOS = {
   afro: ['afro', 'africa', 'negr', 'quilomb', 'escrav', 'racis', 'antirracis', 'capoeira', 'samba', 'jongo', 'maracatu', 'orixa', 'griot',
          'diaspora', 'consciencia negra', 'zumbi', 'dandara', 'abolic', 'crespo', 'black', 'etnico', 'racia'],
@@ -18,12 +17,18 @@ const GATILHOS = {
   diversidade: ['diversidade', 'identidade', 'preconceito', 'discrimina', 'antirracis', 'etnico', 'racia'],
 };
 const destaquesDoTema = t => { const x = semAcento(t); return Object.keys(GATILHOS).filter(k => GATILHOS[k].some(g => x.includes(g))); };
+const palavraBase = w => { for (const [f, t] of [['coes', 'cao'], ['oes', 'ao'], ['aes', 'ao'], ['ais', 'al'], ['eis', 'el'], ['ns', 'm'], ['es', 'e'], ['s', '']])
+    if (w.endsWith(f) && w.length - f.length >= 3) return w.slice(0, -f.length) + t; return w; };
+const raizes = t => new Set(semAcento(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !VAZIAS.has(w)).map(w => palavraBase(w).slice(0, 5)));
+let _DF = null;   // peso das raízes: as raras identificam o tema (espelha gerador.py)
+const peso = r => { if (!_DF) { _DF = {}; CUR.habilidades.forEach(h => raizes(h.texto).forEach(x => _DF[x] = (_DF[x] || 0) + 1)); }
+  return Math.log((CUR.habilidades.length + 1) / ((_DF[r] || 0) + 1)); };
 function relevancia(h, tema) {
   if (!tema) return 0;
-  const rt = raizes(tema), rh = raizes(h.texto); let n = 0; rt.forEach(r => rh.has(r) && n++);
+  const rt = [...raizes(tema)], rh = raizes(h.texto), tot = rt.reduce((a, r) => a + peso(r), 0);
+  const cob = tot ? rt.filter(r => rh.has(r)).reduce((a, r) => a + peso(r), 0) / tot : 0;
   const dt = destaquesDoTema(tema), dh = arr(h.destaques);
-  if (dt.some(d => dh.includes(d))) n += dt.some(d => d !== 'diversidade' && dh.includes(d)) ? 3 : 1.5;
-  return n;
+  return 10 * cob + (dt.some(d => dh.includes(d)) ? (dt.some(d => d !== 'diversidade' && dh.includes(d)) ? 3 : 1.5) : 0);
 }
 
 async function api(url, corpo) {

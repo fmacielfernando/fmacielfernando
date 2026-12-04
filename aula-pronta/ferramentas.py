@@ -10,7 +10,7 @@ import json
 import ia
 import re
 
-from gerador import ACERVO, CURRICULO, DIVERSIDADE, _livro_serve, habilidades_para
+from gerador import ACERVO, CURRICULO, DIVERSIDADE, _livro_serve, habilidades_para, relevante
 
 # ------------------------------------------------------------------ conteúdo fixo (modo modelo)
 INCLUSAO = {
@@ -211,13 +211,14 @@ def modelo(tipo: str, t: dict, p: dict) -> dict:
                      "Agrupamentos produtivos: duplas com hipóteses próximas (ex.: silábica com valor + silábico-alfabética)."]
         return {"titulo": "Sondagem e agrupamentos", "blocos": [{"titulo": "Como fazer", "itens": itens},
                                                                {"titulo": "Dica", "texto": "Repita a sondagem a cada bimestre e compare: é a melhor evidência de avanço."}], "imprimir": True}
-    hs = habilidades_para(seg, comp, ano, tema)[:2]
+    hs = [h for h in habilidades_para(seg, comp, ano, tema)[:2] if relevante(h, tema)]
     if tipo == "prova":
         n = int(p.get("questoes") or 5)
         modelos = ["Observe a imagem e responda: ...", "Complete: ...", "Marque a alternativa correta: ...", "Explique com suas palavras: ...",
                    "Resolva e mostre como pensou (desenho, conta ou texto): ...", "Relacione as colunas: ...", "Verdadeiro ou falso? Corrija as falsas: ...", "Crie um exemplo de ...: ..."]
         return {"titulo": f"Avaliação: {tema} ({ano})",
-                "blocos": [{"titulo": "Habilidades avaliadas", "itens": [f"{h['codigo']} {h['texto']}" for h in hs]},
+                "blocos": [{"titulo": "Habilidades avaliadas", "itens": [f"{h['codigo']} {h['texto']}" for h in hs] or
+                            [f"Nenhuma habilidade do {ano} cita \"{tema}\" com essas palavras. Escolha a habilidade na aba 📋 Criar plano (dá para buscar por palavra)."]},
                            {"titulo": "Questões (complete com o conteúdo — com a IA ligada, vêm prontas)", "itens": [m.replace("...", f"(sobre {tema})") for m in (modelos * 2)[:n]]},
                            {"titulo": "Rubrica de correção", "itens": [f"{a}: {b}" for a, b in RUBRICA]},
                            {"titulo": "Versão acessível", "texto": "Fonte 18+, uma questão por bloco, enunciado lido em voz alta, opção de resposta oral."}], "imprimir": True}
@@ -274,7 +275,7 @@ INSTRUCOES = {
     "prova": "Crie uma avaliação com o número de questões pedido, com conteúdo real, gabarito, rubrica de 4 níveis e versão acessível.",
     "inclusao": "Crie adaptações específicas da aula/tema para a necessidade informada: antes, durante, atividade adaptada (com exemplo concreto do tema) e avaliação. Lembre que não substitui o AEE.",
     "relatorio": "Escreva um relatório descritivo acolhedor, sem rótulos, usando [NOME] no lugar do nome, a partir dos aspectos marcados (sim / desenvolvendo / nao). Um parágrafo de 8 a 12 linhas.",
-    "recado": "Escreva um bilhete curto e cordial para a agenda e uma versão curta para WhatsApp.",
+    "recado": "Escreva um bilhete curto e cordial para a agenda e uma versão curta para WhatsApp, em linguagem para as famílias: sem códigos da BNCC nem termos técnicos.",
     "foco": "Sugira 6 dinâmicas de até 5 minutos para recuperar a atenção, adequadas à idade e, se possível, ligadas ao tema.",
     "aula_vaga": "Sugira 4 atividades sem preparo para aula vaga/substituição, com roteiro de tempo.",
     "sondagem": "Explique como fazer a sondagem adequada ao ano e componente e como formar agrupamentos produtivos.",
@@ -285,6 +286,32 @@ INSTRUCOES = {
 }
 
 
+_VAZOU = re.compile(r"\s*\((?:refer[êe]ncias? d[oa] )?(?:modelo|rascunho)(?: de refer[êe]ncia)?\)", re.I)
+_CODIGO = re.compile(r"\b(E[FI]\d{2}[A-Z]{2}\d{2})\b")
+
+
+def _conferir(r: dict) -> dict:
+    """Limpa termos internos que a IA às vezes repete e marca códigos de habilidade que não existem na BNCC."""
+    validos = {h["codigo"] for h in CURRICULO["habilidades"]}
+    ruins = set()
+
+    def limpa(t):
+        t = _VAZOU.sub("", str(t))
+        ruins.update(c for c in _CODIGO.findall(t) if c not in validos)
+        return t
+    for b in r.get("blocos", []):
+        if isinstance(b, dict):
+            if "titulo" in b:
+                b["titulo"] = limpa(b["titulo"])
+            if "texto" in b:
+                b["texto"] = limpa(b["texto"])
+            if isinstance(b.get("itens"), list):
+                b["itens"] = [limpa(i) for i in b["itens"]]
+    if ruins:
+        r["aviso"] = f"Confira estes códigos na BNCC: {', '.join(sorted(ruins))} (não estão na lista oficial)."
+    return r
+
+
 def executar(tipo: str, turma: dict, params: dict) -> dict:
     if tipo not in INSTRUCOES:
         raise ValueError("ferramenta desconhecida")
@@ -293,19 +320,23 @@ def executar(tipo: str, turma: dict, params: dict) -> dict:
         base["origem"] = "modelo"
         return base
     contexto = {"turma": turma, "parametros": params,
-                "habilidades_disponiveis": habilidades_para(turma.get("seg", "AI"), turma.get("comp", ""), turma.get("ano", ""), params.get("tema", ""))[:6],
-                "modelo_de_referencia": base}
+                "habilidades_disponiveis": [{"codigo": h["codigo"], "texto": h["texto"]} for h in
+                                            habilidades_para(turma.get("seg", "AI"), turma.get("comp", ""), turma.get("ano", ""), str(params.get("tema") or ""))[:25]],
+                "rascunho_de_referencia": base}
     sistema = ("Você é uma coordenadora pedagógica da rede municipal de São Paulo, especialista em DUA e inclusão. "
                "Escreva em português do Brasil, linguagem simples e prática. Nunca invente códigos de habilidade. "
-               "Nunca use nomes reais de estudantes. Responda APENAS com JSON no formato "
+               "Nunca use nomes reais de estudantes. Quando citar habilidades, leia os textos de habilidades_disponiveis e use só as que "
+               "tratam de verdade do tema (o rascunho de referência pode ter escolhido mal). Uma aula tem 50 minutos, salvo pedido. "
+               "Não escreva as palavras 'rascunho', 'modelo' ou 'referência' no texto para o professor. Responda APENAS com JSON no formato "
                '{"titulo":"...","blocos":[{"titulo":"...","itens":["..."]},{"titulo":"...","texto":"..."}]}')
     try:
-        texto, _ = ia.conversar(sistema, INSTRUCOES[tipo] + "\nDados:\n" + json.dumps(contexto, ensure_ascii=False), max_tokens=2500)
-        r = ia.extrair_json(texto)
+        qual_ia = ia.modelo_ferramentas()
+        texto, _ = ia.conversar(sistema, INSTRUCOES[tipo] + "\nDados:\n" + json.dumps(contexto, ensure_ascii=False), max_tokens=2500, modelo=qual_ia)
+        r = _conferir(ia.extrair_json(texto))
         if not isinstance(r.get("blocos"), list) or not r["blocos"]:
             raise ValueError("resposta sem blocos")
         r["imprimir"] = True
-        r["origem"] = ia.descricao()
+        r["origem"] = ia.descricao(qual_ia)
         return r
     except Exception as e:
         base["origem"] = "modelo"
