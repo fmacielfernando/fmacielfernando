@@ -317,7 +317,7 @@ async function fazerVideo(r) {
   bt.disabled = true;
   and.innerHTML = '<p><span class="carregando"></span> Mandando para a fila...</p>';
   let id;
-  try { id = (await api('/api/video/gerar', {roteiro: {...r, ano: r.ano || $('#v-ano').value, comp: r.comp || $('#v-comp').value}, formato})).id; }
+  try { id = (await api('/api/video/gerar', {roteiro: {...r, ano: r.ano || $('#v-ano').value || turmaPadrao().ano, comp: r.comp || $('#v-comp').value || turmaPadrao().comp}, formato})).id; }
   catch (err) { and.innerHTML = `<p class="aviso">${esc(err.message)}</p>`; bt.disabled = false; return; }
   const passo = async () => {
     let e;
