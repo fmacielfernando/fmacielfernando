@@ -79,3 +79,6 @@ textarea{min-height:80px}
 .cuidado .ev{color:var(--rosa);font-weight:700}.cuidado .fz{color:var(--verde);font-weight:700}
 :root[data-contraste="alto"] .faixa-erer{background:#000;border:2px solid #fff}
 :root[data-contraste="alto"] .chip.afro,:root[data-contraste="alto"] .chip.ind{background:#000;border:1px solid #fff}
+:root[data-contraste="alto"] .chip.div{background:#000;color:#fff;border:1px solid #fff}
+[hidden]{display:none!important}
+:root[data-contraste="alto"] .chipbtn[aria-pressed="true"]{color:#000}
