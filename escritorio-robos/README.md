@@ -758,8 +758,24 @@ O servidor **só lê** a conta (posições abertas e negócios do dia). Quem ope
 
 Qualquer outra fonte (prop firm de futuros, corretora de cripto) pode alimentar a cena: basta enviar essas mensagens.
 
+## Relatório dos robôs (/relatorio)
+
+Com o servidor ligado, abra `http://localhost:8000/relatorio` (também tem o cartão **Relatório dos robôs** na página inicial
+do administrador e o link **Ver relatório completo** na ficha de cada robô no escritório 3D).
+
+- **Filtros**: período (últimos 7, 30 ou 90 dias com operação) e robô (todos ou um só). O filtro fica no endereço,
+  então `/relatorio?n=7&robo=orion` abre direto no Órion.
+- **Números do período**: resultado, dias positivos, melhor e pior dia, operações e média por operação.
+- **Resultado por dia**: barras azuis (dia positivo) e vermelhas (negativo); passe o mouse para ver quanto cada robô fez no dia.
+- **Acumulado por robô**: uma linha por robô, na cor dele, com o nome no fim da linha.
+- **Tabelas**: por robô (resultado, dias, % de dias positivos, média, melhor e pior dia) e, ao tocar em *Ver tabela por dia*, dia a dia.
+- Atualiza sozinho a cada minuto. Só o administrador vê (clientes e visitantes são mandados para o painel ou para a tela de entrar).
+
+Os dados vêm de `GET /api/dias?n=…`. No gráfico, laranja (Atlas) e verde (Lyra) ficam um pouco mais escuros que no prédio
+para os dois se distinguirem também para quem é daltônico.
+
 ## Próximos passos
 
-- Uma página de relatório com gráfico por dia e por robô, usando `/api/dias`.
+- Exportar o relatório (CSV/PDF) e mandar um resumo semanal no Telegram.
 
 > Aviso: isto é uma visualização. Resultado de robô depende da estratégia e do risco; teste em conta demo.

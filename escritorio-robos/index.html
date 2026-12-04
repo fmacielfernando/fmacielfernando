@@ -313,6 +313,7 @@ body.demo #legenda,body.demo #legAbrir,body.demo #tvBtn,body.demo #hud{display:n
   <table><thead><tr><th>Hora</th><th>Lado</th><th>Resultado</th></tr></thead><tbody id="fHist"></tbody></table>
   <h3>Resultado por dia</h3>
   <table><thead><tr><th>Dia</th><th>Operações</th><th>Resultado</th></tr></thead><tbody id="fDias"></tbody></table>
+  <a id="fRelat" class="nota" style="color:var(--gold)" hidden>Ver relatório completo (gráfico por dia) →</a>
   <div id="fHistEstr" hidden>
     <h3>Histórico da estratégia</h3>
     <p class="nota" id="fAoVivo"></p>
@@ -990,6 +991,9 @@ function preencherFicha() {
   const tb = $('#fHist'); tb.textContent = '';
   if (!e.hist.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 3; td.textContent = 'Nenhuma operação hoje.'; }
   e.hist.forEach(h => { const tr = tb.insertRow(); tr.insertCell().textContent = h.hora; tr.insertCell().textContent = h.lado; const c = tr.insertCell(); c.textContent = num(h.pnl); c.className = h.pnl >= 0 ? 'up' : 'down'; });
+  const fr = $('#fRelat');                  // relatório só existe com o servidor e é do administrador (a /demo é pública)
+  fr.hidden = !new URLSearchParams(location.search).has('ws') || location.pathname.startsWith('/demo');
+  fr.href = `/relatorio?robo=${encodeURIComponent(d.id)}`;
   const td = $('#fDias'); td.textContent = '';
   const linhaDia = (rot, ops, pnl) => { const tr = td.insertRow(); tr.insertCell().textContent = rot; tr.insertCell().textContent = ops; const c = tr.insertCell(); c.textContent = num(pnl); c.className = pnl >= 0 ? 'up' : 'down'; };
   linhaDia('Hoje', e.opsDia || 0, e.pnlDia);

@@ -430,6 +430,12 @@ async def api_dias(robo: Optional[str] = None, n: int = 30):
     return banco.dias(robo, n, incluir_hoje=True)
 
 
+@app.get("/relatorio")
+async def relatorio_pagina():
+    """Relatório por dia e por robô (só o administrador: o middleware já barra o resto)."""
+    return FileResponse(PASTA.parent / "relatorio.html", media_type="text/html")
+
+
 # ---------------- fonte: simulação ----------------
 class FonteSimulada:
     def __init__(self, banco: Banco):
