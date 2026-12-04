@@ -88,3 +88,18 @@ textarea{min-height:80px}
 .opcao input{width:auto;margin:0}
 .barra-prog{height:12px;border-radius:999px;background:var(--linha);overflow:hidden;margin-top:12px}
 .barra-prog i{display:block;height:100%;background:var(--verde);transition:width .6s}
+/* escolha das imagens das cenas */
+.v-img{margin-top:8px}
+.v-img-atual{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.v-img-atual img,.v-img-cartao{width:192px;height:108px;object-fit:cover;border-radius:10px;background:var(--linha)}
+.v-img-cartao{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:.85rem;padding:8px;overflow:hidden}
+.v-img-info{color:var(--suave);font-size:.85rem;margin:0 0 6px}
+.v-img-escolha{margin-top:10px;padding:10px;border:1px dashed var(--linha);border-radius:12px}
+.v-img-busca{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.v-img-busca input{flex:1 1 200px;width:auto}
+.v-img-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.v-img-op{border:3px solid transparent;border-radius:12px;padding:0;background:var(--papel);cursor:pointer;overflow:hidden;text-align:left;color:inherit}
+.v-img-op img{width:100%;height:96px;object-fit:cover;display:block}
+.v-img-op small{display:block;padding:4px 6px;font-size:.72rem;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-img-op:hover,.v-img-op:focus-visible{border-color:var(--laranja)}
+.v-img-op.sel{border-color:var(--verde)}

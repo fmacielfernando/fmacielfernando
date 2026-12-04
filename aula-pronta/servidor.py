@@ -16,6 +16,7 @@ import hmac
 import re
 import secrets
 import threading
+import time
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -23,6 +24,10 @@ import ferramentas
 import gerador
 import ia
 import videos
+
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "video"))
+import imagens  # noqa: E402  (banco de imagens do motor: só biblioteca padrão)
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(PASTA, "web")
@@ -58,6 +63,27 @@ with open(os.path.join(PASTA, "dados", "videoaulas.json"), encoding="utf-8") as 
     VIDEOAULAS = json.load(_f)
 
 
+_BUSCAS: dict = {}          # termo -> (hora, candidatas): a mesma busca não vai duas vezes ao Commons
+_TRAVA_BUSCA = threading.Lock()
+
+
+def candidatas_de_imagem(termo: str) -> list:
+    termo = re.sub(r"\s+", " ", termo).strip()[:80]
+    if not termo:
+        return []
+    chave = termo.lower()
+    with _TRAVA_BUSCA:
+        if chave in _BUSCAS and time.time() - _BUSCAS[chave][0] < 6 * 3600:
+            return _BUSCAS[chave][1]
+    lista = [{"titulo": c["titulo"], "miniatura": c["url"], "autor": re.sub(r"\s+", " ", c["autor"])[:60],
+              "licenca": c["licenca"], "pagina": c["pagina"]} for c in imagens.buscar(termo, n=8, largura=480)]
+    with _TRAVA_BUSCA:
+        if len(_BUSCAS) > 500:
+            _BUSCAS.clear()
+        _BUSCAS[chave] = (time.time(), lista)
+    return lista
+
+
 def _roteiro_limpo(r) -> dict:
     """Só o que o motor de vídeo usa, com tamanhos limitados (o roteiro vem do navegador)."""
     r = r if isinstance(r, dict) else {}
@@ -70,8 +96,11 @@ def _roteiro_limpo(r) -> dict:
         if des:
             des = {str(k)[:12]: (v if isinstance(v, (int, float)) else [str(x)[:8] for x in v][:6] if isinstance(v, list) else str(v)[:30])
                    for k, v in list(des.items())[:6]}
+        commons = txt(c.get("commons"), 200)
         cenas.append({"n": len(cenas) + 1, "narracao": txt(c.get("narracao"), 600), "texto_na_tela": txt(c.get("texto_na_tela"), 80),
-                      "busca_imagem": txt(c.get("busca_imagem"), 80), "desenho": des})
+                      "busca_imagem": txt(c.get("busca_imagem"), 80), "desenho": des,
+                      "commons": commons if commons.startswith("File:") and "\n" not in commons else "",
+                      "sem_imagem": bool(c.get("sem_imagem"))})
     fontes = [{"nome": txt(f.get("nome"), 120), "url": txt(f.get("url"), 300)}
               for f in (r.get("fontes") or [])[:5] if isinstance(f, dict) and str(f.get("url", "")).startswith("http")]
     seg = r.get("seg") if r.get("seg") in ("EI", "AI", "AF") else ""
@@ -217,6 +246,12 @@ class Handler(SimpleHTTPRequestHandler):
                                        "publico": "pequenos" if d.get("publico") == "pequenos" else "grandes"})
             r["srt"] = gerador.legenda_srt(r)
             return self._json(r)
+
+        if rota == "/api/video/imagens":
+            try:
+                return self._json({"candidatas": candidatas_de_imagem(str(d.get("termo", "")))})
+            except Exception as e:  # noqa: BLE001  (sem internet ou Commons fora do ar)
+                return self._json({"erro": f"o banco de imagens não respondeu ({type(e).__name__})"}, 502)
 
         if rota == "/api/video/gerar":
             r = _roteiro_limpo(d.get("roteiro"))

@@ -60,6 +60,8 @@ o professor escolhe "com espaço para Libras" ou "tela cheia", acompanha o andam
 
 - A fila fica em `videos.py`: um vídeo por vez, no máximo 6 esperando e os 40 mais recentes guardados em `video/saida/app/`.
 - A IA escreve, para cada cena, um termo de busca em inglês para o Commons ou um desenho.
+- Antes de fazer o vídeo, o professor vê a imagem de cada cena e pode **trocar**: escolher outra entre 8 do banco, procurar outra palavra ou deixar a cena **sem imagem**, só com o cartão de texto.
+  A escolha vai ao motor pelo nome exato do arquivo (`"commons": "File:..."`), e mesmo assim passa de novo pelo filtro de licença e de conteúdo.
 - Cena sem imagem confiável vira um cartão com o texto da tela, e "Pause e responda" vira o quadro de pergunta.
 
 ## Imagens

@@ -31,6 +31,9 @@ PROIBIDO = re.compile(r"\b(nude|nudity|naked|nu|nua|sex|sexual|erotic|porn|corps
                       r"execution|lynching|torture|blood|wound|autopsy|genital|breast)\b", re.I)
 
 
+ESCANEADOS = re.compile(r"Internet Archive Book Images|Biodiversity Heritage Library|\(\d{4}\)\s*\(1\d{10}\)", re.I)
+
+
 def _get(params: dict) -> dict:
     url = API + "?" + urllib.parse.urlencode({**params, "format": "json", "formatversion": 2})
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
@@ -59,14 +62,25 @@ def _info(paginas: list) -> list:
     return saida
 
 
-def buscar(termo: str, n: int = 8) -> list:
-    """Candidatas do Commons para um termo, já filtradas (licença aberta, nada impróprio, tamanho bom)."""
+def buscar(termo: str, n: int = 8, largura: int = 1600, _amplo: bool = False) -> list:
+    """Candidatas do Commons para um termo, já filtradas (licença aberta, nada impróprio, tamanho bom).
+    largura: tamanho da miniatura pedida (1600 para o vídeo, ~400 para a escolha na tela do professor)."""
     d = _get({"action": "query", "generator": "search", "gsrsearch": f"{termo} filetype:bitmap|drawing",
               "gsrnamespace": 6, "gsrlimit": n * 2, "prop": "imageinfo",
-              "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1600})
+              "iiprop": "url|size|mime|extmetadata", "iiurlwidth": largura})
     paginas = sorted(d.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))
     boas = [c for c in _info(paginas) if c["ok"] and c["largura"] >= 600 and c["mime"] in
             ("image/jpeg", "image/png", "image/svg+xml", "image/webp")]
+    # termo muito específico traz pouco: completa com uma busca mais ampla (sem a última palavra)
+    palavras = termo.split()
+    if len(boas) < 4 and len(palavras) > 1 and not _amplo:
+        vistos = {c["titulo"] for c in boas}
+        boas += [c for c in buscar(" ".join(palavras[:-1]), n, largura, _amplo=True) if c["titulo"] not in vistos]
+    # páginas escaneadas de livros antigos quase nunca servem como imagem da cena: vão para o fim
+    # e as que têm as palavras do termo no nome do arquivo sobem (a busca do Commons também olha a descrição)
+    chaves = {w.lower() for w in palavras if len(w) > 2}
+    boas.sort(key=lambda c: (bool(ESCANEADOS.search(c["autor"] + " " + c["titulo"])),
+                             -len(chaves & set(re.findall(r"[a-zà-ú]+", c["titulo"].lower())))))
     return boas[:n]
 
 
@@ -112,6 +126,8 @@ def obter(pedido: dict, termo_reserva: str = "") -> dict | None:
     c = None
     if pedido.get("commons"):
         c = por_titulo(pedido["commons"])
+        if c and not c["ok"]:  # nome fixado à mão também passa pelo filtro de licença e de conteúdo
+            raise ValueError(f"{pedido['commons']}: licença não aberta ou conteúdo impróprio")
     if not c and pedido.get("busca"):
         cands = buscar(pedido["busca"])
         if cands:

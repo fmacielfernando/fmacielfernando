@@ -228,7 +228,7 @@ function renderRoteiro(r) {
     ${INFO.video_integrado ? '<p style="margin-top:12px"><button class="btn peq" id="v-enviar">🚀 Enviar ao programa de vídeo</button></p>' : ''}
     <div id="v-msg"></div>
     ${arr(r.cenas).map(c => `<div class="cena"><div style="background:${corCena(c.n)};color:#fff;border-radius:10px;padding:10px;font-weight:700;text-align:center">Cena ${esc(c.n)}<br><small>${esc(c.duracao_s)} s</small></div>
-      <div><p><b>🎙️</b> ${esc(c.narracao)}</p><p><b>🖼️</b> ${c.desenho && c.desenho.desenho ? 'desenho: ' + esc(c.desenho.desenho) : c.busca_imagem ? 'banco de imagens: <i>' + esc(c.busca_imagem) + '</i>' : 'cartão com o texto da tela'}</p><p><b>🔤 Na tela:</b> ${esc(c.texto_na_tela)}</p>
+      <div><p><b>🎙️</b> ${esc(c.narracao)}</p><div class="v-img" data-i="${arr(r.cenas).indexOf(c)}"></div><p><b>🔤 Na tela:</b> ${esc(c.texto_na_tela)}</p>
       <p style="color:var(--suave)"><b>Audiodescrição:</b> ${esc(c.audiodescricao)}</p></div></div>`).join('')}
     <h3>Fontes</h3><ul>${arr(r.fontes).map(f => `<li><a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a></li>`).join('')}</ul></div>`;
   r.id = r.id || ('gerado-' + Date.now());
@@ -238,12 +238,79 @@ function renderRoteiro(r) {
     $('#v-mp4').innerHTML = '<p class="aviso">O motor de vídeo não está instalado neste computador. Veja <code>video/LEIA-ME.md</code>. O roteiro e a prévia continuam funcionando.</p>';
   }
   $('#v-fazer') && ($('#v-fazer').onclick = () => fazerVideo(r));
+  if (INFO.video_motor) montarImagens(r);
+  else document.querySelectorAll('#v-res .v-img').forEach(el => { el.remove(); });
   if ($('#v-enviar')) $('#v-enviar').onclick = async () => {
     $('#v-msg').innerHTML = '<span class="carregando"></span> Enviando...';
     try { const d = await api('/api/video/enviar', r); $('#v-msg').innerHTML = `<p class="aviso">Enviado! Resposta: ${esc(d.resposta)}</p>`; }
     catch (err) { $('#v-msg').innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
   };
 }
+// ---- escolha das imagens de cada cena (antes de fazer o vídeo)
+const BUSCAS_IMG = {};
+async function candidatasImg(termo) {
+  const k = termo.trim().toLowerCase();
+  if (!BUSCAS_IMG[k]) BUSCAS_IMG[k] = api('/api/video/imagens', {termo}).then(d => d.candidatas).catch(e => { delete BUSCAS_IMG[k]; throw e; });
+  return BUSCAS_IMG[k];
+}
+function montarImagens(r) {
+  document.querySelectorAll('#v-res .v-img').forEach(el => {
+    const c = arr(r.cenas)[+el.dataset.i];
+    if (!c) return;
+    if (c.desenho && c.desenho.desenho) { el.innerHTML = `<p class="v-img-info">✏️ Desenho feito por código (${esc(c.desenho.desenho)}), nas cores da matéria.</p>`; return; }
+    desenharEscolha(el, c);
+    if (c.busca_imagem && !c.commons && !c.sem_imagem) {
+      candidatasImg(c.busca_imagem).then(l => {
+        if (c.commons || c.sem_imagem) return;
+        if (l.length) Object.assign(c, {commons: l[0].titulo, _mini: l[0].miniatura, _cred: l[0].autor + ' · ' + l[0].licenca});
+        else c._nada = true;
+        desenharEscolha(el, c);
+      }).catch(() => { c._erro = true; desenharEscolha(el, c); });
+    }
+  });
+}
+function desenharEscolha(el, c) {
+  const atual = c.sem_imagem || (!c.busca_imagem && !c.commons) || c._nada
+    ? `<div class="v-img-cartao">🔤 Cartão com o texto<br><b>${esc(c.texto_na_tela || '')}</b></div>`
+    : c._mini ? `<img src="${esc(c._mini)}" alt="Imagem escolhida para a cena" loading="lazy">`
+    : c._erro ? '<div class="v-img-cartao">⚠️ Banco de imagens fora do ar</div>' : '<div class="v-img-cartao"><span class="carregando"></span></div>';
+  el.innerHTML = `<div class="v-img-atual">${atual}<div><p class="v-img-info">${c.sem_imagem || !c._mini ? '' : '🖼️ ' + esc(c._cred || '') + ' · Wikimedia Commons'}</p>
+      <button type="button" class="btn peq" data-acao="trocar" aria-expanded="false">🔁 Trocar imagem</button></div></div>
+    <div class="v-img-escolha" hidden>
+      <form class="v-img-busca"><label class="sr" for="vb-${el.dataset.i}">Procurar imagem</label>
+        <input id="vb-${el.dataset.i}" value="${esc(c.busca_imagem || '')}" placeholder="ex.: baobab tree, Map of Brazil">
+        <button class="btn peq prim">🔎 Procurar</button>
+        <button type="button" class="btn peq" data-acao="sem">🔤 Sem imagem</button></form>
+      <p class="v-img-info">Dica: em inglês o banco tem muito mais imagens. Todas têm licença aberta e passam por filtro de conteúdo.</p>
+      <div class="v-img-grade" role="list"></div></div>`;
+  const painel = el.querySelector('.v-img-escolha'), grade = el.querySelector('.v-img-grade'), bt = el.querySelector('[data-acao="trocar"]');
+  let vez = 0;  // só vale a resposta da última busca (uma busca lenta não apaga a mais nova)
+  const procurar = async termo => {
+    if (!termo.trim()) return;
+    const minha = ++vez;
+    grade.innerHTML = '<span class="carregando"></span>';
+    try {
+      const l = await candidatasImg(termo);
+      if (minha !== vez) return;
+      grade.innerHTML = l.length ? l.map((x, k) => `<button type="button" role="listitem" class="v-img-op${x.titulo === c.commons ? ' sel' : ''}" data-k="${k}" title="${esc(x.titulo.replace('File:', ''))}">
+          <img src="${esc(x.miniatura)}" alt="${esc(x.titulo.replace('File:', '').replace(/\.[a-z]+$/i, ''))}" loading="lazy"><small>${esc(x.autor)} · ${esc(x.licenca)}</small></button>`).join('')
+        : '<p class="v-img-info">Nada encontrado. Tente outra palavra, de preferência em inglês.</p>';
+      grade.onclick = e => {
+        const b = e.target.closest('[data-k]'); if (!b) return;
+        const x = l[+b.dataset.k];
+        Object.assign(c, {commons: x.titulo, _mini: x.miniatura, _cred: x.autor + ' · ' + x.licenca, sem_imagem: false, _nada: false, busca_imagem: termo});
+        desenharEscolha(el, c);
+      };
+    } catch (err) { if (minha === vez) grade.innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
+  };
+  bt.onclick = () => {
+    painel.hidden = !painel.hidden; bt.setAttribute('aria-expanded', String(!painel.hidden));
+    if (!painel.hidden && !grade.innerHTML) procurar(el.querySelector('input').value);
+  };
+  el.querySelector('form').onsubmit = e => { e.preventDefault(); procurar(el.querySelector('input').value); };
+  el.querySelector('[data-acao="sem"]').onclick = () => { Object.assign(c, {sem_imagem: true, commons: '', _mini: ''}); desenharEscolha(el, c); };
+}
+
 async function fazerVideo(r) {
   const formato = (document.querySelector('[name="v-formato"]:checked') || {}).value || 'libras';
   const and = $('#v-andamento'), bt = $('#v-fazer');

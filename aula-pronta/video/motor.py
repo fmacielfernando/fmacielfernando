@@ -76,7 +76,11 @@ def normalizar(rot: dict) -> dict:
             c["falas"] = frases_de(c.get("narracao", ""))
             tela = _sem_emoji(c.get("texto_na_tela", ""))
             img = c.get("imagem") if isinstance(c.get("imagem"), dict) else None
-            if isinstance(c.get("desenho"), dict) and c["desenho"].get("desenho") in desenhos.TIPOS:
+            if c.get("sem_imagem"):  # o professor escolheu: sem imagem, só o cartão
+                img = None
+            elif str(c.get("commons") or "").startswith("File:"):  # imagem escolhida pelo professor
+                img = {"commons": c["commons"]}
+            elif isinstance(c.get("desenho"), dict) and c["desenho"].get("desenho") in desenhos.TIPOS:
                 img = c["desenho"]
             elif str(c.get("busca_imagem") or "").strip():
                 img = {"busca": str(c["busca_imagem"]).strip()[:80]}
