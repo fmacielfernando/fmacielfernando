@@ -14,6 +14,7 @@ import json
 import math
 from pathlib import Path
 
+TIPOS = ("pizza", "barra", "reta", "grupos", "palavra")
 CACHE = Path(__file__).resolve().parent / "cache" / "desenhos"
 W, H = 1600, 840
 

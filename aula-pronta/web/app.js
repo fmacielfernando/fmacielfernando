@@ -2,7 +2,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
 const linkSeguro = u => /^https?:\/\//i.test(u || '') ? u : '#';
-let CUR, SEQ, ACV, DIV, ULTIMO_PLANO, ULTIMO_ROTEIRO;
+let CUR, SEQ, ACV, DIV, ULTIMO_PLANO, ULTIMO_ROTEIRO, INFO = {};
 
 // ---------------- relações étnico-raciais: selos e busca por tema (espelha gerador.py)
 const SELO = {afro: ['✊🏾', 'Afro-brasileira e africana', 'afro'], indigena: ['🪶', 'Indígena', 'ind'], diversidade: ['🌈', 'Diversidade', 'div']};
@@ -214,23 +214,70 @@ function renderRoteiro(r) {
   $('#v-res').innerHTML = `<div class="cartao">
     ${r.aviso ? `<p class="aviso">${esc(r.aviso)}</p>` : ''}
     <h2>${esc(r.titulo)}</h2><p><span class="chip">${total} s</span><span class="chip">${esc(r.formato || '')}</span><span class="chip am">${esc(r.origem || '')}</span></p>
-    <div id="v-player"></div>
-    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn peq prim" id="v-enviar">🚀 Enviar ao programa de vídeo</button></p>
+    <div class="v-mp4" id="v-mp4">
+      <h3 style="margin-top:0">🎞️ Videoaula em MP4</h3>
+      <p style="color:var(--suave);margin:4px 0 10px">Narração, imagens com licença aberta, legenda e o visual da matéria. Leva uns 2 minutos.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap" role="radiogroup" aria-label="Formato">
+        <label class="opcao"><input type="radio" name="v-formato" value="libras" checked> 🤟 Com espaço para intérprete de Libras</label>
+        <label class="opcao"><input type="radio" name="v-formato" value="cheio"> 🖥️ Tela cheia</label>
+      </div>
+      <p style="margin:12px 0 0"><button class="btn prim" id="v-fazer">🎬 Fazer o vídeo</button></p>
+      <div id="v-andamento" aria-live="polite"></div>
+    </div>
+    <details style="margin-top:12px"><summary>Prévia rápida do roteiro (sem narração gravada)</summary><div id="v-player"></div></details>
+    ${INFO.video_integrado ? '<p style="margin-top:12px"><button class="btn peq" id="v-enviar">🚀 Enviar ao programa de vídeo</button></p>' : ''}
     <div id="v-msg"></div>
     ${arr(r.cenas).map(c => `<div class="cena"><div style="background:${corCena(c.n)};color:#fff;border-radius:10px;padding:10px;font-weight:700;text-align:center">Cena ${esc(c.n)}<br><small>${esc(c.duracao_s)} s</small></div>
-      <div><p><b>🎙️</b> ${esc(c.narracao)}</p><p><b>🎨</b> ${esc(c.imagem)}</p><p><b>🔤 Na tela:</b> ${esc(c.texto_na_tela)}</p>
+      <div><p><b>🎙️</b> ${esc(c.narracao)}</p><p><b>🖼️</b> ${c.desenho && c.desenho.desenho ? 'desenho: ' + esc(c.desenho.desenho) : c.busca_imagem ? 'banco de imagens: <i>' + esc(c.busca_imagem) + '</i>' : 'cartão com o texto da tela'}</p><p><b>🔤 Na tela:</b> ${esc(c.texto_na_tela)}</p>
       <p style="color:var(--suave)"><b>Audiodescrição:</b> ${esc(c.audiodescricao)}</p></div></div>`).join('')}
     <h3>Fontes</h3><ul>${arr(r.fontes).map(f => `<li><a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a></li>`).join('')}</ul></div>`;
   r.id = r.id || ('gerado-' + Date.now());
   tocar(r, $('#v-player'));
   barraReacao($('#v-player'), 'Vídeo do tema');
-  $('#v-enviar').onclick = async () => {
+  if (!INFO.video_motor) {
+    $('#v-mp4').innerHTML = '<p class="aviso">O motor de vídeo não está instalado neste computador. Veja <code>video/LEIA-ME.md</code>. O roteiro e a prévia continuam funcionando.</p>';
+  }
+  $('#v-fazer') && ($('#v-fazer').onclick = () => fazerVideo(r));
+  if ($('#v-enviar')) $('#v-enviar').onclick = async () => {
     $('#v-msg').innerHTML = '<span class="carregando"></span> Enviando...';
     try { const d = await api('/api/video/enviar', r); $('#v-msg').innerHTML = `<p class="aviso">Enviado! Resposta: ${esc(d.resposta)}</p>`; }
     catch (err) { $('#v-msg').innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
   };
 }
+async function fazerVideo(r) {
+  const formato = (document.querySelector('[name="v-formato"]:checked') || {}).value || 'libras';
+  const and = $('#v-andamento'), bt = $('#v-fazer');
+  bt.disabled = true;
+  and.innerHTML = '<p><span class="carregando"></span> Mandando para a fila...</p>';
+  let id;
+  try { id = (await api('/api/video/gerar', {roteiro: {...r, ano: r.ano || $('#v-ano').value, comp: r.comp || $('#v-comp').value}, formato})).id; }
+  catch (err) { and.innerHTML = `<p class="aviso">${esc(err.message)}</p>`; bt.disabled = false; return; }
+  const passo = async () => {
+    let e;
+    try { e = await api('/api/video/estado?id=' + encodeURIComponent(id)); }
+    catch (err) { and.innerHTML = `<p class="aviso">${esc(err.message)}</p>`; bt.disabled = false; return; }
+    if (e.estado === 'erro') { and.innerHTML = `<p class="aviso">Não deu certo: ${esc(e.erro)}</p>`; bt.disabled = false; return; }
+    if (e.estado !== 'pronto') {
+      and.innerHTML = `<div class="barra-prog" role="progressbar" aria-valuenow="${e.pct || 0}" aria-valuemin="0" aria-valuemax="100"><i style="width:${e.pct || 0}%"></i></div><p style="margin:6px 0 0;color:var(--suave)">${esc(e.etapa || '')}…</p>`;
+      return setTimeout(passo, 2000);
+    }
+    const a = e.arquivos;
+    and.innerHTML = `<video controls preload="metadata" src="${a['video.mp4']}" style="width:100%;border-radius:12px;margin-top:12px;background:#000">
+        <track kind="captions" srclang="pt-BR" label="Português" src="${a['legendas.vtt']}"></video>
+      <p><span class="chip">${Math.round(e.duracao_s || 0)} s</span><span class="chip">${e.formato === 'cheio' ? 'tela cheia' : 'com espaço para Libras'}</span><span class="chip">feito em ${Math.round(e.gerado_em_s || 0)} s</span></p>
+      <p style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn peq prim" href="${a['video.mp4']}" download="${esc(slug(r.titulo))}.mp4">⬇️ Baixar MP4</a>
+        <a class="btn peq" href="${a['legendas.srt']}" download="${esc(slug(r.titulo))}.srt">⬇️ Legenda (.srt)</a>
+        <a class="btn peq" href="${a['previa.html']}" target="_blank" rel="noopener">🔍 Conferir quadro a quadro</a>
+        ${e.formato !== 'cheio' ? `<a class="btn peq" href="${a['zona-libras.png']}" target="_blank" rel="noopener">🤟 Espaço do intérprete</a>` : ''}</p>
+      ${arr(e.avisos).length ? `<details><summary>Avisos (${e.avisos.length})</summary><ul>${e.avisos.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+      <details><summary>Créditos das imagens</summary><ul>${arr(e.creditos).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
+      <p style="color:var(--suave);font-size:.9rem">Confira as imagens antes de passar para a turma: elas vêm de um banco aberto (Wikimedia Commons).</p>`;
+    bt.disabled = false; bt.textContent = '🔁 Fazer de novo';
+  };
+  passo();
+}
+const slug = t => String(t || 'videoaula').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60) || 'videoaula';
 $('#f-video').onsubmit = async e => {
   e.preventDefault();
   $('#v-res').innerHTML = '<div class="cartao"><span class="carregando"></span> Escrevendo o roteiro...</div>';
@@ -600,7 +647,7 @@ async function renderResultados() {
 // ---------------- início
 (async () => {
   [CUR, SEQ, ACV, DIV] = await Promise.all([api('/api/curriculo'), api('/api/sequencias'), api('/api/acervo'), api('/api/diversidade')]);
-  api('/api/info').then(i => { $('#status-ia').textContent = i.ia_ativa ? '🤖 ' + i.ia : '📄 modo modelo (sem IA)'; });
+  api('/api/info').then(i => { INFO = i; $('#status-ia').textContent = i.ia_ativa ? '🤖 ' + i.ia : '📄 modo modelo (sem IA)'; });
   $('#seg').innerHTML = Object.entries(CUR.segmentos).map(([k, v]) => `<option value="${esc(k)}">${esc(v.nome)}</option>`).join('');
   $('#seg').value = 'AI';
   $('#seg').onchange = atualizarForm; $('#comp').onchange = atualizarHabs; $('#ano').onchange = atualizarHabs;

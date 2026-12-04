@@ -1,7 +1,8 @@
 """Identidade visual das videoaulas: um tema para cada matéria, um jeito para o Fund 1 e outro para o Fund 2.
 
 Fund 1 (1º ao 5º ano, e Educação Infantil): cores vivas, cantos bem arredondados, letra Nunito (redonda, amigável).
-Fund 2 (6º ao 9º ano): cores mais profundas e sóbrias, cantos discretos, letra Lexend (feita para leitura fácil).
+Fund 2 (6º ao 9º ano): linha editorial (documentário): fundo escuro com luz na cor da matéria, painéis escuros,
+cantos retos, rótulos em maiúsculas, número da cena, letra Lexend (feita para leitura fácil). Ver layout._css_fund2.
 Legendas sempre em Atkinson Hyperlegible (criada para pessoas com baixa visão), em faixa de alto contraste.
 
 Cada tema tem: c1 e c2 (o degradê do fundo), acento (destaques, números, botões) e o nome da matéria curto.

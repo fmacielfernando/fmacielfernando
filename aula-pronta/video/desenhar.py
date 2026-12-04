@@ -27,12 +27,20 @@ class Desenhista:
         return self
 
     def png(self, html: str, destino: Path) -> Path:
-        destino = Path(destino)
+        destino = Path(destino).resolve()
         fonte = destino.with_suffix(".html")
         fonte.write_text(html, encoding="utf-8")
-        self._pag.goto(fonte.as_uri(), wait_until="load")
-        self._pag.evaluate("document.fonts.ready")
-        self._pag.screenshot(path=str(destino), type="png")
+        for tentativa in range(3):  # às vezes o Chromium demora a carregar as letras: tenta de novo
+            try:
+                self._pag.goto(fonte.as_uri(), wait_until="load")
+                self._pag.evaluate("document.fonts.ready")
+                self._pag.screenshot(path=str(destino), type="png", timeout=20000)
+                return destino
+            except Exception:
+                if tentativa == 2:
+                    raise
+                self._pag.close()
+                self._pag = self._nav.new_page(viewport={"width": LARGURA, "height": ALTURA})
         return destino
 
     def __exit__(self, *a):

@@ -11,7 +11,7 @@ Plataforma para professores criarem planos de aula e sequências didáticas pela
 | 📋 Criar plano | Segmento, ano, componente, tema e nº de aulas → sequência aula a aula com habilidades BNCC, Matriz de Saberes, ODS, DUA, acessibilidade, avaliação, ilustrações vetoriais sugeridas, fontes e educadores de referência. Imprime/salva em PDF. |
 | 📚 Sequências prontas | 6 sequências completas (Ed. Infantil, alfabetização, frações, ciclo da água, migrações em SP, célula). |
 | 💡 Crie a sua | Guia em 6 passos, sorteio de estratégias ativas e checklist DUA. |
-| 🎬 Vídeo curto | Roteiro por cenas (narração, ilustração vetorial, texto na tela, audiodescrição), legenda .srt, pré-visualização com voz e envio ao seu programa de vídeo. |
+| 🎬 Vídeo curto | Roteiro por cenas e, com um clique, a **videoaula em MP4** feita pelo motor próprio (`video/`): narração, imagens com licença aberta ou desenhos por código, legenda, visual por matéria (Fund 1 lúdico, Fund 2 editorial) e espaço para o intérprete de Libras. O professor baixa o MP4 e a legenda do vídeo que ele mesmo gerou. |
 | 📖 Acervo | Documentos oficiais, acervos por matéria, acessibilidade (ARASAAC, VLibras, DIVERSA) e obras de Paulo Freire, Magda Soares, Zabala, Jo Boaler e outros. |
 | 🎮 Jogos | Caça-frações, Sílabas mágicas e Ciclo da água (com voz, teclado e alto contraste). |
 | ⭐ Meus planos | Planos salvos no navegador. |
@@ -72,11 +72,12 @@ com a lista oficial; se algum não existir, aparece um aviso.
 - `dados/` — currículo (BNCC + Matriz de Saberes + ODS), sequências prontas, acervo
 - `web/` — páginas (inicial, app, viabilidade, jogos)
 - `ESTUDO_PRECO.md` — a conta dos R$ 39,90
-- `INTEGRACAO_VIDEO.md` — como ligar o seu programa de vídeo
+- `video/LEIA-ME.md` — o motor de videoaulas (instalação, visual, imagens, Libras)
+- `INTEGRACAO_VIDEO.md` — como ligar um programa de vídeo externo (opcional)
 
 ## Próximos passos
 
 1. Ampliar `dados/curriculo.json` com todas as habilidades da BNCC e os objetivos do Currículo da Cidade (os códigos de SP precisam vir do caderno oficial da SME).
 2. Login de professor, assinatura (Asaas/Mercado Pago) e limites de uso.
-3. Integração definitiva com o programa de vídeo e com o de desenho vetorial.
+3. Banco de imagens curado (`dados/imagens/`), sobretudo para temas afro-brasileiros e indígenas, e troca de imagem pelo professor antes de gerar o vídeo.
 4. Mais jogos e mais sequências prontas por matéria.

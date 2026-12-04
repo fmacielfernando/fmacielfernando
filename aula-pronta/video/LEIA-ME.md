@@ -39,18 +39,28 @@ O visual de cada matéria fica em `temas.py`. Para ver todos os temas lado a lad
 
 | | Fund 1 (e Educação Infantil) | Fund 2 |
 |---|---|---|
-| Cores | vivas, uma por matéria | mais profundas e sóbrias, uma por matéria |
-| Letra dos títulos | Nunito (redonda) | Lexend (feita para leitura fácil) |
-| Cantos e textura | bem arredondados, textura de quadradinhos | discretos, textura de linhas finas |
+| Estilo | lúdico: fundo de cor viva, quadro branco de cantos bem arredondados | editorial, de documentário: fundo escuro com luz na cor da matéria, painéis escuros, cantos retos |
+| Cores | vivas, uma por matéria | profundas, uma por matéria, com um destaque forte |
+| Letra dos títulos | Nunito (redonda) | Lexend (feita para leitura fácil), rótulos em maiúsculas |
+| Detalhes | selo "4º ano · Matéria", textura de quadradinhos | número da cena ("02") no título, barra lateral na cor de destaque, textura de pontos |
 | Voz | Francisca, um pouco mais devagar | Antonio, ritmo normal |
 
 Os dois segmentos têm em comum:
 
 - **Fundo:** nunca é chapado. É um degradê com luzes suaves e uma textura quase invisível.
-- **Quadro:** fica no centro e mostra a imagem de cada frase. A imagem troca no momento em que a narração fala dela.
+- **Quadro:** fica à esquerda (ou no centro, sem intérprete) e mostra a imagem de cada frase. A imagem troca no momento em que a narração fala dela.
 - **Legenda:** sempre em Atkinson Hyperlegible (criada para baixa visão), numa faixa escura de alto contraste.
 
 As letras estão em `fontes/`. Todas usam a licença aberta SIL OFL, que permite usá-las e distribuí-las de graça.
+
+## Pela aba 🎬 do app
+
+Com este ambiente instalado, a aba **🎬 Vídeo curto** do app ganha o botão **Fazer o vídeo**:
+o professor escolhe "com espaço para Libras" ou "tela cheia", acompanha o andamento e recebe o MP4, a legenda e a prévia quadro a quadro.
+
+- A fila fica em `videos.py`: um vídeo por vez, no máximo 6 esperando e os 40 mais recentes guardados em `video/saida/app/`.
+- A IA escreve, para cada cena, um termo de busca em inglês para o Commons ou um desenho.
+- Cena sem imagem confiável vira um cartão com o texto da tela, e "Pause e responda" vira o quadro de pergunta.
 
 ## Imagens
 

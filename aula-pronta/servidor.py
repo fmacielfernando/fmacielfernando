@@ -22,6 +22,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import ferramentas
 import gerador
 import ia
+import videos
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(PASTA, "web")
@@ -57,6 +58,27 @@ with open(os.path.join(PASTA, "dados", "videoaulas.json"), encoding="utf-8") as 
     VIDEOAULAS = json.load(_f)
 
 
+def _roteiro_limpo(r) -> dict:
+    """Só o que o motor de vídeo usa, com tamanhos limitados (o roteiro vem do navegador)."""
+    r = r if isinstance(r, dict) else {}
+    txt = lambda v, n: str(v or "")[:n]  # noqa: E731
+    cenas = []
+    for c in r.get("cenas", [])[:12] if isinstance(r.get("cenas"), list) else []:
+        if not isinstance(c, dict) or not txt(c.get("narracao"), 600).strip():
+            continue
+        des = c.get("desenho") if isinstance(c.get("desenho"), dict) else None
+        if des:
+            des = {str(k)[:12]: (v if isinstance(v, (int, float)) else [str(x)[:8] for x in v][:6] if isinstance(v, list) else str(v)[:30])
+                   for k, v in list(des.items())[:6]}
+        cenas.append({"n": len(cenas) + 1, "narracao": txt(c.get("narracao"), 600), "texto_na_tela": txt(c.get("texto_na_tela"), 80),
+                      "busca_imagem": txt(c.get("busca_imagem"), 80), "desenho": des})
+    fontes = [{"nome": txt(f.get("nome"), 120), "url": txt(f.get("url"), 300)}
+              for f in (r.get("fontes") or [])[:5] if isinstance(f, dict) and str(f.get("url", "")).startswith("http")]
+    seg = r.get("seg") if r.get("seg") in ("EI", "AI", "AF") else ""
+    return {"titulo": txt(r.get("titulo"), 90) or "Videoaula", "ano": txt(r.get("ano"), 30), "comp": txt(r.get("comp"), 80),
+            "seg": seg, "cenas": cenas, "fontes": fontes}
+
+
 def _int(v, padrao, minimo, maximo):
     try:
         return max(minimo, min(maximo, int(v)))
@@ -80,6 +102,47 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo)
 
+    def _arquivo(self, caminho: str):
+        """Serve um arquivo do vídeo com suporte a Range (para o tocador poder avançar e voltar)."""
+        tipos = {".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8", ".srt": "application/x-subrip; charset=utf-8",
+                 ".html": "text/html; charset=utf-8", ".png": "image/png", ".json": "application/json; charset=utf-8"}
+        tam = os.path.getsize(caminho)
+        ini, fim, status = 0, tam - 1, 200
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                ini = int(m.group(1))
+                fim = min(int(m.group(2)), tam - 1) if m.group(2) else tam - 1
+            else:
+                ini = max(0, tam - int(m.group(2)))
+            if ini > fim:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{tam}")
+                self.end_headers()
+                return
+            status = 206
+        self.send_response(status)
+        self.send_header("Content-Type", tipos.get(os.path.splitext(caminho)[1], "application/octet-stream"))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(fim - ini + 1))
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {ini}-{fim}/{tam}")
+        if caminho.endswith((".mp4", ".srt")):
+            self.send_header("Content-Disposition", f'inline; filename="videoaula{os.path.splitext(caminho)[1]}"')
+        self.end_headers()
+        with open(caminho, "rb") as f:
+            f.seek(ini)
+            falta = fim - ini + 1
+            try:
+                while falta > 0:
+                    bloco = f.read(min(256 * 1024, falta))
+                    if not bloco:
+                        break
+                    self.wfile.write(bloco)
+                    falta -= len(bloco)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
     def _corpo(self) -> dict:
         n = int(self.headers.get("Content-Length") or 0)
         if n > LIMITE_CORPO:
@@ -93,7 +156,8 @@ class Handler(SimpleHTTPRequestHandler):
         rota = self.path.split("?")[0]
         if rota == "/api/info":
             return self._json({"ia": ia.descricao(), "ia_ativa": ia.disponivel(),
-                               "video_integrado": bool(os.environ.get("VIDEO_WEBHOOK_URL"))})
+                               "video_integrado": bool(os.environ.get("VIDEO_WEBHOOK_URL")),
+                               "video_motor": videos.disponivel()})
         if rota == "/api/curriculo":
             return self._json(gerador.CURRICULO)
         if rota == "/api/sequencias":
@@ -112,6 +176,16 @@ class Handler(SimpleHTTPRequestHandler):
             if not hmac.compare_digest(q.get("chave", ""), ADMIN_CHAVE):
                 return self._json({"erro": "chave inválida"}, 403)
             return self._json({"registros": list(_ler_opinioes().values())})
+        if rota == "/api/video/estado":
+            q = dict(p.split("=", 1) for p in (self.path.split("?", 1) + [""])[1].split("&") if "=" in p)
+            r = videos.estado(q.get("id", ""))
+            return self._json(r, 404 if "erro" in r and "estado" not in r else 200)
+        if rota.startswith("/api/video/arquivo/"):
+            partes = rota[len("/api/video/arquivo/"):].split("/", 1)
+            arq = videos.caminho(partes[0], partes[1]) if len(partes) == 2 else None
+            if not arq:
+                return self._json({"erro": "arquivo não encontrado"}, 404)
+            return self._arquivo(arq)
         if rota == "/app":
             self.path = "/app.html"
         return super().do_GET()
@@ -143,6 +217,14 @@ class Handler(SimpleHTTPRequestHandler):
                                        "publico": "pequenos" if d.get("publico") == "pequenos" else "grandes"})
             r["srt"] = gerador.legenda_srt(r)
             return self._json(r)
+
+        if rota == "/api/video/gerar":
+            r = _roteiro_limpo(d.get("roteiro"))
+            if not r["cenas"]:
+                return self._json({"erro": "o roteiro não tem cenas com narração"}, 400)
+            formato = "cheio" if d.get("formato") == "cheio" else "libras"
+            resp = videos.pedir(r, formato)
+            return self._json(resp, 400 if "erro" in resp else 200)
 
         if rota == "/api/opiniao":
             tid = str(d.get("id", ""))

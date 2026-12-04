@@ -347,8 +347,13 @@ def gerar_plano(p: dict) -> dict:
 # ---------------------------------------------------------------- vídeo curto
 SISTEMA_VIDEO = """Você roteiriza vídeos didáticos curtos (60 a 90 segundos) para crianças e adolescentes.
 Linguagem simples, frases curtas, uma ideia por cena, sempre com legenda e pensando em acessibilidade
-(descrição da imagem para audiodescrição). Ilustrações em estilo vetorial plano, alto contraste, personagens diversos.
+(descrição da imagem para audiodescrição). As imagens vêm de um banco de imagens reais com licença aberta.
 Use SOMENTE as fontes fornecidas. Responda APENAS com JSON válido."""
+
+
+DESENHOS_VIDEO = ('{"desenho":"pizza","partes":4,"pintadas":1} | {"desenho":"barra","partes":5,"pintadas":2} | '
+                  '{"desenho":"reta","de":0,"ate":1,"passo":4,"pontos":["1/4","3/4"]} | {"desenho":"grupos","grupos":3,"cada":4} | '
+                  '{"desenho":"palavra","texto":"ca-sa"}')
 
 
 def roteiro_modelo(tema: str, ano: str, comp: str, cenas: int = 6, publico: str = "grandes") -> dict:
@@ -396,10 +401,19 @@ def roteiro_video(dados: dict) -> dict:
               "uma cena 'Pause e responda' com pergunta desafiadora.")
     usuario = (f"{estilo}\nTema: {tema}. Ano: {ano}. Componente: {comp}. Número de cenas: {cenas}. "
                f"Contexto do plano: {dados.get('contexto', '')[:1500]}\nFontes disponíveis: {json.dumps(fontes, ensure_ascii=False)}\n"
-               'Formato: {"titulo":"...","cenas":[{"n":1,"duracao_s":10,"narracao":"...","imagem":"prompt vetorial",'
-               '"texto_na_tela":"...","audiodescricao":"..."}],"fontes":[{"nome":"...","url":"..."}],"voz":"..."}')
+               "IMAGENS: cada cena mostra UMA imagem real do Wikimedia Commons. Em 'busca_imagem' escreva 2 a 4 palavras EM INGLÊS "
+               "de algo concreto e fotografável ligado à fala (objeto, animal, planta, lugar, mapa, obra de arte, documento histórico), "
+               "ex.: 'Baobab tree', 'Map of the Mali Empire', 'Water cycle diagram'. Seja específico: nada de termos soltos como "
+               "'leaf', 'nature', 'people', 'protection' (o banco devolve qualquer coisa). Deixe vazio se a ideia for abstrata: "
+               "a cena vira um cartão com o texto da tela, o que é melhor do que uma foto errada. "
+               "Nunca peça fotos de crianças ou de pessoas identificáveis. Em temas afro-brasileiros e indígenas prefira obras, "
+               "lugares, mapas e objetos culturais, nunca imagens de escravidão violenta ou estereótipos. "
+               f"Em Matemática ou alfabetização, use 'desenho' no lugar da foto quando couber: {DESENHOS_VIDEO}.\n"
+               'Formato: {"titulo":"...","cenas":[{"n":1,"duracao_s":10,"narracao":"...","texto_na_tela":"até 5 palavras",'
+               '"busca_imagem":"...","desenho":null,"imagem":"descrição da imagem","audiodescricao":"..."}],'
+               '"fontes":[{"nome":"...","url":"..."}],"voz":"..."}')
     try:
-        texto, uso = ia.conversar(SISTEMA_VIDEO, usuario, max_tokens=2000)
+        texto, uso = ia.conversar(SISTEMA_VIDEO, usuario, max_tokens=2600)
         r = ia.extrair_json(texto)
         urls = {f["url"] for f in fontes}
         r["fontes"] = [f for f in r.get("fontes", []) if isinstance(f, dict) and f.get("url") in urls] or fontes[:3]

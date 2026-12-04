@@ -25,7 +25,8 @@ Formato do roteiro:
 }
 Uma fala sem "imagem" continua mostrando a imagem anterior da cena. "imagem" aceita
 {"desenho": ...}, {"arquivo_local": ...}, {"commons": "File:..."} ou {"busca": "termo"}.
-O formato antigo do app (cenas com "narracao", "texto_na_tela" e "imagem" em texto) também é aceito.
+O formato do app também é aceito: cenas com "narracao", "texto_na_tela" e "busca_imagem" (termo para o Commons)
+ou "desenho"; cena sem nenhum dos dois vira um cartão com o texto da tela.
 """
 from __future__ import annotations
 
@@ -57,16 +58,43 @@ def frases_de(texto: str) -> list[str]:
     return [p.strip() for p in partes if p.strip()]
 
 
+def _sem_emoji(t: str) -> str:
+    return re.sub(r"[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F]", "", str(t or "")).strip()
+
+
+def _estado(saida: Path, etapa: str, pct: int) -> None:
+    """Progresso para quem acompanha de fora (o servidor do app lê estado.json)."""
+    (saida / "estado.json").write_text(json.dumps({"etapa": etapa, "pct": pct}, ensure_ascii=False), encoding="utf-8")
+
+
 def normalizar(rot: dict) -> dict:
     """Aceita o formato antigo do app e deixa toda cena com uma lista de falas {texto, imagem?, faixa?, item?}."""
     cenas = []
     for c in rot.get("cenas", []):
         c = dict(c)
-        if "falas" not in c:  # formato antigo: narracao + texto_na_tela + imagem (prompt)
+        if "falas" not in c:  # formato do app: narracao + texto_na_tela + busca_imagem/desenho
             c["falas"] = frases_de(c.get("narracao", ""))
-            c.setdefault("titulo", c.get("texto_na_tela", ""))
-            if isinstance(c.get("imagem"), str):
-                c["imagem"] = {"busca": c.get("busca") or c.get("texto_na_tela") or c["imagem"][:60]}
+            tela = _sem_emoji(c.get("texto_na_tela", ""))
+            img = c.get("imagem") if isinstance(c.get("imagem"), dict) else None
+            if isinstance(c.get("desenho"), dict) and c["desenho"].get("desenho") in desenhos.TIPOS:
+                img = c["desenho"]
+            elif str(c.get("busca_imagem") or "").strip():
+                img = {"busca": str(c["busca_imagem"]).strip()[:80]}
+            if img:
+                c["imagem"] = img
+                c.setdefault("titulo", tela)
+            elif re.search(r"\bpause\b", (tela + " " + c.get("narracao", "")).lower()) and "?" in c.get("narracao", ""):
+                c.pop("imagem", None)
+                c["tipo"] = "pergunta"
+                c["titulo"] = tela or "Pause e responda"
+                perg = next((f for f in c["falas"] if "?" in f), c["falas"][-1])
+                c["texto"] = re.sub(r"(?i)^\s*pause( o vídeo)? e responda\s*[:!.,-]?\s*", "", perg) or perg
+            else:  # sem imagem confiável: um cartão com a ideia em letra grande (melhor que uma foto errada)
+                c.pop("imagem", None)
+                c["tipo"] = "abertura" if not cenas else "texto"
+                c["titulo"] = rot.get("titulo", "") if c["tipo"] == "texto" else rot.get("titulo", tela)
+                c["texto"] = tela
+                c["sub"] = tela if c["tipo"] == "abertura" and tela != c["titulo"] else ""
         falas = []
         for f in c["falas"]:
             f = {"texto": f} if isinstance(f, str) else dict(f)
@@ -180,11 +208,13 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
     pasta_q.mkdir()
     avisos: list = []
 
+    _estado(saida, "Buscando as imagens", 5)
     quadros = planejar(rot, t, formato, avisos)
     quadros.append({"tipo": "creditos", "titulo": "Créditos", "legenda": "", "fala": "", "creditos": creditos(quadros, rot),
                     "ano": rot.get("ano", ""), "progresso": 1, "fim_de_cena": True, "cena": len(rot["cenas"]), "pausa_extra": 0})
 
     # voz: uma gravação por frase
+    _estado(saida, "Gravando a narração", 25)
     falas = [q["fala"] for q in quadros if q["fala"]]
     wavs, com_voz = voz.gravar(falas, t["voz"], t["ritmo"]) if falas else ([], True)
     if not com_voz:
@@ -215,6 +245,8 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
     pngs = []
     with Desenhista() as des:
         for i, q in enumerate(quadros):
+            if i % 4 == 0:
+                _estado(saida, f"Desenhando os quadros ({i + 1} de {len(quadros)})", 45 + int(25 * i / len(quadros)))
             pngs.append(des.png(quadro_html(q, t, formato), pasta_q / f"{i:03d}.png"))
         if formato == "libras":  # uma imagem de conferência com o espaço do intérprete marcado
             des.png(quadro_html(quadros[min(2, len(quadros) - 1)], t, formato, previa=True), saida / "zona-libras.png")
@@ -224,6 +256,7 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
 
     trocas = [i > 0 and quadros[i]["cena"] != quadros[i - 1]["cena"] for i in range(len(quadros))]
     if not so_previa:
+        _estado(saida, "Montando o vídeo", 75)
         montar_video(pngs, duracoes, trocas, audio, saida / "video.mp4")
 
     # legendas (os mesmos tempos das frases)
@@ -242,6 +275,7 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
             "creditos": quadros[-1]["creditos"], "avisos": avisos, "gerado_em_s": round(time.time() - t0, 1)}
     (saida / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     (saida / "previa.html").write_text(previa_html(rot, quadros, tempos, info), encoding="utf-8")
+    _estado(saida, "Pronto", 100)
     return info
 
 
