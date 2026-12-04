@@ -1,0 +1,39 @@
+{
+ "titulo": "Reinos africanos: Gana, Mali e Songai", "ano": "7º ano", "comp": "História", "formato": "libras",
+ "habilidades": ["EF07HI03"],
+ "cenas": [
+  {"tipo": "abertura", "titulo": "Reinos africanos: Gana, Mali e Songai", "sub": "Ouro, comércio e saber na África Ocidental",
+   "imagem": {"commons": "File:Catalan Atlas BNF Sheet 6 Mansa Musa (cropped).jpg"},
+   "falas": ["Por muitos séculos, a África Ocidental teve reinos ricos, organizados e ligados a outras partes do mundo.",
+             "Hoje vamos conhecer três deles: Gana, Mali e Songai."]},
+  {"tipo": "imagem", "titulo": "Ouro e sal pelo deserto",
+   "falas": [
+    {"texto": "Esses reinos ficavam ao sul do deserto do Saara, na região do rio Níger.", "imagem": {"commons": "File:Map of the Mali Empire.png"}},
+    {"texto": "Caravanas de camelos cruzavam o deserto: levavam o sal do norte e traziam o ouro do sul.", "imagem": {"commons": "File:Camel Caravan In The Sahara Desert (46237534932).jpg"}, "faixa": "sal ⇄ ouro"},
+    {"texto": "Quem controlava essas rotas de comércio ficava rico e poderoso.", "imagem": {"commons": "File:Great Trading Routes of the Sahara WDL100.png"}}]},
+  {"tipo": "lista", "titulo": "Três grandes reinos", "imagem": {"commons": "File:Niger River View, Djenne (6861797).jpg"},
+   "itens": ["Gana: o comércio do ouro", "Mali: Sundiata Keita e Mansa Musa", "Songai: a capital Gao"],
+   "falas": ["Vamos ver três reinos que se sucederam nessa região.",
+             "O antigo Gana, que não ficava onde está o país Gana de hoje, enriqueceu controlando o comércio do ouro.",
+             "O Mali foi fundado por Sundiata Keita, no século treze, e teve como governante mais famoso Mansa Musa.",
+             "O Songai, com capital em Gao, tornou-se no século quinze um dos maiores impérios da história da África."]},
+  {"tipo": "imagem", "titulo": "Mansa Musa",
+   "imagem": {"commons": "File:Catalan Atlas BNF Sheet 6 Mansa Musa.jpg"},
+   "falas": ["Em mil trezentos e vinte e quatro, Mansa Musa fez uma peregrinação a Meca, e a riqueza em ouro da sua comitiva impressionou o Cairo.",
+             {"texto": "Por isso ele aparece neste mapa europeu de mil trezentos e setenta e cinco, o Atlas Catalão, segurando uma pepita de ouro.", "faixa": "Atlas Catalão, 1375"}]},
+  {"tipo": "imagem", "titulo": "Tombuctu, cidade do saber",
+   "falas": [
+    {"texto": "A cidade de Tombuctu se tornou um grande centro de estudos, com mesquitas e escolas.", "imagem": {"commons": "File:Djinguereber Mosque, Timbuktu.jpg"}},
+    {"texto": "A Mesquita de Djinguereber, construída no tempo de Mansa Musa, está de pé até hoje.", "faixa": "Mesquita de Djinguereber"},
+    {"texto": "Estudiosos escreveram e guardaram milhares de manuscritos sobre astronomia, matemática, medicina e leis.", "imagem": {"commons": "File:Timbuktu-manuscripts-astronomy-mathematics.jpg"}, "faixa": "Manuscritos de Tombuctu"}]},
+  {"tipo": "pergunta", "titulo": "Para pensar", "pausa_s": 3,
+   "texto": "Por que a ideia de uma África sem história, só de pobreza, está errada? Use o que você viu sobre Gana, Mali e Songai.",
+   "falas": ["Pause o vídeo e converse com a turma.",
+             "Por que a ideia de uma África sem história, só de pobreza, está errada? Use o que você viu sobre Gana, Mali e Songai."]},
+  {"tipo": "texto", "titulo": "Para lembrar", "texto": "Comércio, ciência e governo", "sub": "Gana · Mali · Songai",
+   "falas": ["Esses reinos mostram que a história da África é feita de comércio, ciência, arte e governo.",
+             "Conhecer essa história também é conhecer as raízes do Brasil."]}
+ ],
+ "fontes": [{"nome": "BNCC — EF07HI03", "url": "https://basenacionalcomum.mec.gov.br/"},
+            {"nome": "Museu Afro Brasil Emanoel Araujo", "url": "https://www.museuafrobrasil.org.br/"}]
+}

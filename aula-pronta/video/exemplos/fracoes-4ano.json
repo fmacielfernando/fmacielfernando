@@ -1,0 +1,42 @@
+{
+ "titulo": "Frações no dia a dia", "ano": "4º ano", "comp": "Matemática", "formato": "libras",
+ "habilidades": ["EF04MA09"],
+ "cenas": [
+  {"tipo": "abertura", "titulo": "Frações no dia a dia", "sub": "Onde as frações aparecem?",
+   "imagem": {"desenho": "pizza", "partes": 8, "pintadas": 8, "rotulo": false},
+   "falas": ["Olá, turma! Hoje vamos descobrir onde as frações aparecem no nosso dia a dia.",
+             "Elas estão na pizza, na receita de bolo e até na régua!"]},
+  {"tipo": "imagem", "titulo": "O que é uma fração?",
+   "falas": [
+    {"texto": "Fração é uma parte de um inteiro que foi dividido em partes iguais.", "imagem": {"desenho": "pizza", "partes": 1, "pintadas": 1, "rotulo": false}, "faixa": "1 inteiro"},
+    {"texto": "Esta pizza foi dividida em quatro partes iguais.", "imagem": {"desenho": "pizza", "partes": 4, "pintadas": 0, "rotulo": false}, "faixa": "4 partes iguais"},
+    {"texto": "Se você come uma parte, você comeu um quarto da pizza.", "imagem": {"desenho": "pizza", "partes": 4, "pintadas": 1}, "faixa": "1/4 = um quarto"}]},
+  {"tipo": "texto", "titulo": "Como se escreve", "texto": "1/4", "sub": "em cima: as partes que pegamos · embaixo: as partes do inteiro",
+   "falas": ["O número de baixo se chama denominador: ele diz em quantas partes iguais o inteiro foi dividido.",
+             "O número de cima se chama numerador: ele diz quantas dessas partes nós pegamos."]},
+  {"tipo": "imagem", "titulo": "Metade é um meio",
+   "falas": [
+    {"texto": "Quando dividimos um inteiro em duas partes iguais, cada parte é a metade, ou um meio.", "imagem": {"desenho": "barra", "partes": 2, "pintadas": 1}, "faixa": "1/2 = um meio"},
+    {"texto": "Agora repare: dois quartos ocupam o mesmo espaço que um meio.", "imagem": {"desenho": "barra", "partes": 4, "pintadas": 2}, "faixa": "2/4 = 1/2"}]},
+  {"tipo": "lista", "titulo": "Onde encontramos frações",
+   "imagem": {"commons": "File:Measuring cups.jpg", "busca": "measuring cups kitchen"},
+   "itens": ["Na receita: meia xícara de leite", "Na hora: meia hora são 30 minutos", "No lanche dividido com os amigos"],
+   "falas": ["Olhe ao seu redor: as frações estão em todo lugar.",
+             "Na receita de bolo, quando pede meia xícara de leite.",
+             "No relógio: meia hora são trinta minutos, a metade de uma hora.",
+             "E quando você divide o lanche em partes iguais com os amigos."]},
+  {"tipo": "imagem", "titulo": "Frações na reta numérica",
+   "imagem": {"desenho": "reta", "de": 0, "ate": 1, "passo": 4, "pontos": ["1/4", "2/4", "3/4"]},
+   "falas": ["As frações também têm lugar na reta numérica, entre o zero e o um.",
+             "Dividindo esse pedaço em quatro partes iguais, encontramos um quarto, dois quartos e três quartos."]},
+  {"tipo": "pergunta", "titulo": "Sua vez!", "texto": "Uma pizza foi cortada em 8 pedaços iguais. Você comeu 3. Que fração da pizza você comeu?",
+   "pausa_s": 3,
+   "falas": ["Agora é com você! Pause o vídeo e responda no caderno.",
+             "Uma pizza foi cortada em oito pedaços iguais, e você comeu três. Que fração da pizza você comeu?"]},
+  {"tipo": "imagem", "titulo": "Resposta", "imagem": {"desenho": "pizza", "partes": 8, "pintadas": 3}, "faixa": "3/8 = três oitavos",
+   "falas": ["Você comeu três oitavos da pizza: três partes, de um inteiro dividido em oito partes iguais."]},
+  {"tipo": "texto", "titulo": "Para lembrar", "texto": "Fração = partes iguais", "sub": "o de baixo divide, o de cima conta",
+   "falas": ["Lembre: fração é sempre uma parte de um inteiro dividido em partes iguais.", "Até a próxima aula!"]}
+ ],
+ "fontes": [{"nome": "BNCC — EF04MA09", "url": "https://basenacionalcomum.mec.gov.br/"}]
+}

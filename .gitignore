@@ -15,3 +15,7 @@ aula-pronta/ia.json
 aula-pronta/previa/dist/
 aula-pronta/dados/opinioes.json
 aula-pronta/cole-a-chave-aqui.txt
+aula-pronta/video/.venv/
+aula-pronta/video/cache/
+aula-pronta/video/saida/
+aula-pronta/video/__pycache__/

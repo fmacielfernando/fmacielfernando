@@ -1,0 +1,85 @@
+# Motor de videoaulas da Aula Pronta
+
+Transforma um roteiro em JSON numa videoaula MP4 (1920×1080) com narração, legenda e espaço para o intérprete de Libras.
+Tudo é feito por código: desenhos gerados, banco de imagens e moldes visuais. **Nenhuma IA é obrigatória.**
+
+Um vídeo de 2 minutos sai em cerca de 2 minutos num computador comum.
+
+## Instalar (uma vez)
+
+```bash
+cd aula-pronta/video
+python3 -m venv .venv && .venv/bin/pip install -r requisitos.txt
+.venv/bin/playwright install chromium     # só se ainda não houver um Chromium do Playwright no computador
+```
+
+Também precisa do `ffmpeg` (`sudo apt install ffmpeg`).
+
+## Fazer um vídeo
+
+```bash
+.venv/bin/python motor.py exemplos/fracoes-4ano.json saida/fracoes
+.venv/bin/python motor.py exemplos/reinos-africanos-7ano.json saida/reinos --formato cheio
+.venv/bin/python motor.py roteiro.json saida/x --so-previa     # só os quadros, para conferir antes
+```
+
+Na pasta de saída ficam:
+
+- `video.mp4`
+- `legendas.srt` e `legendas.vtt`
+- `info.json`, com os tempos de cada frase, os créditos e a posição da janela de Libras
+- `previa.html`, que mostra o vídeo e todos os quadros com o tempo e o crédito de cada um: confira antes de publicar
+- `zona-libras.png`, que marca o espaço reservado ao intérprete
+
+O formato do roteiro está explicado no começo de `motor.py`. Os dois exemplos em `exemplos/` mostram todos os tipos de cena.
+
+## Visual
+
+O visual de cada matéria fica em `temas.py`. Para ver todos os temas lado a lado: `.venv/bin/python galeria.py saida/galeria`.
+
+| | Fund 1 (e Educação Infantil) | Fund 2 |
+|---|---|---|
+| Cores | vivas, uma por matéria | mais profundas e sóbrias, uma por matéria |
+| Letra dos títulos | Nunito (redonda) | Lexend (feita para leitura fácil) |
+| Cantos e textura | bem arredondados, textura de quadradinhos | discretos, textura de linhas finas |
+| Voz | Francisca, um pouco mais devagar | Antonio, ritmo normal |
+
+Os dois segmentos têm em comum:
+
+- **Fundo:** nunca é chapado. É um degradê com luzes suaves e uma textura quase invisível.
+- **Quadro:** fica no centro e mostra a imagem de cada frase. A imagem troca no momento em que a narração fala dela.
+- **Legenda:** sempre em Atkinson Hyperlegible (criada para baixa visão), numa faixa escura de alto contraste.
+
+As letras estão em `fontes/`. Todas usam a licença aberta SIL OFL, que permite usá-las e distribuí-las de graça.
+
+## Imagens
+
+Cada frase do roteiro pode trazer uma imagem. Elas vêm de três lugares:
+
+1. **Desenhos por código** (`desenhos.py`): pizza e barra de fração, reta numérica, grupos de bolinhas e palavra em sílabas. Saem sempre certos e nas cores da matéria.
+2. **Pasta própria** `dados/imagens/`: é o banco curado da Aula Pronta. Comece por ele nos temas afro-brasileiros e indígenas, porque a busca automática costuma trazer estereótipos.
+3. **Wikimedia Commons**: licenças abertas e uso sem chave.
+   - Fixe a imagem certa com `"commons": "File:..."`. A busca livre (`"busca"`) erra em termos genéricos.
+   - Só entram imagens com licença CC0, CC BY, CC BY-SA ou de domínio público.
+   - Uma lista de palavras barra imagens impróprias para crianças.
+   - O crédito sai na própria imagem e na tela final.
+
+## Libras
+
+O formato padrão (`libras`) deixa a faixa direita livre: 660 px de largura por 1080 de altura. A NBR 15290 pede pelo menos metade da altura e um quarto da largura da tela, e a faixa passa com folga. Assim o intérprete pode entrar **depois**, no vídeo já pronto:
+
+```bash
+python3 libras.py video.mp4 interprete.mp4 final.mp4                   # gravação com fundo verde: o intérprete entra no cenário
+python3 libras.py video.mp4 interprete.mp4 final.mp4 --fundo nenhum --moldura   # gravação comum: janela de cantos arredondados
+python3 libras.py video.mp4 interprete.mp4 final.mp4 --atraso 0.8      # acerta o início da gravação
+```
+
+**Dicas para a gravação do intérprete:**
+
+- Grave em pé, da cintura para cima, com as mãos sempre dentro do quadro.
+- Use fundo verde liso e bem iluminado, sem sombras.
+- Não use roupa verde. Roupa lisa e escura é a melhor.
+- Grave assistindo ao vídeo pronto, para acompanhar o tempo da narração.
+
+Se sobrar verde em volta do intérprete, suba o `--corte` (ex.: 0.24). Se sumir parte da roupa, desça (ex.: 0.12).
+Com `--formato cheio` o quadro ocupa a tela toda, para os vídeos que não terão intérprete.

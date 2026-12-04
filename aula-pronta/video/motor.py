@@ -1,0 +1,255 @@
+"""Motor de videoaulas da Aula Pronta: roteiro (JSON) -> MP4 com narração, legendas e espaço para Libras.
+
+Uso (com o ambiente do vídeo):
+  video/.venv/bin/python video/motor.py roteiro.json pasta_de_saida [--formato libras|cheio] [--so-previa]
+
+Tudo é feito por código: o roteiro diz o que se fala e o que aparece; as imagens vêm de desenhos gerados
+(desenhos.py), da pasta dados/imagens ou do Wikimedia Commons (imagens.py); a voz é o edge-tts (voz.py);
+Chromium desenha cada quadro (layout.py) e o ffmpeg monta o vídeo. Nenhuma IA é obrigatória.
+
+Saída: video.mp4, legendas.srt, legendas.vtt, info.json (tempos, créditos, posição da janela de Libras),
+previa.html (todos os quadros com tempo e crédito, para conferir antes de publicar) e quadros/*.png.
+
+Formato do roteiro:
+{
+ "titulo": "Frações no dia a dia", "ano": "4º ano", "comp": "Matemática", "seg": "AI" (opcional),
+ "formato": "libras",          # libras = deixa a faixa direita livre para o intérprete; cheio = sem intérprete
+ "cenas": [
+  {"tipo": "abertura", "titulo": "...", "sub": "...", "falas": ["...", "..."], "imagem": {...}},
+  {"tipo": "imagem", "titulo": "...", "falas": [{"texto": "...", "imagem": {...}, "faixa": "1/2"}, "..."]},
+  {"tipo": "lista", "titulo": "...", "itens": ["...", "..."], "imagem": {...}, "falas": ["intro", "item 1", "item 2"]},
+  {"tipo": "texto", "titulo": "...", "texto": "1/2", "sub": "metade", "falas": ["..."]},
+  {"tipo": "pergunta", "titulo": "...", "texto": "pergunta", "falas": ["..."], "pausa_s": 5}
+ ],
+ "fontes": [{"nome": "...", "url": "..."}]
+}
+Uma fala sem "imagem" continua mostrando a imagem anterior da cena. "imagem" aceita
+{"desenho": ...}, {"arquivo_local": ...}, {"commons": "File:..."} ou {"busca": "termo"}.
+O formato antigo do app (cenas com "narracao", "texto_na_tela" e "imagem" em texto) também é aceito.
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import desenhos  # noqa: E402
+import imagens  # noqa: E402
+import voz  # noqa: E402
+from layout import quadro_html  # noqa: E402
+from temas import ZONA_LIBRAS, tema  # noqa: E402
+
+FPS = 30
+TRANSICAO = 0.35          # segundos de fusão entre quadros
+PAUSA_FRASE = 0.30        # respiro depois de cada frase
+PAUSA_CENA = 0.80         # respiro maior ao trocar de cena
+
+
+def frases_de(texto: str) -> list[str]:
+    partes = re.split(r"(?<=[.!?…])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9“\"(])", texto.strip())
+    return [p.strip() for p in partes if p.strip()]
+
+
+def normalizar(rot: dict) -> dict:
+    """Aceita o formato antigo do app e deixa toda cena com uma lista de falas {texto, imagem?, faixa?, item?}."""
+    cenas = []
+    for c in rot.get("cenas", []):
+        c = dict(c)
+        if "falas" not in c:  # formato antigo: narracao + texto_na_tela + imagem (prompt)
+            c["falas"] = frases_de(c.get("narracao", ""))
+            c.setdefault("titulo", c.get("texto_na_tela", ""))
+            if isinstance(c.get("imagem"), str):
+                c["imagem"] = {"busca": c.get("busca") or c.get("texto_na_tela") or c["imagem"][:60]}
+        falas = []
+        for f in c["falas"]:
+            f = {"texto": f} if isinstance(f, str) else dict(f)
+            for frase in frases_de(f["texto"]) if len(f["texto"]) > 220 else [f["texto"]]:
+                falas.append({**f, "texto": frase})
+        c["falas"] = falas
+        cenas.append(c)
+    rot["cenas"] = cenas
+    return rot
+
+
+def _imagem(pedido, t: dict, avisos: list) -> dict | None:
+    if not pedido:
+        return None
+    try:
+        if pedido.get("desenho"):
+            return desenhos.gerar(pedido, t)
+        r = imagens.obter(pedido)
+        if not r:
+            avisos.append(f"sem imagem para {pedido}")
+        return r
+    except Exception as e:  # sem internet ou banco fora do ar: segue sem imagem e avisa
+        avisos.append(f"imagem {pedido}: {e}")
+        return None
+
+
+def planejar(rot: dict, t: dict, formato: str, avisos: list) -> list[dict]:
+    """Uma entrada por frase: o que a tela mostra enquanto ela é dita."""
+    quadros, n_cenas = [], len(rot["cenas"])
+    for ic, c in enumerate(rot["cenas"]):
+        tipo = c.get("tipo", "imagem")
+        img = _imagem(c.get("imagem"), t, avisos)
+        itens = c.get("itens", [])
+        intro = 1 if itens and len(c["falas"]) == len(itens) + 1 else 0
+        for i, f in enumerate(c["falas"]):
+            if f.get("imagem"):
+                img = _imagem(f["imagem"], t, avisos)
+            quadros.append({
+                "tipo": tipo, "cena": ic, "fim_de_cena": i == len(c["falas"]) - 1,
+                "titulo": c.get("titulo") or rot["titulo"], "sub": c.get("sub", ""), "texto": f.get("tela", c.get("texto", "")),
+                "legenda": f["texto"], "fala": f["texto"], "imagem": img, "faixa": f.get("faixa", c.get("faixa", "")),
+                "itens": itens, "item_atual": f.get("item", i - intro), "ano": rot.get("ano", ""),
+                "progresso": (ic + (i + 1) / len(c["falas"])) / n_cenas, "pausa_extra": float(c.get("pausa_s", 0)) if i == len(c["falas"]) - 1 else 0,
+            })
+    return quadros
+
+
+def creditos(quadros: list, rot: dict) -> list[str]:
+    vistos, linhas = set(), []
+    for q in quadros:
+        im = q.get("imagem") or {}
+        if im.get("credito") and im["credito"] not in vistos:
+            vistos.add(im["credito"])
+            linhas.append(im["credito"])
+    linhas += [f"Fonte: {f['nome']} — {f.get('url', '')}" for f in rot.get("fontes", [])]
+    linhas.append("Desenhos, roteiro e montagem: Aula Pronta. Voz sintetizada (Microsoft Edge, pt-BR).")
+    return linhas
+
+
+def _ts(s: float, sep: str = ",") -> str:
+    ms = int(round(s * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}{sep}{ms % 1000:03d}"
+
+
+def montar_video(pngs: list[Path], duracoes: list[float], trocas_de_cena: list[bool], audio: Path, destino: Path) -> None:
+    """Junta os quadros com fusões suaves; a duração de cada quadro casa com a fala (o áudio manda)."""
+    args = ["ffmpeg", "-y", "-loglevel", "error"]
+    n = len(pngs)
+    for i, (p, d) in enumerate(zip(pngs, duracoes)):
+        args += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d + (TRANSICAO if i < n - 1 else 0):.3f}", "-i", str(p)]
+    args += ["-i", str(audio)]
+    filtros, ultimo, acumulado = [], "[0:v]", 0.0
+    for i in range(1, n):
+        acumulado += duracoes[i - 1]
+        efeito = "smoothleft" if trocas_de_cena[i] else "fade"
+        filtros.append(f"{ultimo}[{i}:v]xfade=transition={efeito}:duration={TRANSICAO}:offset={acumulado:.3f}[v{i}]")
+        ultimo = f"[v{i}]"
+    filtros.append(f"{ultimo}format=yuv420p[saida]")
+    args += ["-filter_complex", ";".join(filtros), "-map", "[saida]", "-map", f"{n}:a",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS),
+             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", str(destino)]
+    subprocess.run(args, check=True)
+
+
+def previa_html(rot: dict, quadros: list, tempos: list, info: dict) -> str:
+    linhas = "".join(
+        f'<figure><img src="quadros/{i:03d}.png" loading="lazy"><figcaption><b>{_fmt(tempos[i][0])}–{_fmt(tempos[i][1])}</b> '
+        f'{html.escape(q["fala"])}<small>{html.escape((q.get("imagem") or {}).get("credito", "") or "")}</small></figcaption></figure>'
+        for i, q in enumerate(quadros))
+    av = "".join(f"<li>{html.escape(a)}</li>" for a in info["avisos"])
+    return (f'<!doctype html><meta charset="utf-8"><title>Prévia: {html.escape(rot["titulo"])}</title>'
+            '<style>body{font:16px system-ui;margin:24px;background:#f4f4f6}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px}'
+            'figure{margin:0;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px #0002}img{width:100%;display:block}'
+            'figcaption{padding:10px 12px}small{display:block;color:#666;margin-top:4px}video{max-width:960px;width:100%;border-radius:12px}</style>'
+            f'<h1>{html.escape(rot["titulo"])}</h1><p>{info["duracao_s"]:.0f} s · {len(quadros)} quadros · formato {info["formato"]} · voz {info["voz"]}</p>'
+            f'{"<ul>" + av + "</ul>" if av else ""}<video src="video.mp4" controls></video><h2>Quadro a quadro</h2><main>{linhas}</main>')
+
+
+def _fmt(s: float) -> str:
+    return f"{int(s // 60)}:{s % 60:04.1f}"
+
+
+def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = False) -> dict:
+    t0 = time.time()
+    rot = normalizar(rot)
+    formato = formato or rot.get("formato", "libras")
+    t = tema(rot.get("seg", ""), rot.get("comp", ""), rot.get("ano", ""))
+    saida.mkdir(parents=True, exist_ok=True)
+    pasta_q = saida / "quadros"
+    shutil.rmtree(pasta_q, ignore_errors=True)
+    pasta_q.mkdir()
+    avisos: list = []
+
+    quadros = planejar(rot, t, formato, avisos)
+    quadros.append({"tipo": "creditos", "titulo": "Créditos", "legenda": "", "fala": "", "creditos": creditos(quadros, rot),
+                    "ano": rot.get("ano", ""), "progresso": 1, "fim_de_cena": True, "cena": len(rot["cenas"]), "pausa_extra": 0})
+
+    # voz: uma gravação por frase
+    falas = [q["fala"] for q in quadros if q["fala"]]
+    wavs, com_voz = voz.gravar(falas, t["voz"], t["ritmo"]) if falas else ([], True)
+    if not com_voz:
+        avisos.append("Sem conexão com o serviço de voz: o vídeo saiu com silêncio no lugar da narração.")
+    partes, duracoes, k = [], [], 0
+    for q in quadros:
+        if q["fala"]:
+            pausa = (PAUSA_CENA if q["fim_de_cena"] else PAUSA_FRASE) + q["pausa_extra"]
+            d = voz.duracao(wavs[k]) + pausa
+            partes.append((wavs[k], pausa))
+            k += 1
+        else:  # tela de créditos: fica 5 s, em silêncio
+            d = 5.0
+            silencio = saida / "silencio.wav"
+            voz._silencio(silencio, d)
+            partes.append((silencio, 0))
+        duracoes.append(d)
+    audio = saida / "narracao.wav"
+    total = voz.juntar(partes, audio)
+
+    tempos, ini = [], 0.0
+    for d in duracoes:
+        tempos.append((ini, ini + d))
+        ini += d
+
+    # quadros: um PNG por frase
+    from desenhar import Desenhista
+    pngs = []
+    with Desenhista() as des:
+        for i, q in enumerate(quadros):
+            pngs.append(des.png(quadro_html(q, t, formato), pasta_q / f"{i:03d}.png"))
+        if formato == "libras":  # uma imagem de conferência com o espaço do intérprete marcado
+            des.png(quadro_html(quadros[min(2, len(quadros) - 1)], t, formato, previa=True), saida / "zona-libras.png")
+    for h in pasta_q.glob("*.html"):
+        h.unlink()
+    (saida / "zona-libras.html").unlink(missing_ok=True)
+
+    trocas = [i > 0 and quadros[i]["cena"] != quadros[i - 1]["cena"] for i in range(len(quadros))]
+    if not so_previa:
+        montar_video(pngs, duracoes, trocas, audio, saida / "video.mp4")
+
+    # legendas (os mesmos tempos das frases)
+    srt, vtt = [], ["WEBVTT", ""]
+    for n, (q, (a, b)) in enumerate(((q, tm) for q, tm in zip(quadros, tempos) if q["fala"]), 1):
+        fim = b - (PAUSA_CENA if q["fim_de_cena"] else PAUSA_FRASE) - q["pausa_extra"]
+        srt += [str(n), f"{_ts(a)} --> {_ts(fim)}", q["fala"], ""]
+        vtt += [f"{_ts(a, '.')} --> {_ts(fim, '.')}", q["fala"], ""]
+    (saida / "legendas.srt").write_text("\n".join(srt), encoding="utf-8")
+    (saida / "legendas.vtt").write_text("\n".join(vtt), encoding="utf-8")
+
+    info = {"titulo": rot["titulo"], "ano": rot.get("ano"), "comp": rot.get("comp"), "segmento_visual": t["seg"],
+            "formato": formato, "duracao_s": round(total, 2), "quadros": len(quadros), "voz": t["voz"],
+            "zona_libras": ZONA_LIBRAS if formato == "libras" else None,
+            "tempos": [{"inicio": round(a, 2), "fim": round(b, 2), "fala": q["fala"]} for q, (a, b) in zip(quadros, tempos)],
+            "creditos": quadros[-1]["creditos"], "avisos": avisos, "gerado_em_s": round(time.time() - t0, 1)}
+    (saida / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    (saida / "previa.html").write_text(previa_html(rot, quadros, tempos, info), encoding="utf-8")
+    return info
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("roteiro"), ap.add_argument("saida")
+    ap.add_argument("--formato", choices=["libras", "cheio"])
+    ap.add_argument("--so-previa", action="store_true", help="só os quadros e a prévia, sem montar o MP4")
+    a = ap.parse_args()
+    info = gerar(json.loads(Path(a.roteiro).read_text(encoding="utf-8")), Path(a.saida), a.formato, a.so_previa)
+    print(json.dumps({k: info[k] for k in ("titulo", "duracao_s", "quadros", "formato", "avisos", "gerado_em_s")}, ensure_ascii=False, indent=1))
