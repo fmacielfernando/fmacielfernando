@@ -1,0 +1,82 @@
+{
+ "aviso": "Leis, datas e obras reais. Antes de usar em sala, leia o livro inteiro e abra os links: sites mudam de endereço.",
+ "chamada": "Educação das relações étnico-raciais o ano todo, em todas as matérias, e não só em 19 de abril e 20 de novembro.",
+ "leis": [
+  {"nome": "Lei 10.639/2003", "texto": "Torna obrigatório o ensino de História e Cultura Afro-Brasileira (art. 26-A da LDB) e inclui o 20 de novembro no calendário escolar.", "url": "https://www.planalto.gov.br/ccivil_03/leis/2003/l10.639.htm"},
+  {"nome": "Lei 11.645/2008", "texto": "Amplia o art. 26-A da LDB: História e Cultura Afro-Brasileira e Indígena em todo o currículo, em especial em Arte, Literatura e História.", "url": "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2008/lei/l11645.htm"},
+  {"nome": "Diretrizes Curriculares Nacionais para a Educação das Relações Étnico-Raciais (Parecer CNE/CP 3/2004 e Resolução CNE/CP 1/2004)", "texto": "Dizem como aplicar a lei: é tarefa de toda a escola, de todos os componentes, com combate ao racismo no dia a dia.", "url": ""},
+  {"nome": "Lei 14.402/2022", "texto": "O 19 de abril deixa de ser \"Dia do Índio\" e passa a ser Dia dos Povos Indígenas.", "url": ""},
+  {"nome": "Lei 14.759/2023", "texto": "O 20 de novembro, Dia Nacional de Zumbi e da Consciência Negra, vira feriado nacional.", "url": ""},
+  {"nome": "Currículo da Cidade (SME-SP)", "texto": "A rede municipal tem Orientações Pedagógicas próprias sobre Povos Indígenas e sobre Povos Afro-Brasileiros. Procure no portal da SME.", "url": "https://educacao.sme.prefeitura.sp.gov.br/curriculo/"}
+ ],
+ "calendario": [
+  {"data": "21/03", "nome": "Dia Internacional pela Eliminação da Discriminação Racial", "ideia": "Lembra o Massacre de Sharpeville (África do Sul, 1960). Bom para debater o racismo hoje."},
+  {"data": "19/04", "nome": "Dia dos Povos Indígenas", "ideia": "Conheça um povo de verdade (nome, língua, onde vive hoje), em vez de fantasias e cocares de papel."},
+  {"data": "13/05", "nome": "Abolição da escravatura (1888)", "ideia": "Discuta o que veio depois: liberdade sem terra, sem escola e sem trabalho, e a luta do próprio povo negro pela abolição."},
+  {"data": "25/07", "nome": "Dia Internacional da Mulher Negra Latino-Americana e Caribenha e Dia Nacional de Tereza de Benguela", "ideia": "Biografias de mulheres negras: Tereza de Benguela, Dandara, Carolina Maria de Jesus, Lélia Gonzalez, Enedina Alves Marques."},
+  {"data": "09/08", "nome": "Dia Internacional dos Povos Indígenas (ONU)", "ideia": "Povos indígenas de outros países das Américas e do mundo, línguas e direitos."},
+  {"data": "20/11", "nome": "Dia Nacional de Zumbi e da Consciência Negra", "ideia": "Fechamento de um trabalho feito no ano, e não uma aula isolada. Palmares, quilombos de hoje e protagonistas negros."}
+ ],
+ "cuidados": [
+  {"evite": "Fantasia de \"índio\", cocar de papel e pintura no rosto sem contexto no 19 de abril.", "faca": "Estude um povo específico (por exemplo, os Guarani Mbya do Jaraguá, em São Paulo) com vídeos e livros de autoria indígena."},
+  {"evite": "Falar de indígenas só no passado, como se tivessem sumido.", "faca": "Mostre que são povos de hoje: 1,7 milhão de pessoas no Censo 2022 do IBGE, e 305 povos com 274 línguas no Censo 2010. Há indígenas na cidade, na universidade e na política."},
+  {"evite": "\"Índio\", \"tribo\" e \"escravo\".", "faca": "\"Indígena\" ou o nome do povo; \"povo\", \"comunidade\" ou \"aldeia\"; \"pessoa escravizada\" (ninguém nasce escravo)."},
+  {"evite": "A África como um país, só de pobreza, guerra ou safári, e a história negra começando na escravidão.", "faca": "São 54 países. Mostre reinos como Mali, Gana, Congo e Grande Zimbábue, a ciência de Tombuctu, as línguas, a arte e as cidades africanas de hoje."},
+  {"evite": "Pessoas negras só como vítimas.", "faca": "Mostre protagonistas: Luiz Gama, André Rebouças, Carolina Maria de Jesus, Machado de Assis, Milton Santos, Conceição Evaristo, Abdias Nascimento."},
+  {"evite": "\"Lápis cor de pele\" (um só tom), \"cabelo ruim\", black face e imitação de sotaque ou de traços.", "faca": "Lápis e tintas com vários tons de pele; \"cabelo crespo\" ou \"cacheado\"; bonecas e livros com protagonistas negros e indígenas no cantinho de leitura."},
+  {"evite": "Tratar religiões de matriz africana e indígenas como algo assustador ou como piada.", "faca": "Apresente como patrimônio cultural, com o mesmo respeito dado às outras tradições. Intolerância religiosa é crime (Lei 7.716/1989)."},
+  {"evite": "Silenciar ou dizer \"foi só brincadeira\" diante de um apelido ou xingamento racista.", "faca": "Intervenha na hora, acolha quem foi ofendido, converse com quem ofendeu e com a turma, registre e avise a gestão e a família. Injúria racial é crime (Lei 14.532/2023)."}
+ ],
+ "ideias": {
+  "EI": [
+   {"titulo": "Espelho, espelho meu", "texto": "Autorretrato com espelho e lápis de vários tons de pele. Cada criança procura o tom mais parecido com o dela e o do colega.", "habilidades": ["EI03EO05", "EI02EO05"]},
+   {"titulo": "Cantinho da diversidade", "texto": "Bonecas negras e indígenas, livros com protagonistas negros e indígenas e fotos de famílias diversas no cantinho de brincar e de ler.", "habilidades": ["EI03EO06"]},
+   {"titulo": "Peteca", "texto": "A peteca é um brinquedo de origem indígena (o nome vem do tupi). Construam petecas com jornal e retalhos e brinquem em roda.", "habilidades": ["EI03CG02"]},
+   {"titulo": "Histórias de cabelos", "texto": "Leitura de \"O cabelo de Lelê\" ou \"Amoras\", roda sobre os nossos cabelos e uma galeria de penteados da turma.", "habilidades": ["EI03EO05", "EI03EF01"]}
+  ],
+  "AI": [
+   {"titulo": "De onde vem minha família?", "texto": "Entrevista com alguém da família e mapa coletivo das origens da turma: outras cidades, estados e países, origens indígenas, africanas e de migrantes.", "habilidades": ["EF04GE01", "EF03HI03"]},
+   {"titulo": "Jogos africanos e indígenas", "texto": "Mancala (awalé), com caixa de ovos e sementes, para contar e planejar; jogo da onça (adugo, do povo Bororo) com tabuleiro desenhado no chão.", "habilidades": ["EF35EF01", "EF35EF04", "EF15AR24"]},
+   {"titulo": "Quilombos e terras indígenas no mapa", "texto": "Localizar no mapa do estado de SP os quilombos do Vale do Ribeira e as terras indígenas Jaraguá e Tenondé Porã, na capital.", "habilidades": ["EF04GE06"]},
+   {"titulo": "Quem foi? Biografias que inspiram", "texto": "Fichas ilustradas de Luiz Gama, Carolina Maria de Jesus, Daniel Munduruku, Dandara e Tereza de Benguela para leitura e reconto.", "habilidades": ["EF15LP15", "EF05HI07"]}
+  ],
+  "AF": [
+   {"titulo": "Reinos africanos", "texto": "Mali e Mansa Musa, os manuscritos de Tombuctu e as muralhas do Grande Zimbábue: estações com mapa, imagem e texto curto.", "habilidades": ["EF07HI03", "EF07HI14"]},
+   {"titulo": "Números que contam uma história", "texto": "Gráficos com dados do IBGE por cor ou raça (renda, escolaridade, emprego) e debate sobre as causas. Junta Matemática e História.", "habilidades": ["EF08HI20", "EF09HI04"]},
+   {"titulo": "Escrevivência", "texto": "Leitura de trechos de Carolina Maria de Jesus e Conceição Evaristo e produção de um texto autobiográfico da turma.", "habilidades": ["EF69LP44", "EF67LP28"]},
+   {"titulo": "Geometria nos grafismos e na arte africana", "texto": "Simetria nos grafismos indígenas e padrões repetidos (fractais) em tecidos, tranças e aldeias africanas. Os estudantes criam um padrão próprio.", "habilidades": ["EF69AR34"]}
+  ]
+ },
+ "literatura": [
+  {"titulo": "O cabelo de Lelê", "autor": "Valéria Belém", "faixa": "EI e 1º ao 3º", "tema": "cabelo crespo, identidade e ancestralidade africana"},
+  {"titulo": "Amoras", "autor": "Emicida", "faixa": "EI e 1º ao 3º", "tema": "autoestima de uma menina negra"},
+  {"titulo": "O mundo no black power de Tayó", "autor": "Kiusam de Oliveira", "faixa": "EI e 1º ao 3º", "tema": "cabelo, beleza negra e orgulho"},
+  {"titulo": "Com qual penteado eu vou?", "autor": "Kiusam de Oliveira", "faixa": "EI e 1º ao 3º", "tema": "penteados afro e família"},
+  {"titulo": "Meu crespo é de rainha", "autor": "bell hooks", "faixa": "EI e 1º ao 3º", "tema": "cabelo crespo e autoestima"},
+  {"titulo": "Bucala: a pequena princesa do Quilombo do Cabula", "autor": "Davi Nunes", "faixa": "1º ao 5º", "tema": "quilombo e protagonismo negro"},
+  {"titulo": "Kabá Darebu", "autor": "Daniel Munduruku", "faixa": "EI e 1º ao 5º", "tema": "o modo de vida do povo Munduruku contado por uma criança"},
+  {"titulo": "Coisas de índio (versão infantil)", "autor": "Daniel Munduruku", "faixa": "3º ao 5º", "tema": "povos indígenas do Brasil, contado por um autor indígena"},
+  {"titulo": "Contos indígenas brasileiros", "autor": "Daniel Munduruku", "faixa": "3º ao 7º", "tema": "narrativas de vários povos indígenas"},
+  {"titulo": "Histórias da Preta", "autor": "Heloisa Pires Lima", "faixa": "4º ao 7º", "tema": "África, diáspora e ser negra no Brasil"},
+  {"titulo": "Omo-oba: histórias de princesas", "autor": "Kiusam de Oliveira", "faixa": "3º ao 6º", "tema": "mitos africanos com protagonistas femininas"},
+  {"titulo": "O menino Nito", "autor": "Sonia Rosa", "faixa": "1º ao 4º", "tema": "sentimentos e um menino negro protagonista"},
+  {"titulo": "A cor da ternura", "autor": "Geni Guimarães", "faixa": "6º ao 9º", "tema": "infância de uma menina negra no interior paulista"},
+  {"titulo": "Quarto de despejo", "autor": "Carolina Maria de Jesus", "faixa": "8º e 9º (trechos)", "tema": "diário de uma mulher negra na favela do Canindé, em São Paulo"},
+  {"titulo": "Olhos d'água", "autor": "Conceição Evaristo", "faixa": "9º (contos escolhidos pelo professor)", "tema": "escrevivência e vidas negras"},
+  {"titulo": "O Karaíba: uma história do pré-Brasil", "autor": "Daniel Munduruku", "faixa": "6º ao 9º", "tema": "o Brasil antes da chegada dos europeus, do ponto de vista indígena"},
+  {"titulo": "Ideias para adiar o fim do mundo", "autor": "Ailton Krenak", "faixa": "9º (trechos) e professor", "tema": "pensamento indígena, natureza e humanidade"},
+  {"titulo": "Pequeno manual antirracista", "autor": "Djamila Ribeiro", "faixa": "professor e 9º (trechos)", "tema": "como agir contra o racismo no dia a dia"}
+ ],
+ "fontes": [
+  {"nome": "Museu Afro Brasil Emanoel Araujo (São Paulo)", "url": "https://www.museuafrobrasil.org.br/", "tipo": "museu e educativo"},
+  {"nome": "Povos Indígenas no Brasil (Instituto Socioambiental)", "url": "https://pib.socioambiental.org/", "tipo": "enciclopédia dos povos"},
+  {"nome": "PIB Mirim: povos indígenas para crianças (ISA)", "url": "https://mirim.org/", "tipo": "para crianças"},
+  {"nome": "Museu Nacional dos Povos Indígenas", "url": "https://www.gov.br/museudoindio/", "tipo": "museu e acervo"},
+  {"nome": "Vídeo nas Aldeias: filmes feitos por cineastas indígenas", "url": "https://www.youtube.com/@VideoNasAldeias", "tipo": "vídeos"},
+  {"nome": "Geledés Instituto da Mulher Negra", "url": "https://www.geledes.org.br/", "tipo": "artigos e história"},
+  {"nome": "IPEAFRO: acervo de Abdias Nascimento", "url": "https://www.ipeafro.org.br/", "tipo": "acervo e material educativo"},
+  {"nome": "CEERT: Centro de Estudos das Relações de Trabalho e Desigualdades", "url": "https://www.ceert.org.br/", "tipo": "educação antirracista"},
+  {"nome": "Ação Educativa", "url": "https://acaoeducativa.org.br/", "tipo": "educação e relações raciais"},
+  {"nome": "FUNAI: Fundação Nacional dos Povos Indígenas", "url": "https://www.gov.br/funai/", "tipo": "dados e terras indígenas"}
+ ]
+}

@@ -22,21 +22,74 @@ def _ler(nome):
 CURRICULO = _ler("curriculo.json")
 ACERVO = _ler("acervo.json")
 SEQUENCIAS = _ler("sequencias.json")
+DIVERSIDADE = _ler("diversidade.json")
 
 
 # ---------------------------------------------------------------- apoio
-def habilidades_para(seg: str, comp: str, ano: str) -> list:
+_PALAVRAS_VAZIAS = set("""a o as os um uma uns umas de da do das dos e em no na nos nas para por com sem que se ao aos
+entre sobre como mais seu sua seus suas ou ate meu minha""".split())
+# temas étnico-raciais: palavras do tema que puxam as habilidades marcadas com o destaque
+_GATILHOS = {
+    "afro": ["afro", "africa", "negr", "quilomb", "escrav", "racis", "antirracis", "capoeira", "samba", "jongo", "maracatu",
+             "orixa", "griot", "diaspora", "consciencia negra", "zumbi", "dandara", "abolic", "crespo", "black", "etnico", "racia"],
+    "indigena": ["indigen", "indio", "povos originarios", "originari", "aldeia", "guarani", "tupi", "yanomami", "terena", "kaingang",
+                 "pankararu", "xavante", "pataxo", "krenak", "munduruku", "grafismo", "etnico", "racia"],
+    "diversidade": ["diversidade", "identidade", "preconceito", "discrimina", "antirracis", "etnico", "racia"],
+}
+
+
+def _sem_acento(s: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+
+
+def _raizes(s: str) -> set:
+    palavras = [w for w in "".join(c if c.isalnum() else " " for c in _sem_acento(s)).split()
+                if len(w) >= 4 and w not in _PALAVRAS_VAZIAS]
+    return {w[:5] for w in palavras}
+
+
+def destaques_do_tema(tema: str) -> set:
+    t = _sem_acento(tema or "")
+    return {k for k, gatilhos in _GATILHOS.items() if any(g in t for g in gatilhos)}
+
+
+def relevancia(h: dict, tema: str) -> float:
+    """Pontua uma habilidade pelo quanto o texto dela conversa com o tema."""
+    if not tema:
+        return 0.0
+    comum = _raizes(tema) & _raizes(h["texto"])
+    nota = float(len(comum))
+    dest = destaques_do_tema(tema)
+    if dest & set(h.get("destaques", [])):
+        nota += 3 if dest & {"afro", "indigena"} & set(h.get("destaques", [])) else 1.5
+    return nota
+
+
+def habilidades_para(seg: str, comp: str, ano: str, tema: str = "") -> list:
+    """Habilidades do segmento/componente/ano; com tema, as mais ligadas a ele vêm primeiro."""
     hs = [h for h in CURRICULO["habilidades"] if h["seg"] == seg and h["comp"] == comp]
     do_ano = [h for h in hs if not h.get("anos") or ano in h["anos"]]
-    return do_ano or hs
+    lista = do_ano or hs
+    if tema:
+        lista = sorted(lista, key=lambda h: -relevancia(h, tema))   # sorted é estável: empate mantém a ordem da BNCC
+    return lista
 
 
-def fontes_para(comp: str, seg: str) -> list:
+def fontes_para(comp: str, seg: str, tema: str = "") -> list:
     chave = "Educação Infantil" if seg == "EI" else comp
-    return ACERVO["por_componente"].get(chave, []) + ACERVO["oficiais"][:2] + ACERVO["acessibilidade"][:2]
+    base = ACERVO["por_componente"].get(chave, []) + ACERVO["oficiais"][:2] + ACERVO["acessibilidade"][:2]
+    dest = destaques_do_tema(tema)
+    if dest:   # tema étnico-racial: fontes especializadas primeiro
+        erer = ACERVO.get("relacoes_etnico_raciais", [])
+        indigena = [f for f in erer if "ndígen" in f["nome"] or "Aldeias" in f["nome"] or "FUNAI" in f["nome"]]
+        afro = [f for f in erer if f not in indigena]
+        primeiro = (indigena + afro) if "indigena" in dest and "afro" not in dest else (afro + indigena)
+        base = primeiro[:5] + base
+    return base
 
 
-def educadores_para(comp: str, seg: str) -> list:
+def educadores_para(comp: str, seg: str, tema: str = "") -> list:
     preferidos = {
         "Língua Portuguesa": ["Magda Soares", "Joaquim Dolz e Bernard Schneuwly", "Delia Lerner"],
         "Matemática": ["Jo Boaler", "Kátia Stocco Smole", "Ubiratan D'Ambrosio"],
@@ -45,6 +98,12 @@ def educadores_para(comp: str, seg: str) -> list:
         "Arte": ["Paulo Freire", "Kabengele Munanga (org.)"],
     }
     nomes = preferidos.get(comp, ["Paulo Freire"]) + ["Antoni Zabala", "Anne Meyer, David Rose e David Gordon (CAST)", "Jussara Hoffmann"]
+    dest = destaques_do_tema(tema)
+    if dest:
+        erer = (["Daniel Munduruku", "Ailton Krenak"] if "indigena" in dest else []) + \
+               (["Nilma Lino Gomes", "Kabengele Munanga (org.)"] if dest & {"afro", "diversidade"} else []) + \
+               (["Eliane Cavalleiro"] if seg == "EI" else []) + ["Petronilha Beatriz Gonçalves e Silva"]
+        nomes = erer + nomes
     if seg == "AI" and comp == "Língua Portuguesa":
         nomes.insert(1, "Emilia Ferreiro e Ana Teberosky")
     por_nome = {e["nome"]: e for e in ACERVO["educadores"]}
@@ -101,7 +160,7 @@ def _distribuir(n_aulas: int) -> list:
 def plano_modelo(p: dict) -> dict:
     tema, seg, ano, comp = p["tema"], p["seg"], p["ano"], p["comp"]
     n, minutos = p["aulas"], p["minutos"]
-    hs = habilidades_para(seg, comp, ano)
+    hs = habilidades_para(seg, comp, ano, tema)
     escolhidas = [h for h in hs if h["codigo"] in p.get("habilidades", [])] or hs[:2]
     etapas, vezes = [], {}
     for i, momentos in enumerate(_distribuir(n), start=1):
@@ -142,8 +201,8 @@ def plano_modelo(p: dict) -> dict:
         "ilustracoes": [f"Ilustração vetorial plana, cores vivas e alto contraste, crianças diversas explorando {tema} em sala de aula",
                         f"Infográfico vetorial simples em 3 passos sobre {tema}, ícones grandes, pouco texto",
                         f"Cartão de vocabulário vetorial: palavra-chave de {tema} + ícone + espaço para o sinal em Libras"],
-        "fontes": fontes_para(comp, seg),
-        "educadores": educadores_para(comp, seg),
+        "fontes": fontes_para(comp, seg, tema),
+        "educadores": educadores_para(comp, seg, tema),
         "dicas_para_criar": [
             "Comece pelo fim: o que a turma deve saber fazer na última aula? Planeje de trás para frente.",
             "Uma sequência tem começo (sondagem), meio (investigação) e fim (produção com destinatário).",
@@ -165,7 +224,12 @@ REGRAS:
 2. Links de fontes: use SOMENTE os da lista fornecida. Livros: só os da lista de educadores.
 3. Não invente citações literais de autores; resuma ideias.
 4. Atividades concretas, com materiais baratos, passo a passo, que um professor sem tempo consiga aplicar amanhã.
-5. Responda APENAS com um objeto JSON válido, em português do Brasil."""
+5. Educação das relações étnico-raciais (Leis 10.639/2003 e 11.645/2008): sempre que couber, traga referências, autores,
+   personagens e exemplos negros e indígenas como protagonistas, e não só como vítimas. Povos indígenas existem hoje
+   (em São Paulo: Guarani Mbya no Jaraguá e em Parelheiros) e são muitos povos diferentes. Diga "indígena", não "índio".
+   Nada de fantasia de "índio", pintura no rosto sem contexto, "black face" ou caricatura. A África é um continente com
+   54 países e reinos antigos, e não começa na escravidão. Use "pessoas escravizadas", não "escravos".
+6. Responda APENAS com um objeto JSON válido, em português do Brasil."""
 
 FORMATO = """{
  "titulo": "...", "objetivos": ["..."],
@@ -182,7 +246,10 @@ FORMATO = """{
 
 
 def plano_ia(p: dict) -> dict:
-    hs = habilidades_para(p["seg"], p["comp"], p["ano"])
+    hs = habilidades_para(p["seg"], p["comp"], p["ano"], p["tema"])
+    escolhidas = set(p.get("habilidades", []))
+    # as escolhidas + as 25 mais ligadas ao tema (a lista inteira de um ano passa de 100 e encarece a IA)
+    hs = [h for h in hs if h["codigo"] in escolhidas] + [h for h in hs if h["codigo"] not in escolhidas][:25]
     pedido = {
         "tema": p["tema"], "segmento": CURRICULO["segmentos"][p["seg"]]["nome"], "ano": p["ano"],
         "ciclo_sp": ciclo_sp(p["ano"]), "componente": p["comp"], "numero_de_aulas": p["aulas"],
@@ -191,7 +258,7 @@ def plano_ia(p: dict) -> dict:
         "habilidades_disponiveis": [{"codigo": h["codigo"], "texto": h["texto"]} for h in hs],
         "matriz_de_saberes": [s["saber"] for s in CURRICULO["matriz_de_saberes"]],
         "ods": CURRICULO["ods"],
-        "fontes_disponiveis": fontes_para(p["comp"], p["seg"]) + ACERVO["acessibilidade"],
+        "fontes_disponiveis": fontes_para(p["comp"], p["seg"], p["tema"]) + ACERVO["acessibilidade"],
         "educadores_disponiveis": ACERVO["educadores"],
     }
     usuario = ("Crie a sequência didática pedida. Dados:\n" + json.dumps(pedido, ensure_ascii=False)
@@ -205,7 +272,7 @@ def plano_ia(p: dict) -> dict:
     if not plano["habilidades"]:
         plano["habilidades"] = [{"codigo": h["codigo"], "texto": h["texto"]} for h in hs[:2]]
     urls = {f["url"] for f in pedido["fontes_disponiveis"]}
-    plano["fontes"] = [f for f in plano.get("fontes", []) if isinstance(f, dict) and f.get("url") in urls] or fontes_para(p["comp"], p["seg"])
+    plano["fontes"] = [f for f in plano.get("fontes", []) if isinstance(f, dict) and f.get("url") in urls] or fontes_para(p["comp"], p["seg"], p["tema"])
     plano.update({"seg": p["seg"], "ano": p["ano"], "comp": p["comp"], "tema": p["tema"], "aulas": p["aulas"],
                   "minutos": p["minutos"], "ciclo": ciclo_sp(p["ano"]), "origem": ia.descricao(), "uso_tokens": uso})
     return plano
@@ -255,7 +322,7 @@ def roteiro_modelo(tema: str, ano: str, comp: str, cenas: int = 6, publico: str 
                       "texto_na_tela": tela.format(tema=tema),
                       "audiodescricao": img.format(tema=tema)})
     return {"titulo": f"{tema} em 1 minuto", "ano": ano, "comp": comp, "cenas": lista,
-            "fontes": fontes_para(comp, "EI" if ano in CURRICULO["segmentos"]["EI"]["anos"] else "AI")[:3],
+            "fontes": fontes_para(comp, "EI" if ano in CURRICULO["segmentos"]["EI"]["anos"] else "AI", tema)[:3],
             "publico": publico,
             "voz": "alegre, bem devagar, frases repetidas" if publico == "pequenos" else "calma, ritmo natural, com perguntas para pausar",
             "formato": "vertical 9:16 ou horizontal 16:9", "origem": "modelo"}
@@ -267,7 +334,7 @@ def roteiro_video(dados: dict) -> dict:
     publico = dados.get("publico", "grandes")
     if not ia.disponivel():
         return roteiro_modelo(tema, ano, comp, cenas, publico)
-    fontes = fontes_para(comp, "AI") if comp else ACERVO["oficiais"]
+    fontes = fontes_para(comp, "AI", tema) if comp else ACERVO["oficiais"]
     estilo = ("PÚBLICO PEQUENO (Educação Infantil, 1º e 2º ano): frases de no máximo 10 palavras, repetição, "
               "convite a gestos e respostas em voz alta, personagens fofos, cores vivas." if publico == "pequenos" else
               "PÚBLICO MAIOR (3º ao 9º ano): uma curiosidade para abrir, conceitos corretos, exemplo do cotidiano de SP, "

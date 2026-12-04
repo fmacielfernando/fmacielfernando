@@ -1,10 +1,11 @@
 // Service worker: o app abre sem internet e apaga as videoaulas offline vencidas (48 h).
-const SHELL = 'ap-shell-v1', CACHE_MIDIA = 'ap-videos-v1';
+const SHELL = 'ap-shell-v2', CACHE_MIDIA = 'ap-videos-v1';
 const ARQUIVOS = ['/app', '/app.html', '/app.js', '/offline.js', '/estilo.css', '/acess.js',
-  '/api/curriculo', '/api/sequencias', '/api/acervo', '/api/videoaulas', '/api/info'];
+  '/api/curriculo', '/api/sequencias', '/api/acervo', '/api/diversidade', '/api/videoaulas', '/api/info'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(Promise.all([self.clients.claim(), limparVencidos()])); });
+self.addEventListener('activate', e => { e.waitUntil(Promise.all([self.clients.claim(), limparVencidos(),
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ap-shell-') && k !== SHELL).map(k => caches.delete(k))))])); });
 self.addEventListener('periodicsync', e => { if (e.tag === 'limpar-offline') e.waitUntil(limparVencidos()); });
 
 self.addEventListener('fetch', e => {

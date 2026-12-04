@@ -2,7 +2,29 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
 const linkSeguro = u => /^https?:\/\//i.test(u || '') ? u : '#';
-let CUR, SEQ, ACV, ULTIMO_PLANO, ULTIMO_ROTEIRO;
+let CUR, SEQ, ACV, DIV, ULTIMO_PLANO, ULTIMO_ROTEIRO;
+
+// ---------------- relações étnico-raciais: selos e busca por tema (espelha gerador.py)
+const SELO = {afro: ['✊🏾', 'Afro-brasileira e africana', 'afro'], indigena: ['🪶', 'Indígena', 'ind'], diversidade: ['🌈', 'Diversidade', 'div']};
+const selos = h => arr(h.destaques).map(d => SELO[d] ? `<span class="chip ${SELO[d][2]}" title="${esc(SELO[d][1])}">${SELO[d][0]} ${esc(SELO[d][1])}</span>` : '').join('');
+const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const VAZIAS = new Set('para pelo pela com sem que como mais entre sobre seus suas minha'.split(' '));
+const raizes = t => new Set(semAcento(t).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !VAZIAS.has(w)).map(w => w.slice(0, 5)));
+const GATILHOS = {
+  afro: ['afro', 'africa', 'negr', 'quilomb', 'escrav', 'racis', 'antirracis', 'capoeira', 'samba', 'jongo', 'maracatu', 'orixa', 'griot',
+         'diaspora', 'consciencia negra', 'zumbi', 'dandara', 'abolic', 'crespo', 'black', 'etnico', 'racia'],
+  indigena: ['indigen', 'indio', 'originari', 'aldeia', 'guarani', 'tupi', 'yanomami', 'terena', 'kaingang', 'pankararu', 'xavante',
+             'pataxo', 'krenak', 'munduruku', 'grafismo', 'etnico', 'racia'],
+  diversidade: ['diversidade', 'identidade', 'preconceito', 'discrimina', 'antirracis', 'etnico', 'racia'],
+};
+const destaquesDoTema = t => { const x = semAcento(t); return Object.keys(GATILHOS).filter(k => GATILHOS[k].some(g => x.includes(g))); };
+function relevancia(h, tema) {
+  if (!tema) return 0;
+  const rt = raizes(tema), rh = raizes(h.texto); let n = 0; rt.forEach(r => rh.has(r) && n++);
+  const dt = destaquesDoTema(tema), dh = arr(h.destaques);
+  if (dt.some(d => dh.includes(d))) n += dt.some(d => d !== 'diversidade' && dh.includes(d)) ? 3 : 1.5;
+  return n;
+}
 
 async function api(url, corpo) {
   const r = await fetch(url, corpo ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corpo)} : {});
@@ -30,14 +52,24 @@ function atualizarForm() {
   atualizarHabs();
 }
 function atualizarHabs() {
-  const seg = $('#seg').value, comp = $('#comp').value, ano = $('#ano').value;
+  const seg = $('#seg').value, comp = $('#comp').value, ano = $('#ano').value, tema = $('#tema').value;
+  const marcadas = new Set([...document.querySelectorAll('#habs input:checked')].map(i => i.value));
   let hs = CUR.habilidades.filter(h => h.seg === seg && h.comp === comp);
   const doAno = hs.filter(h => !h.anos || h.anos.includes(ano));
   hs = doAno.length ? doAno : hs;
-  $('#habs').innerHTML = hs.length ? hs.map(h => `<label style="font-weight:400;display:flex;gap:8px;align-items:flex-start">
-      <input type="checkbox" value="${esc(h.codigo)}" style="width:auto;margin-top:5px"><span><b>${esc(h.codigo)}</b> ${esc(h.texto)}</span></label>`).join('')
-    : '<p class="aviso">Ainda não temos habilidades deste ano no banco. A IA vai sugerir pelo tema; confira os códigos na BNCC.</p>';
+  const total = hs.length, busca = semAcento($('#habs-busca').value.trim());
+  if ($('#habs-erer').checked) hs = hs.filter(h => arr(h.destaques).length);
+  if (busca) hs = hs.filter(h => marcadas.has(h.codigo) || semAcento(h.codigo + ' ' + h.texto).includes(busca));
+  // marcadas primeiro, depois as mais ligadas ao tema; o resto na ordem da BNCC
+  hs = hs.map((h, i) => [h, i]).sort((a, b) => (marcadas.has(b[0].codigo) - marcadas.has(a[0].codigo))
+    || (relevancia(b[0], tema) - relevancia(a[0], tema)) || (a[1] - b[1])).map(x => x[0]);
+  const nErer = doAno.filter(h => arr(h.destaques).length).length;
+  $('#habs-info').textContent = `${hs.length} de ${total} habilidades de ${comp} (${ano})` + (nErer ? ` • ${nErer} sobre relações étnico-raciais` : '') + (tema ? ' • as mais ligadas ao tema aparecem primeiro' : '');
+  $('#habs').innerHTML = hs.length ? hs.map(h => `<label class="${arr(h.destaques).length ? 'hab-erer' : ''}" style="font-weight:400;display:flex;gap:8px;align-items:flex-start;padding:4px">
+      <input type="checkbox" value="${esc(h.codigo)}" ${marcadas.has(h.codigo) ? 'checked' : ''} style="width:auto;margin-top:5px"><span><b>${esc(h.codigo)}</b> ${esc(h.texto)} ${selos(h)}</span></label>`).join('')
+    : `<p class="aviso">${$('#habs-erer').checked ? 'Este componente não tem, neste ano, habilidade da BNCC que cite o tema. Desmarque o filtro e traga o tema pelos exemplos, autores e materiais (Leis 10.639 e 11.645), ou veja a aba ✊🏾🪶 Afro e indígena.' : 'Nenhuma habilidade encontrada com essa busca.'}</p>`;
 }
+let _tHabs; const atualizarHabsDepois = () => { clearTimeout(_tHabs); _tHabs = setTimeout(atualizarHabs, 250); };
 
 function renderPlano(p, alvo, opcoes = {}) {
   const textoHab = c => (CUR.habilidades.find(h => h.codigo === c) || {}).texto || '';
@@ -57,7 +89,7 @@ function renderPlano(p, alvo, opcoes = {}) {
       ${p.jogo ? `<a class="btn peq" href="${esc(p.jogo)}">🎮 Jogo da sequência</a>` : ''}
     </div>
     <h3>Habilidades (BNCC)</h3>
-    <ul>${habs.map(h => `<li><b>${esc(h.codigo)}</b> ${esc(h.texto)}</li>`).join('')}</ul>
+    <ul>${habs.map(h => `<li><b>${esc(h.codigo)}</b> ${esc(h.texto)} ${selos(CUR.habilidades.find(x => x.codigo === h.codigo) || {})}</li>`).join('')}</ul>
     <p>${arr(p.saberes).map(s => `<span class="chip az">${esc(s)}</span>`).join('')}${arr(p.ods).map(o => `<span class="chip vd">ODS ${esc(o)}</span>`).join('')}</p>
     ${arr(p.objetivos).length ? `<h3>Objetivos</h3><ul>${arr(p.objetivos).map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
     <h3>Aula a aula</h3>
@@ -114,19 +146,24 @@ $('#f-plano').onsubmit = async e => {
 };
 
 // ---------------- sequências prontas
-function renderProntas() {
-  const f = ($('#filtro').value || '').toLowerCase();
-  const itens = SEQ.filter(s => !f || [s.titulo, s.ano, s.comp, s.resumo].join(' ').toLowerCase().includes(f));
-  $('#lista-prontas').innerHTML = itens.map(s => `<button class="cartao" data-id="${esc(s.id)}" style="text-align:left;cursor:pointer;font:inherit;color:inherit">
-    <span class="chip">${esc(s.ano)}</span><span class="chip az">${esc(s.comp)}</span><h3>${esc(s.titulo)}</h3><p>${esc(s.resumo)}</p><b>${s.aulas} aulas →</b></button>`).join('')
-    || '<p>Nada encontrado. Que tal criar com a IA na aba "Criar plano"?</p>';
-  $('#lista-prontas').querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+const cartaoSeq = s => `<button class="cartao" data-id="${esc(s.id)}" style="text-align:left;cursor:pointer;font:inherit;color:inherit">
+    <span class="chip">${esc(s.ano)}</span><span class="chip az">${esc(s.comp)}</span>${selos(s)}<h3>${esc(s.titulo)}</h3><p>${esc(s.resumo)}</p><b>${s.aulas} aulas →</b></button>`;
+function ligarSeqs(lista, alvo) {
+  lista.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
     const s = SEQ.find(x => x.id === b.dataset.id);
-    renderPlano({...s, tema: s.titulo, ciclo: ''}, $('#pronta-aberta')); barraReacao($('#pronta-aberta'), 'Sequências prontas');
-    $('#pronta-aberta').scrollIntoView({behavior:'smooth'});
+    renderPlano({...s, tema: s.titulo, ciclo: ''}, alvo); barraReacao(alvo, 'Sequências prontas');
+    alvo.scrollIntoView({behavior:'smooth'});
   });
 }
+function renderProntas() {
+  const f = semAcento($('#filtro').value || ''), so = $('#filtro-erer').getAttribute('aria-pressed') === 'true';
+  const itens = SEQ.filter(s => (!so || arr(s.destaques).length) && (!f || semAcento([s.titulo, s.ano, s.comp, s.resumo].join(' ')).includes(f)))
+    .sort((a, b) => !!arr(b.destaques).length - !!arr(a.destaques).length);
+  $('#lista-prontas').innerHTML = itens.map(cartaoSeq).join('') || '<p>Nada encontrado. Que tal criar com a IA na aba "Criar plano"?</p>';
+  ligarSeqs($('#lista-prontas'), $('#pronta-aberta'));
+}
 $('#filtro').oninput = renderProntas;
+$('#filtro-erer').onclick = e => { const b = e.currentTarget; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); renderProntas(); };
 
 // ---------------- guia
 const PASSOS = [
@@ -204,9 +241,56 @@ function renderAcervo() {
   $('#acervo-lista').innerHTML = `<p class="aviso">${esc(ACV.aviso)}</p>
     <div class="grade"><div class="cartao"><h3>Documentos oficiais</h3>${lista(ACV.oficiais)}</div>
     <div class="cartao"><h3>♿ Acessibilidade e DUA</h3>${lista(ACV.acessibilidade)}</div>
+    ${arr(ACV.relacoes_etnico_raciais).length ? `<div class="cartao"><h3>✊🏾🪶 Relações étnico-raciais e povos indígenas</h3>${lista(ACV.relacoes_etnico_raciais)}<button class="btn peq" onclick="abrir('diversidade')">Ver livros, cuidados e datas →</button></div>` : ''}
     ${Object.entries(ACV.por_componente).map(([c, fs]) => `<div class="cartao"><h3>${esc(c)}</h3>${lista(fs)}</div>`).join('')}</div>
     <h3 style="margin-top:24px">🧠 Educadores e obras de referência</h3>
     <div class="grade">${ACV.educadores.map(e => `<div class="cartao"><h4 style="margin:0">${esc(e.nome)}</h4><i>${esc(e.obra)}</i><p>${esc(e.ideia)}</p><p><b>Na sala:</b> ${esc(e.uso)}</p></div>`).join('')}</div>`;
+}
+
+// ---------------- aba Afro e indígena
+const FOCO_DIV = {'Todas': null, '✊🏾 Afro': 'afro', '🪶 Indígena': 'indigena', '🌈 Diversidade': 'diversidade'};
+function renderDivHabs() {
+  const seg = $('#div-seg').value, ano = $('#div-ano').value;
+  const g = document.querySelector('[data-chips="div-foco"]'), foco = FOCO_DIV[valoresChips(g)[0] || 'Todas'];
+  const hs = CUR.habilidades.filter(h => h.seg === seg && arr(h.anos).includes(ano) && arr(h.destaques).length && (!foco || h.destaques.includes(foco)));
+  const porComp = {}; hs.forEach(h => (porComp[h.comp] = porComp[h.comp] || []).push(h));
+  $('#div-lista-habs').innerHTML = Object.keys(porComp).length ? Object.entries(porComp).map(([c, l]) => `<h4 style="margin:14px 0 4px">${esc(c)} <small>(${l.length})</small></h4>
+    <ul style="margin:0">${l.map(h => `<li><b>${esc(h.codigo)}</b> ${esc(h.texto)} ${selos(h)}</li>`).join('')}</ul>`).join('')
+    : '<p>Nenhuma habilidade da BNCC cita o tema neste ano com esse filtro. Use as de identidade e diversidade (🌈) ou traga o tema pelos autores, exemplos e materiais.</p>';
+}
+const faixaServe = (faixa, seg, ano) => {
+  if (seg === 'EI') return faixa.includes('EI');
+  const n = parseInt(ano), nums = [...faixa.matchAll(/(\d)º/g)].map(m => +m[1]);
+  if (!nums.length) return false;
+  return faixa.includes(' ao ') ? nums[0] <= n && n <= nums[nums.length - 1] : nums.includes(n);
+};
+function renderDivLivros() {
+  const seg = $('#div-seg').value, ano = $('#div-ano').value;
+  const ls = DIV.literatura.map(l => ({...l, serve: faixaServe(l.faixa, seg, ano)})).sort((a, b) => b.serve - a.serve);
+  $('#div-lista-livros').innerHTML = `<p style="color:var(--suave);margin-top:0">Em destaque, os indicados para ${esc(ano)}. Leia o livro inteiro antes de levar para a turma.</p>
+    <ul>${ls.map(l => `<li style="${l.serve ? '' : 'opacity:.6'}"><b>${esc(l.titulo)}</b>, ${esc(l.autor)} <span class="chip">${esc(l.faixa)}</span> <small>${esc(l.tema)}</small></li>`).join('')}</ul>`;
+}
+function renderDiversidade() {
+  $('#div-chamada').textContent = DIV.chamada;
+  $('#div-aviso').textContent = DIV.aviso;
+  $('#div-seg').innerHTML = Object.entries(CUR.segmentos).map(([k, v]) => `<option value="${esc(k)}">${esc(v.nome)}</option>`).join('');
+  const t = turmaPadrao(); $('#div-seg').value = t.seg;
+  const enche = () => { preencherSelect($('#div-ano'), CUR.segmentos[$('#div-seg').value].anos); };
+  enche(); if ([...$('#div-ano').options].some(o => o.value === t.ano)) $('#div-ano').value = t.ano;
+  const g = document.querySelector('[data-chips="div-foco"]');
+  g.innerHTML = Object.keys(FOCO_DIV).map((k, i) => `<button type="button" class="chipbtn" aria-pressed="${i === 0}" data-v="${esc(k)}">${esc(k)}</button>`).join('');
+  ligarChips(g.parentElement); g.addEventListener('click', renderDivHabs);
+  $('#div-seg').onchange = () => { enche(); renderDivHabs(); renderDivLivros(); };
+  $('#div-ano').onchange = () => { renderDivHabs(); renderDivLivros(); };
+  renderDivHabs(); renderDivLivros();
+  $('#div-lista-seqs').innerHTML = SEQ.filter(s => arr(s.destaques).length).map(cartaoSeq).join('');
+  ligarSeqs($('#div-lista-seqs'), $('#div-seq-aberta'));
+  $('#div-lista-cuidados').innerHTML = DIV.cuidados.map(c => `<div class="cartao cuidado"><p style="margin-top:0"><span class="ev">✗ Evite:</span> ${esc(c.evite)}</p><p style="margin-bottom:0"><span class="fz">✓ Faça:</span> ${esc(c.faca)}</p></div>`).join('');
+  $('#div-calendario').innerHTML = `<ul style="padding-left:18px">${DIV.calendario.map(d => `<li><b>${esc(d.data)}</b> ${esc(d.nome)}<br><small>${esc(d.ideia)}</small></li>`).join('')}</ul>`;
+  $('#div-leis').innerHTML = `<ul style="padding-left:18px">${DIV.leis.map(l => `<li>${l.url ? `<a href="${esc(linkSeguro(l.url))}" target="_blank" rel="noopener"><b>${esc(l.nome)}</b></a>` : `<b>${esc(l.nome)}</b>`}: ${esc(l.texto)}</li>`).join('')}</ul>`;
+  $('#div-fontes').innerHTML = `<ul style="padding-left:18px">${DIV.fontes.map(f => `<li><a href="${esc(linkSeguro(f.url))}" target="_blank" rel="noopener">${esc(f.nome)}</a> <small>(${esc(f.tipo)})</small></li>`).join('')}</ul>`;
+  $('#div-ferr').onclick = () => { abrir('rapido'); abrirFerramenta(FERR.find(f => f.tipo === 'diversidade')); };
+  document.querySelectorAll('#diversidade [data-ir]').forEach(b => b.onclick = () => document.getElementById(b.dataset.ir).scrollIntoView({behavior: 'smooth'}));
 }
 
 // ---------------- meus planos
@@ -263,13 +347,15 @@ function ligarChips(raiz) {
 const valoresChips = g => [...(g.matches('[data-chips]') ? g : g.querySelector('[data-chips]')).querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.v);
 const temasDe = comp => (CUR.temas || {})[comp] || [];
 function temaChips() {
-  $('#tema-chips').innerHTML = temasDe($('#comp').value).map(t => `<button type="button" class="chipbtn" data-t="${esc(t)}">${esc(t)}</button>`).join('');
-  $('#tema-chips').onclick = e => { const b = e.target.closest('[data-t]'); if (b) $('#tema').value = b.dataset.t; };
+  const ic = t => { const d = destaquesDoTema(t); return d.includes('indigena') && !d.includes('afro') ? '🪶 ' : d.includes('afro') ? '✊🏾 ' : ''; };
+  $('#tema-chips').innerHTML = temasDe($('#comp').value).map(t => `<button type="button" class="chipbtn" data-t="${esc(t)}">${ic(t)}${esc(t)}</button>`).join('');
+  $('#tema-chips').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { $('#tema').value = b.dataset.t; atualizarHabs(); } };
 }
 
 // ================= ferramentas de 1 clique
 const FERR = [
   {tipo: 'aula', ic: '⏰', t: 'Aula de amanhã', d: 'Uma aula completa, pronta para aplicar.', campos: ['tema']},
+  {tipo: 'diversidade', ic: '✊🏾', t: 'Aula afro e indígena', d: 'História e cultura afro-brasileira, africana e indígena (Leis 10.639 e 11.645).', campos: ['foco', 'tema_erer']},
   {tipo: 'atividade', ic: '📝', t: 'Atividade para imprimir', d: 'Mesma atividade em 3 níveis (DUA).', campos: ['tema']},
   {tipo: 'inclusao', ic: '♿', t: 'Adaptar para inclusão', d: 'TEA, TDAH, DI, baixa visão, surdez...', campos: ['necessidade', 'tema']},
   {tipo: 'prova', ic: '✅', t: 'Prova + rubrica', d: 'Questões, rubrica e versão acessível.', campos: ['tema', 'questoes']},
@@ -295,6 +381,12 @@ function abrirFerramenta(f) {
     <button type="button" class="btn peq" onclick="abrirTurma()">trocar turma</button></p>`;
   if (f.campos.includes('necessidade')) html += `<label>Necessidade</label>${chips('necessidade', CUR.necessidades, false, [(t.nec || [])[0] || CUR.necessidades[0]])}`;
   if (f.campos.includes('tema')) html += `<label>Tema</label>${chips('tema', temasDe(t.comp), false, [temasDe(t.comp)[0]])}`;
+  if (f.campos.includes('foco')) html += `<label>Foco</label>${chips('foco', ['As duas', 'Africana e afro-brasileira', 'Indígena'], false, ['As duas'])}`;
+  if (f.campos.includes('tema_erer')) {
+    const ts = temasDe(t.comp).filter(x => destaquesDoTema(x).length);
+    html += `<label>Tema</label>${chips('tema', ts.length ? ts : temasDe(t.comp), false, [])}
+      <label for="fx-tema">ou escreva o seu</label><input id="fx-tema" placeholder="Ex.: capoeira, Guarani do Jaraguá, Carolina Maria de Jesus">`;
+  }
   if (f.campos.includes('questoes')) html += `<label>Quantas questões</label>${chips('questoes', ['3', '5', '8', '10'], false, ['5'])}`;
   if (f.campos.includes('publico')) html += `<label>Para quem</label>${chips('publico', ['pequenos', 'grandes'], false, [t.seg === 'EI' || ['1º ano', '2º ano'].includes(t.ano) ? 'pequenos' : 'grandes'])}`;
   if (f.campos.includes('tipo_recado')) html += `<label>Tipo de recado</label>${chips('tipo_recado', ['Reunião de pais', 'Passeio / saída pedagógica', 'Pedido de material', 'Elogio', 'Comportamento', 'Tarefa de casa', 'Festa / evento'], false, ['Reunião de pais'])}`;
@@ -313,7 +405,7 @@ const um = nome => { const g = document.querySelector(`#f-ferr [data-chips="${no
 async function rodarFerramenta(f, aspectos) {
   const t = turmaPadrao(), res = $('#ferr-res');
   res.innerHTML = '<div class="cartao"><span class="carregando"></span> Preparando...</div>';
-  const tema = um('tema');
+  const tema = ($('#fx-tema')?.value || '').trim() || um('tema');
   try {
     if (f.tipo === 'aula') {
       const p = await api('/api/plano', {seg: t.seg, ano: t.ano, comp: t.comp, tema, aulas: 1, minutos: 50, obs: (t.nec || []).length ? 'Estudantes com: ' + t.nec.join(', ') : ''});
@@ -322,7 +414,7 @@ async function rodarFerramenta(f, aspectos) {
       $('#v-tema').value = tema; $('#v-ano').value = t.ano; $('#v-comp').value = t.comp; $('#v-publico').value = um('publico') || 'grandes';
       res.innerHTML = ''; abrir('video'); $('#f-video').requestSubmit();
     } else {
-      const params = {tema, necessidade: um('necessidade'), questoes: um('questoes'), tipo_recado: um('tipo_recado'),
+      const params = {tema, foco: um('foco'), necessidade: um('necessidade'), questoes: um('questoes'), tipo_recado: um('tipo_recado'),
         data: $('#fx-data')?.value ? $('#fx-data').value.split('-').reverse().join('/') : '', hora: $('#fx-hora')?.value || '', aspectos: {}};
       (aspectos || []).forEach(([k]) => { const v = um('asp-' + k); if (v) params.aspectos[k] = v; });
       renderBlocos(await api('/api/ferramenta', {tipo: f.tipo, turma: {seg: t.seg, ano: t.ano, comp: t.comp}, params}), res, $('#fx-nome')?.value || '');
@@ -502,15 +594,16 @@ async function renderResultados() {
 
 // ---------------- início
 (async () => {
-  [CUR, SEQ, ACV] = await Promise.all([api('/api/curriculo'), api('/api/sequencias'), api('/api/acervo')]);
+  [CUR, SEQ, ACV, DIV] = await Promise.all([api('/api/curriculo'), api('/api/sequencias'), api('/api/acervo'), api('/api/diversidade')]);
   api('/api/info').then(i => { $('#status-ia').textContent = i.ia_ativa ? '🤖 ' + i.ia : '📄 modo modelo (sem IA)'; });
   $('#seg').innerHTML = Object.entries(CUR.segmentos).map(([k, v]) => `<option value="${esc(k)}">${esc(v.nome)}</option>`).join('');
   $('#seg').value = 'AI';
   $('#seg').onchange = atualizarForm; $('#comp').onchange = atualizarHabs; $('#ano').onchange = atualizarHabs;
+  $('#habs-busca').oninput = atualizarHabsDepois; $('#habs-erer').onchange = atualizarHabs; $('#tema').addEventListener('input', atualizarHabsDepois);
   atualizarForm();
   $('#saberes').innerHTML = CUR.matriz_de_saberes.map(s => `<label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" value="${esc(s.saber)}" style="width:auto">${s.icone} ${esc(s.saber)}</label>`).join('');
   preencherSelect($('#ods'), CUR.ods);
-  renderProntas(); renderGuia(); renderAcervo(); renderMeus(); renderFerramentas();
+  renderProntas(); renderGuia(); renderAcervo(); renderMeus(); renderFerramentas(); renderDiversidade();
   $('#comp').addEventListener('change', temaChips); temaChips(); resumoTurma(); aplicarTurmaNoForm();
   VIDEOS = await api('/api/videoaulas'); renderVideoteca(); renderOffline(); marcarRede();
   if (!TURMA) setTimeout(abrirTurma, 400);

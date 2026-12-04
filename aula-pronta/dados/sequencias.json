@@ -1,130 +1,1189 @@
 [
-  {
-    "id": "fracoes-pizza-5",
-    "titulo": "Frações na cozinha: dividir para entender",
-    "seg": "AI", "ano": "5º ano", "comp": "Matemática",
-    "habilidades": ["EF05MA03"], "saberes": ["Resolução de Problemas", "Comunicação"], "ods": ["2 Fome zero"],
-    "aulas": 4,
-    "resumo": "Partindo de uma receita e de 'pizzas' de papel, a turma representa frações como parte do todo e como divisão, chegando à reta numérica.",
-    "etapas": [
-      {"aula": 1, "titulo": "Quem divide a pizza?", "objetivo": "Levantar o que a turma já sabe sobre metade, terço e quarto.",
-       "atividades": ["Roda de conversa: quando dividimos algo em casa?", "Problema: 3 pizzas para 4 amigos. Quanto cada um come? Grupos registram do seu jeito (desenho, número, palavras).", "Socialização dos registros na lousa, sem dizer qual está certo ainda."],
-       "recursos": ["Círculos de papel (pizzas)", "Tesoura sem ponta", "Cartolina"]},
-      {"aula": 2, "titulo": "Fração é divisão", "objetivo": "Associar a/b ao resultado de a ÷ b.",
-       "atividades": ["Retomar o problema: 3 ÷ 4 = 3/4 de pizza para cada um.", "Material concreto: cortar e redistribuir pedaços.", "Tabela coletiva: situação | divisão | fração | desenho."],
-       "recursos": ["Pizzas de papel", "Tabela impressa em letra ampliada"]},
-      {"aula": 3, "titulo": "Maiores que um inteiro", "objetivo": "Representar frações maiores que a unidade.",
-       "atividades": ["Receita: 5/2 xícaras de farinha. Quantas xícaras inteiras?", "Jogo 'Caça-frações' do site em duplas.", "Registro no caderno com desenho e número misto."],
-       "recursos": ["Copos medidores ou copos descartáveis", "Jogo Caça-frações (seção Jogos)"]},
-      {"aula": 4, "titulo": "Frações na reta", "objetivo": "Localizar frações na reta numérica.",
-       "atividades": ["Varal da reta numérica no chão da sala (barbante e prendedores).", "Cada grupo pendura suas fichas de fração e justifica.", "Autoavaliação com carinhas: entendi / mais ou menos / preciso de ajuda."],
-       "recursos": ["Barbante", "Prendedores", "Fichas com frações"]}
+ {
+  "id": "fracoes-pizza-5",
+  "titulo": "Frações na cozinha: dividir para entender",
+  "seg": "AI",
+  "ano": "5º ano",
+  "comp": "Matemática",
+  "habilidades": [
+   "EF05MA03"
+  ],
+  "saberes": [
+   "Resolução de Problemas",
+   "Comunicação"
+  ],
+  "ods": [
+   "2 Fome zero"
+  ],
+  "aulas": 4,
+  "resumo": "Partindo de uma receita e de 'pizzas' de papel, a turma representa frações como parte do todo e como divisão, chegando à reta numérica.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "Quem divide a pizza?",
+    "objetivo": "Levantar o que a turma já sabe sobre metade, terço e quarto.",
+    "atividades": [
+     "Roda de conversa: quando dividimos algo em casa?",
+     "Problema: 3 pizzas para 4 amigos. Quanto cada um come? Grupos registram do seu jeito (desenho, número, palavras).",
+     "Socialização dos registros na lousa, sem dizer qual está certo ainda."
     ],
-    "dua": {
-      "engajamento": "Problema real (dividir comida), escolha do jeito de registrar, trabalho em grupo com papéis.",
-      "representacao": "Concreto (papel), pictórico (desenho), simbólico (número) e corporal (reta no chão). Fichas com cor por denominador.",
-      "acao_expressao": "Responder desenhando, falando, escrevendo ou montando com peças."
-    },
-    "acessibilidade": ["Peças com relevo/textura diferente para estudantes com baixa visão", "Fichas com pictogramas ARASAAC", "Instruções em passos curtos numerados", "Reta no chão permite participação corporal"],
-    "avaliacao": "Registro dos grupos (aula 1 vs. aula 4), participação no varal e autoavaliação.",
-    "fontes": ["Jo Boaler - Mentalidades Matemáticas", "PhET - Construtor de frações: https://phet.colorado.edu/pt_BR/"],
-    "jogo": "jogos/cacafracoes.html"
-  },
-  {
-    "id": "silabas-alfabetizacao-1",
-    "titulo": "Meu nome, nossas palavras",
-    "seg": "AI", "ano": "1º ano", "comp": "Língua Portuguesa",
-    "habilidades": ["EF01LP02"], "saberes": ["Comunicação", "Autoconhecimento e Autocuidado"], "ods": ["4 Educação de qualidade"],
-    "aulas": 5,
-    "resumo": "Do nome próprio para o sistema de escrita: crachás, lista de nomes da turma, análise de sílabas e escrita de uma lista com destinatário real.",
-    "etapas": [
-      {"aula": 1, "titulo": "A história do meu nome", "objetivo": "Valorizar o nome e reconhecer suas letras.", "atividades": ["Conversa: quem escolheu seu nome? (tarefa para casa com a família)", "Crachás com o nome: encontrar o seu entre todos.", "Sondagem rápida de escrita (4 palavras do mesmo campo semântico)."], "recursos": ["Crachás", "Folha de sondagem"]},
-      {"aula": 2, "titulo": "Lista da turma", "objetivo": "Comparar nomes: começo, fim, tamanho.", "atividades": ["Lista coletiva em ordem alfabética.", "Quem começa igual? Quem termina igual?", "Contar letras e bater palmas nas sílabas."], "recursos": ["Cartaz", "Alfabeto móvel"]},
-      {"aula": 3, "titulo": "Sílabas que viram palavras", "objetivo": "Formar palavras com sílabas dos nomes.", "atividades": ["Recortar sílabas dos nomes e formar novas palavras (MA + LU = MALU?).", "Jogo 'Sílabas mágicas' do site, com áudio.", "Agrupamentos produtivos conforme a sondagem."], "recursos": ["Fichas de sílabas", "Jogo Sílabas mágicas"]},
-      {"aula": 4, "titulo": "Escrever para alguém", "objetivo": "Escrever lista com propósito real.", "atividades": ["Lista de brincadeiras preferidas para enviar à turma do outro período.", "Duplas: um dita, o outro escreve, depois trocam.", "Revisão coletiva com o alfabeto móvel."], "recursos": ["Papel pautado largo", "Alfabeto móvel"]},
-      {"aula": 5, "titulo": "Entrega e celebração", "objetivo": "Ler o que escreveu e compartilhar.", "atividades": ["Leitura da lista em voz alta para a outra turma (ou vídeo curto).", "Mural com fotos e nomes.", "Nova sondagem para comparar avanços."], "recursos": ["Mural", "Celular para gravar (opcional)"]}
+    "recursos": [
+     "Círculos de papel (pizzas)",
+     "Tesoura sem ponta",
+     "Cartolina"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Fração é divisão",
+    "objetivo": "Associar a/b ao resultado de a ÷ b.",
+    "atividades": [
+     "Retomar o problema: 3 ÷ 4 = 3/4 de pizza para cada um.",
+     "Material concreto: cortar e redistribuir pedaços.",
+     "Tabela coletiva: situação | divisão | fração | desenho."
     ],
-    "dua": {"engajamento": "O próprio nome como ponto de partida e destinatário real.", "representacao": "Letra bastão grande, alfabeto móvel, áudio das sílabas, gestos (palmas).", "acao_expressao": "Escrever, montar com fichas, ditar ao colega, gravar em áudio."},
-    "acessibilidade": ["Crachás com foto para quem ainda não reconhece o nome", "Alfabeto móvel tátil", "Áudio das palavras no jogo", "Sinal de Libras do nome (nome-sinal) para estudantes surdos"],
-    "avaliacao": "Comparação da sondagem inicial e final (hipóteses de escrita) e observação nos agrupamentos.",
-    "fontes": ["Magda Soares - Alfaletrar", "Emilia Ferreiro e Ana Teberosky - Psicogênese da Língua Escrita"],
-    "jogo": "jogos/silabas.html"
-  },
-  {
-    "id": "ciclo-agua-5",
-    "titulo": "Sem árvore, sem água? O ciclo da água na nossa cidade",
-    "seg": "AI", "ano": "5º ano", "comp": "Ciências",
-    "habilidades": ["EF05CI03"], "saberes": ["Pensamento Científico, Crítico e Criatividade", "Responsabilidade e Participação"], "ods": ["6 Água potável e saneamento", "13 Ação climática", "15 Vida terrestre"],
-    "aulas": 4,
-    "resumo": "Experimento do terrário e comparação de solo com e sem cobertura vegetal para argumentar sobre a importância das árvores no ciclo da água e nos mananciais de SP.",
-    "etapas": [
-      {"aula": 1, "titulo": "De onde vem a água da torneira?", "objetivo": "Levantar hipóteses.", "atividades": ["Pergunta disparadora + mapa dos mananciais (Cantareira, Guarapiranga).", "Desenho do caminho da água, individual."], "recursos": ["Mapa (GeoSampa ou IBGE Educa)"]},
-      {"aula": 2, "titulo": "Montando o terrário", "objetivo": "Observar evaporação e condensação.", "atividades": ["Terrário em garrafa PET com terra, plantas e água.", "Diário de observação com desenho a cada dia."], "recursos": ["Garrafa PET", "Terra", "Mudas"]},
-      {"aula": 3, "titulo": "Solo nu x solo com plantas", "objetivo": "Comparar erosão e escoamento.", "atividades": ["Duas bandejas inclinadas: uma com grama, outra só com terra. Regar igual e comparar a água que sai.", "Tabela de resultados."], "recursos": ["Bandejas", "Regador", "Copos transparentes"]},
-      {"aula": 4, "titulo": "Argumentar e agir", "objetivo": "Selecionar argumentos.", "atividades": ["Carta para a subprefeitura ou para a direção pedindo plantio de árvores, com 3 argumentos do experimento.", "Vídeo curto da turma explicando o experimento (gerador de vídeo do site)."], "recursos": ["Modelo de carta"]}
+    "recursos": [
+     "Pizzas de papel",
+     "Tabela impressa em letra ampliada"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Maiores que um inteiro",
+    "objetivo": "Representar frações maiores que a unidade.",
+    "atividades": [
+     "Receita: 5/2 xícaras de farinha. Quantas xícaras inteiras?",
+     "Jogo 'Caça-frações' do site em duplas.",
+     "Registro no caderno com desenho e número misto."
     ],
-    "dua": {"engajamento": "Problema da própria cidade e ação concreta (carta).", "representacao": "Experimento, maquete, mapa, vídeo e texto.", "acao_expressao": "Carta, desenho, vídeo ou apresentação oral."},
-    "acessibilidade": ["Descrição oral do que acontece no experimento", "Bandejas na altura da cadeira de rodas", "Tabela com ícones (sol, nuvem, gota)"],
-    "avaliacao": "Diário de observação e qualidade dos argumentos na carta.",
-    "fontes": ["Ciência Hoje das Crianças: https://chc.org.br/", "Sabesp - sistemas produtores (site oficial)"],
-    "jogo": "jogos/cicloagua.html"
-  },
-  {
-    "id": "povos-sp-4",
-    "titulo": "Quem construiu São Paulo? Migrações e a nossa história",
-    "seg": "AI", "ano": "4º ano", "comp": "História",
-    "habilidades": ["EF04HI10"], "saberes": ["Abertura à Diversidade", "Repertório Cultural"], "ods": ["10 Redução das desigualdades"],
-    "aulas": 4,
-    "resumo": "Entrevistas com familiares, fotografias históricas e mapa das origens da turma para entender os fluxos populacionais (indígenas, africanos, europeus, asiáticos, nordestinos, bolivianos, haitianos...).",
-    "etapas": [
-      {"aula": 1, "titulo": "De onde viemos?", "objetivo": "Mapear origens das famílias.", "atividades": ["Roteiro de entrevista para casa.", "Mapa coletivo com barbantes ligando lugares de origem a SP."], "recursos": ["Mapa do Brasil e mundi", "Barbante"]},
-      {"aula": 2, "titulo": "Fotos que contam", "objetivo": "Ler imagens históricas.", "atividades": ["Análise de fotos da Brasiliana Fotográfica: quem, quando, onde, o que fazem.", "Comparar com fotos atuais do bairro."], "recursos": ["Brasiliana Fotográfica"]},
-      {"aula": 3, "titulo": "Contribuições", "objetivo": "Reconhecer contribuições culturais.", "atividades": ["Estações: comida, palavras, música, festas. Cada estação com objeto ou áudio.", "Linha do tempo das chegadas."], "recursos": ["Objetos e áudios trazidos pela turma"]},
-      {"aula": 4, "titulo": "Museu da turma", "objetivo": "Comunicar o que aprendeu.", "atividades": ["Exposição com as entrevistas, fotos e objetos.", "Visitantes de outras turmas."], "recursos": ["Mural"]}
+    "recursos": [
+     "Copos medidores ou copos descartáveis",
+     "Jogo Caça-frações (seção Jogos)"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Frações na reta",
+    "objetivo": "Localizar frações na reta numérica.",
+    "atividades": [
+     "Varal da reta numérica no chão da sala (barbante e prendedores).",
+     "Cada grupo pendura suas fichas de fração e justifica.",
+     "Autoavaliação com carinhas: entendi / mais ou menos / preciso de ajuda."
     ],
-    "dua": {"engajamento": "A história da própria família.", "representacao": "Fotos, objetos, áudios, mapa.", "acao_expressao": "Entrevista, desenho, fala, objeto, texto."},
-    "acessibilidade": ["Audiodescrição das fotos feita pela turma", "Entrevista pode ser em áudio", "Cuidado com estudantes sem contato com a família: ofereça entrevista com alguém da escola"],
-    "avaliacao": "Entrevista realizada, participação nas estações e explicação no museu.",
-    "fontes": ["Brasiliana Fotográfica: https://brasilianafotografica.bn.gov.br/", "Museu da Imigração do Estado de SP", "Kabengele Munanga - Superando o Racismo na Escola"],
-    "jogo": ""
+    "recursos": [
+     "Barbante",
+     "Prendedores",
+     "Fichas com frações"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Problema real (dividir comida), escolha do jeito de registrar, trabalho em grupo com papéis.",
+   "representacao": "Concreto (papel), pictórico (desenho), simbólico (número) e corporal (reta no chão). Fichas com cor por denominador.",
+   "acao_expressao": "Responder desenhando, falando, escrevendo ou montando com peças."
   },
-  {
-    "id": "celula-6",
+  "acessibilidade": [
+   "Peças com relevo/textura diferente para estudantes com baixa visão",
+   "Fichas com pictogramas ARASAAC",
+   "Instruções em passos curtos numerados",
+   "Reta no chão permite participação corporal"
+  ],
+  "avaliacao": "Registro dos grupos (aula 1 vs. aula 4), participação no varal e autoavaliação.",
+  "fontes": [
+   "Jo Boaler - Mentalidades Matemáticas",
+   "PhET - Construtor de frações: https://phet.colorado.edu/pt_BR/"
+  ],
+  "jogo": "jogos/cacafracoes.html"
+ },
+ {
+  "id": "silabas-alfabetizacao-1",
+  "titulo": "Meu nome, nossas palavras",
+  "seg": "AI",
+  "ano": "1º ano",
+  "comp": "Língua Portuguesa",
+  "habilidades": [
+   "EF01LP02"
+  ],
+  "saberes": [
+   "Comunicação",
+   "Autoconhecimento e Autocuidado"
+  ],
+  "ods": [
+   "4 Educação de qualidade"
+  ],
+  "aulas": 5,
+  "resumo": "Do nome próprio para o sistema de escrita: crachás, lista de nomes da turma, análise de sílabas e escrita de uma lista com destinatário real.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "A história do meu nome",
+    "objetivo": "Valorizar o nome e reconhecer suas letras.",
+    "atividades": [
+     "Conversa: quem escolheu seu nome? (tarefa para casa com a família)",
+     "Crachás com o nome: encontrar o seu entre todos.",
+     "Sondagem rápida de escrita (4 palavras do mesmo campo semântico)."
+    ],
+    "recursos": [
+     "Crachás",
+     "Folha de sondagem"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Lista da turma",
+    "objetivo": "Comparar nomes: começo, fim, tamanho.",
+    "atividades": [
+     "Lista coletiva em ordem alfabética.",
+     "Quem começa igual? Quem termina igual?",
+     "Contar letras e bater palmas nas sílabas."
+    ],
+    "recursos": [
+     "Cartaz",
+     "Alfabeto móvel"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Sílabas que viram palavras",
+    "objetivo": "Formar palavras com sílabas dos nomes.",
+    "atividades": [
+     "Recortar sílabas dos nomes e formar novas palavras (MA + LU = MALU?).",
+     "Jogo 'Sílabas mágicas' do site, com áudio.",
+     "Agrupamentos produtivos conforme a sondagem."
+    ],
+    "recursos": [
+     "Fichas de sílabas",
+     "Jogo Sílabas mágicas"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Escrever para alguém",
+    "objetivo": "Escrever lista com propósito real.",
+    "atividades": [
+     "Lista de brincadeiras preferidas para enviar à turma do outro período.",
+     "Duplas: um dita, o outro escreve, depois trocam.",
+     "Revisão coletiva com o alfabeto móvel."
+    ],
+    "recursos": [
+     "Papel pautado largo",
+     "Alfabeto móvel"
+    ]
+   },
+   {
+    "aula": 5,
+    "titulo": "Entrega e celebração",
+    "objetivo": "Ler o que escreveu e compartilhar.",
+    "atividades": [
+     "Leitura da lista em voz alta para a outra turma (ou vídeo curto).",
+     "Mural com fotos e nomes.",
+     "Nova sondagem para comparar avanços."
+    ],
+    "recursos": [
+     "Mural",
+     "Celular para gravar (opcional)"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "O próprio nome como ponto de partida e destinatário real.",
+   "representacao": "Letra bastão grande, alfabeto móvel, áudio das sílabas, gestos (palmas).",
+   "acao_expressao": "Escrever, montar com fichas, ditar ao colega, gravar em áudio."
+  },
+  "acessibilidade": [
+   "Crachás com foto para quem ainda não reconhece o nome",
+   "Alfabeto móvel tátil",
+   "Áudio das palavras no jogo",
+   "Sinal de Libras do nome (nome-sinal) para estudantes surdos"
+  ],
+  "avaliacao": "Comparação da sondagem inicial e final (hipóteses de escrita) e observação nos agrupamentos.",
+  "fontes": [
+   "Magda Soares - Alfaletrar",
+   "Emilia Ferreiro e Ana Teberosky - Psicogênese da Língua Escrita"
+  ],
+  "jogo": "jogos/silabas.html"
+ },
+ {
+  "id": "ciclo-agua-5",
+  "titulo": "Sem árvore, sem água? O ciclo da água na nossa cidade",
+  "seg": "AI",
+  "ano": "5º ano",
+  "comp": "Ciências",
+  "habilidades": [
+   "EF05CI03"
+  ],
+  "saberes": [
+   "Pensamento Científico, Crítico e Criatividade",
+   "Responsabilidade e Participação"
+  ],
+  "ods": [
+   "6 Água potável e saneamento",
+   "13 Ação climática",
+   "15 Vida terrestre"
+  ],
+  "aulas": 4,
+  "resumo": "Experimento do terrário e comparação de solo com e sem cobertura vegetal para argumentar sobre a importância das árvores no ciclo da água e nos mananciais de SP.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "De onde vem a água da torneira?",
+    "objetivo": "Levantar hipóteses.",
+    "atividades": [
+     "Pergunta disparadora + mapa dos mananciais (Cantareira, Guarapiranga).",
+     "Desenho do caminho da água, individual."
+    ],
+    "recursos": [
+     "Mapa (GeoSampa ou IBGE Educa)"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Montando o terrário",
+    "objetivo": "Observar evaporação e condensação.",
+    "atividades": [
+     "Terrário em garrafa PET com terra, plantas e água.",
+     "Diário de observação com desenho a cada dia."
+    ],
+    "recursos": [
+     "Garrafa PET",
+     "Terra",
+     "Mudas"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Solo nu x solo com plantas",
+    "objetivo": "Comparar erosão e escoamento.",
+    "atividades": [
+     "Duas bandejas inclinadas: uma com grama, outra só com terra. Regar igual e comparar a água que sai.",
+     "Tabela de resultados."
+    ],
+    "recursos": [
+     "Bandejas",
+     "Regador",
+     "Copos transparentes"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Argumentar e agir",
+    "objetivo": "Selecionar argumentos.",
+    "atividades": [
+     "Carta para a subprefeitura ou para a direção pedindo plantio de árvores, com 3 argumentos do experimento.",
+     "Vídeo curto da turma explicando o experimento (gerador de vídeo do site)."
+    ],
+    "recursos": [
+     "Modelo de carta"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Problema da própria cidade e ação concreta (carta).",
+   "representacao": "Experimento, maquete, mapa, vídeo e texto.",
+   "acao_expressao": "Carta, desenho, vídeo ou apresentação oral."
+  },
+  "acessibilidade": [
+   "Descrição oral do que acontece no experimento",
+   "Bandejas na altura da cadeira de rodas",
+   "Tabela com ícones (sol, nuvem, gota)"
+  ],
+  "avaliacao": "Diário de observação e qualidade dos argumentos na carta.",
+  "fontes": [
+   "Ciência Hoje das Crianças: https://chc.org.br/",
+   "Sabesp - sistemas produtores (site oficial)"
+  ],
+  "jogo": "jogos/cicloagua.html"
+ },
+ {
+  "id": "povos-sp-4",
+  "titulo": "Quem construiu São Paulo? Migrações e a nossa história",
+  "seg": "AI",
+  "ano": "4º ano",
+  "comp": "História",
+  "habilidades": [
+   "EF04HI10"
+  ],
+  "saberes": [
+   "Abertura à Diversidade",
+   "Repertório Cultural"
+  ],
+  "ods": [
+   "10 Redução das desigualdades"
+  ],
+  "aulas": 4,
+  "resumo": "Entrevistas com familiares, fotografias históricas e mapa das origens da turma para entender os fluxos populacionais (indígenas, africanos, europeus, asiáticos, nordestinos, bolivianos, haitianos...).",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "De onde viemos?",
+    "objetivo": "Mapear origens das famílias.",
+    "atividades": [
+     "Roteiro de entrevista para casa.",
+     "Mapa coletivo com barbantes ligando lugares de origem a SP."
+    ],
+    "recursos": [
+     "Mapa do Brasil e mundi",
+     "Barbante"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Fotos que contam",
+    "objetivo": "Ler imagens históricas.",
+    "atividades": [
+     "Análise de fotos da Brasiliana Fotográfica: quem, quando, onde, o que fazem.",
+     "Comparar com fotos atuais do bairro."
+    ],
+    "recursos": [
+     "Brasiliana Fotográfica"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Contribuições",
+    "objetivo": "Reconhecer contribuições culturais.",
+    "atividades": [
+     "Estações: comida, palavras, música, festas. Cada estação com objeto ou áudio.",
+     "Linha do tempo das chegadas."
+    ],
+    "recursos": [
+     "Objetos e áudios trazidos pela turma"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Museu da turma",
+    "objetivo": "Comunicar o que aprendeu.",
+    "atividades": [
+     "Exposição com as entrevistas, fotos e objetos.",
+     "Visitantes de outras turmas."
+    ],
+    "recursos": [
+     "Mural"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "A história da própria família.",
+   "representacao": "Fotos, objetos, áudios, mapa.",
+   "acao_expressao": "Entrevista, desenho, fala, objeto, texto."
+  },
+  "acessibilidade": [
+   "Audiodescrição das fotos feita pela turma",
+   "Entrevista pode ser em áudio",
+   "Cuidado com estudantes sem contato com a família: ofereça entrevista com alguém da escola"
+  ],
+  "avaliacao": "Entrevista realizada, participação nas estações e explicação no museu.",
+  "fontes": [
+   "Brasiliana Fotográfica: https://brasilianafotografica.bn.gov.br/",
+   "Museu da Imigração do Estado de SP",
+   "Kabengele Munanga - Superando o Racismo na Escola"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "celula-6",
+  "titulo": "A célula é uma cidade",
+  "seg": "AF",
+  "ano": "6º ano",
+  "comp": "Ciências",
+  "habilidades": [
+   "EF06CI05"
+  ],
+  "saberes": [
+   "Pensamento Científico, Crítico e Criatividade",
+   "Comunicação"
+  ],
+  "ods": [
+   "3 Saúde e bem-estar"
+  ],
+  "aulas": 4,
+  "resumo": "Analogia célula-cidade, observação ao microscópio (ou imagens) e maquete comestível ou de sucata.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "Do que somos feitos?",
+    "objetivo": "Levantar concepções.",
+    "atividades": [
+     "Zoom em imagem: pele → tecido → célula.",
+     "Hipóteses em post-its."
+    ],
+    "recursos": [
+     "Projetor ou imagens impressas"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Observando",
+    "objetivo": "Observar células reais.",
+    "atividades": [
+     "Lâmina de epiderme de cebola (microscópio ou celular com lupa).",
+     "Desenho de observação com legenda."
+    ],
+    "recursos": [
+     "Cebola",
+     "Lupa/microscópio"
+    ]
+   },
+   {
+    "aula": 3,
     "titulo": "A célula é uma cidade",
-    "seg": "AF", "ano": "6º ano", "comp": "Ciências",
-    "habilidades": ["EF06CI05"], "saberes": ["Pensamento Científico, Crítico e Criatividade", "Comunicação"], "ods": ["3 Saúde e bem-estar"],
-    "aulas": 4,
-    "resumo": "Analogia célula-cidade, observação ao microscópio (ou imagens) e maquete comestível ou de sucata.",
-    "etapas": [
-      {"aula": 1, "titulo": "Do que somos feitos?", "objetivo": "Levantar concepções.", "atividades": ["Zoom em imagem: pele → tecido → célula.", "Hipóteses em post-its."], "recursos": ["Projetor ou imagens impressas"]},
-      {"aula": 2, "titulo": "Observando", "objetivo": "Observar células reais.", "atividades": ["Lâmina de epiderme de cebola (microscópio ou celular com lupa).", "Desenho de observação com legenda."], "recursos": ["Cebola", "Lupa/microscópio"]},
-      {"aula": 3, "titulo": "A célula é uma cidade", "objetivo": "Relacionar estruturas e funções.", "atividades": ["Tabela: membrana = muros e portões; núcleo = prefeitura; mitocôndria = usina...", "Grupos discutem limites da analogia."], "recursos": ["Tabela de analogias"]},
-      {"aula": 4, "titulo": "Maquete", "objetivo": "Representar a célula.", "atividades": ["Maquete com sucata ou gelatina.", "Apresentação de 2 minutos por grupo."], "recursos": ["Sucata", "Massinha"]}
+    "objetivo": "Relacionar estruturas e funções.",
+    "atividades": [
+     "Tabela: membrana = muros e portões; núcleo = prefeitura; mitocôndria = usina...",
+     "Grupos discutem limites da analogia."
     ],
-    "dua": {"engajamento": "Analogia com a cidade conhecida.", "representacao": "Imagem, observação real, maquete tátil.", "acao_expressao": "Desenho, maquete, apresentação, texto."},
-    "acessibilidade": ["Maquete tátil com texturas por organela", "Legendas em letra ampliada", "Imagens em alto contraste"],
-    "avaliacao": "Desenho de observação, tabela de analogias e apresentação.",
-    "fontes": ["Fiocruz - divulgação científica", "Khan Academy - Biologia celular"],
-    "jogo": ""
+    "recursos": [
+     "Tabela de analogias"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Maquete",
+    "objetivo": "Representar a célula.",
+    "atividades": [
+     "Maquete com sucata ou gelatina.",
+     "Apresentação de 2 minutos por grupo."
+    ],
+    "recursos": [
+     "Sucata",
+     "Massinha"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Analogia com a cidade conhecida.",
+   "representacao": "Imagem, observação real, maquete tátil.",
+   "acao_expressao": "Desenho, maquete, apresentação, texto."
   },
-  {
-    "id": "emocoes-ei",
-    "titulo": "O monstro das emoções da nossa sala",
-    "seg": "EI", "ano": "Infantil II", "comp": "O eu, o outro e o nós",
-    "habilidades": ["EI03EO01", "EI03CG01"], "saberes": ["Autoconhecimento e Autocuidado", "Empatia e Colaboração"], "ods": ["3 Saúde e bem-estar"],
-    "aulas": 5,
-    "resumo": "Cores, música e corpo para nomear emoções e perceber as emoções dos colegas.",
-    "etapas": [
-      {"aula": 1, "titulo": "Como estou hoje?", "objetivo": "Nomear emoções.", "atividades": ["Potes de cores (alegria, tristeza, raiva, medo, calma).", "Cada criança coloca uma bolinha no pote do dia."], "recursos": ["Potes coloridos", "Bolinhas"]},
-      {"aula": 2, "titulo": "O corpo sente", "objetivo": "Expressar emoções com o corpo.", "atividades": ["Música e estátua: congelar com cara de medo, alegria...", "Espelho: o que meu rosto mostra?"], "recursos": ["Música", "Espelho"]},
-      {"aula": 3, "titulo": "E o meu amigo?", "objetivo": "Perceber a emoção do outro.", "atividades": ["Fotos de rostos: o que essa pessoa sente?", "O que podemos fazer quando o amigo está triste?"], "recursos": ["Fotos"]},
-      {"aula": 4, "titulo": "Nosso monstro", "objetivo": "Criar coletivamente.", "atividades": ["Pintura coletiva de um monstro com as cores das emoções.", "Cantinho da calma montado com as crianças."], "recursos": ["Tinta", "Papel kraft"]},
-      {"aula": 5, "titulo": "Mostrar para as famílias", "objetivo": "Compartilhar.", "atividades": ["Registro em fotos e falas das crianças.", "Vídeo curto narrado com os desenhos (gerador de vídeo)."], "recursos": ["Celular"]}
+  "acessibilidade": [
+   "Maquete tátil com texturas por organela",
+   "Legendas em letra ampliada",
+   "Imagens em alto contraste"
+  ],
+  "avaliacao": "Desenho de observação, tabela de analogias e apresentação.",
+  "fontes": [
+   "Fiocruz - divulgação científica",
+   "Khan Academy - Biologia celular"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "emocoes-ei",
+  "titulo": "O monstro das emoções da nossa sala",
+  "seg": "EI",
+  "ano": "Infantil II",
+  "comp": "O eu, o outro e o nós",
+  "habilidades": [
+   "EI03EO01",
+   "EI03CG01"
+  ],
+  "saberes": [
+   "Autoconhecimento e Autocuidado",
+   "Empatia e Colaboração"
+  ],
+  "ods": [
+   "3 Saúde e bem-estar"
+  ],
+  "aulas": 5,
+  "resumo": "Cores, música e corpo para nomear emoções e perceber as emoções dos colegas.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "Como estou hoje?",
+    "objetivo": "Nomear emoções.",
+    "atividades": [
+     "Potes de cores (alegria, tristeza, raiva, medo, calma).",
+     "Cada criança coloca uma bolinha no pote do dia."
     ],
-    "dua": {"engajamento": "Brincadeira, música, escolha.", "representacao": "Cores, rostos, música, gestos.", "acao_expressao": "Corpo, pintura, fala, apontar."},
-    "acessibilidade": ["Pictogramas de emoções (ARASAAC) para crianças não verbais", "Atenção a crianças com sensibilidade sensorial: volume baixo"],
-    "avaliacao": "Registro de observação e falas das crianças (documentação pedagógica).",
-    "fontes": ["Currículo da Cidade - Educação Infantil", "Território do Brincar"],
-    "jogo": ""
-  }
+    "recursos": [
+     "Potes coloridos",
+     "Bolinhas"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "O corpo sente",
+    "objetivo": "Expressar emoções com o corpo.",
+    "atividades": [
+     "Música e estátua: congelar com cara de medo, alegria...",
+     "Espelho: o que meu rosto mostra?"
+    ],
+    "recursos": [
+     "Música",
+     "Espelho"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "E o meu amigo?",
+    "objetivo": "Perceber a emoção do outro.",
+    "atividades": [
+     "Fotos de rostos: o que essa pessoa sente?",
+     "O que podemos fazer quando o amigo está triste?"
+    ],
+    "recursos": [
+     "Fotos"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Nosso monstro",
+    "objetivo": "Criar coletivamente.",
+    "atividades": [
+     "Pintura coletiva de um monstro com as cores das emoções.",
+     "Cantinho da calma montado com as crianças."
+    ],
+    "recursos": [
+     "Tinta",
+     "Papel kraft"
+    ]
+   },
+   {
+    "aula": 5,
+    "titulo": "Mostrar para as famílias",
+    "objetivo": "Compartilhar.",
+    "atividades": [
+     "Registro em fotos e falas das crianças.",
+     "Vídeo curto narrado com os desenhos (gerador de vídeo)."
+    ],
+    "recursos": [
+     "Celular"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Brincadeira, música, escolha.",
+   "representacao": "Cores, rostos, música, gestos.",
+   "acao_expressao": "Corpo, pintura, fala, apontar."
+  },
+  "acessibilidade": [
+   "Pictogramas de emoções (ARASAAC) para crianças não verbais",
+   "Atenção a crianças com sensibilidade sensorial: volume baixo"
+  ],
+  "avaliacao": "Registro de observação e falas das crianças (documentação pedagógica).",
+  "fontes": [
+   "Currículo da Cidade - Educação Infantil",
+   "Território do Brincar"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "cada-um-ei",
+  "titulo": "Cada um do seu jeito: corpo, cabelo e nome",
+  "seg": "EI",
+  "ano": "Infantil II",
+  "comp": "O eu, o outro e o nós",
+  "destaques": [
+   "afro",
+   "indigena",
+   "diversidade"
+  ],
+  "habilidades": [
+   "EI03EO05",
+   "EI03EO06",
+   "EI03TS02"
+  ],
+  "saberes": [
+   "Autoconhecimento e Autocuidado",
+   "Abertura à Diversidade",
+   "Empatia e Colaboração"
+  ],
+  "ods": [
+   "10 Redução das desigualdades"
+  ],
+  "aulas": 4,
+  "resumo": "Espelho, autorretrato com vários tons de pele, histórias de cabelos crespos e a história do nome de cada criança. Identidade positiva desde pequenos.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "Espelho, espelho meu",
+    "objetivo": "Observar e valorizar as próprias características.",
+    "atividades": [
+     "Roda com um espelho grande: cada criança diz uma coisa de que gosta em si.",
+     "Comparar a cor das mãos de todos lado a lado: \"cada um tem um tom\".",
+     "Escolher entre lápis de vários tons o mais parecido com a própria pele."
+    ],
+    "recursos": [
+     "Espelho",
+     "Lápis e giz de cera com vários tons de pele"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Histórias de cabelos",
+    "objetivo": "Valorizar cabelos crespos, cacheados, lisos e trançados.",
+    "atividades": [
+     "Leitura de \"O cabelo de Lelê\" (Valéria Belém) ou \"Amoras\" (Emicida).",
+     "Galeria de penteados: fotos das famílias ou desenhos.",
+     "Brincar de salão com bonecas negras, indígenas e brancas."
+    ],
+    "recursos": [
+     "Livro",
+     "Bonecas diversas",
+     "Fotos enviadas pelas famílias"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "A história do meu nome",
+    "objetivo": "Reconhecer o nome como parte da identidade e da família.",
+    "atividades": [
+     "Tarefa para casa: a família conta por que escolheu o nome (desenho ou áudio).",
+     "Roda: cada criança apresenta o seu nome.",
+     "Conhecer nomes de origem africana e indígena (por exemplo, Kauã, Iara, Jaci, Kayode, Ayo) e o que significam."
+    ],
+    "recursos": [
+     "Bilhete às famílias",
+     "Cartões com os nomes"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Autorretrato e exposição",
+    "objetivo": "Representar a si mesmo com cuidado e orgulho.",
+    "atividades": [
+     "Autorretrato com espelho, lápis de vários tons e lã ou papel para o cabelo.",
+     "Exposição \"Somos assim\" no corredor, com o nome de cada criança.",
+     "Convite às famílias para visitar."
+    ],
+    "recursos": [
+     "Papel A3",
+     "Lã, papel crepom e retalhos",
+     "Lápis de vários tons de pele"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "A criança é o tema da aula: o próprio corpo, cabelo e nome.",
+   "representacao": "Espelho, livro, fotos, bonecas e música.",
+   "acao_expressao": "Falar, desenhar, montar com materiais e brincar de faz de conta."
+  },
+  "acessibilidade": [
+   "Espelho e materiais na altura das crianças, inclusive de quem usa cadeira de rodas",
+   "Descrição oral das imagens do livro",
+   "Pictogramas para a rotina da atividade",
+   "Texturas variadas (lã, tecido) para o autorretrato tátil"
+  ],
+  "avaliacao": "Observe e registre falas sobre si e sobre os colegas antes e depois da sequência. Atenção a apelidos ou rejeição de bonecas e lápis de outros tons: são pistas para continuar o trabalho.",
+  "fontes": [
+   "Eliane Cavalleiro: Do silêncio do lar ao silêncio escolar",
+   "Nilma Lino Gomes: Sem perder a raiz",
+   "PIB Mirim (mirim.org)"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "jogos-matriz-4",
+  "titulo": "Jogos de matriz indígena e africana",
+  "seg": "AI",
+  "ano": "4º ano",
+  "comp": "Educação Física",
+  "destaques": [
+   "afro",
+   "indigena"
+  ],
+  "habilidades": [
+   "EF35EF01",
+   "EF35EF03",
+   "EF35EF04"
+  ],
+  "saberes": [
+   "Repertório Cultural",
+   "Resolução de Problemas",
+   "Empatia e Colaboração"
+  ],
+  "ods": [
+   "4 Educação de qualidade"
+  ],
+  "aulas": 4,
+  "resumo": "Peteca (de origem indígena), jogo da onça (adugo, do povo Bororo) e mancala (awalé), de vários povos africanos. Constroem os jogos com sucata e fazem um guia ilustrado.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "Peteca",
+    "objetivo": "Conhecer e construir um brinquedo de origem indígena.",
+    "atividades": [
+     "Conversa: o nome \"peteca\" vem do tupi e quer dizer \"bater com a mão\".",
+     "Construção de petecas com jornal, sacola e retalhos.",
+     "Desafios em roda: quantos toques sem deixar cair?"
+    ],
+    "recursos": [
+     "Jornal",
+     "Sacolas plásticas",
+     "Fita adesiva",
+     "Retalhos ou penas sintéticas"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Jogo da onça (adugo)",
+    "objetivo": "Jogar e entender as regras de um jogo de estratégia indígena.",
+    "atividades": [
+     "Apresentar o povo Bororo (Mato Grosso) no mapa e com imagens do site PIB Mirim.",
+     "Desenhar o tabuleiro no chão com giz: 1 onça contra 14 cachorros.",
+     "Jogar em duplas e trocar de lado; conversar sobre as estratégias."
+    ],
+    "recursos": [
+     "Giz",
+     "Tampinhas (14 de uma cor e 1 de outra)",
+     "Mapa do Brasil"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Mancala (awalé)",
+    "objetivo": "Jogar um jogo africano de semear e contar.",
+    "atividades": [
+     "Mostrar no mapa da África onde o jogo é jogado (por exemplo, Gana e Costa do Marfim). Há versões em muitos países.",
+     "Construir o tabuleiro com caixa de ovos: 2 fileiras de 6 casas, 4 sementes em cada.",
+     "Jogar em duplas: semear, contar e capturar."
+    ],
+    "recursos": [
+     "Caixas de ovos",
+     "Sementes, grãos ou bolinhas de papel",
+     "Mapa da África"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Guia dos jogos da turma",
+    "objetivo": "Descrever os jogos em diferentes linguagens.",
+    "atividades": [
+     "Grupos escrevem e desenham as regras de um dos jogos (origem, material, como jogar).",
+     "Gravar um vídeo curto explicando o jogo.",
+     "Torneio com outra turma usando os jogos construídos."
+    ],
+    "recursos": [
+     "Papel",
+     "Celular para gravar"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Construir o próprio jogo e jogar com os colegas.",
+   "representacao": "Mapa, imagens, demonstração prática e regras ilustradas.",
+   "acao_expressao": "Jogar, construir, desenhar, escrever ou gravar as regras."
+  },
+  "acessibilidade": [
+   "Tabuleiros com relevo (cola quente) para estudantes cegos ou com baixa visão",
+   "Regras com pictogramas",
+   "Peteca maior e mais leve, ou balão, para quem tem menor controle motor",
+   "Jogos de mesa jogáveis sentado, para estudantes com deficiência física"
+  ],
+  "avaliacao": "Observe a participação e a estratégia nos jogos. O guia ilustrado mostra se a turma sabe a origem e as regras de cada jogo.",
+  "fontes": [
+   "PIB Mirim: brincadeiras indígenas (mirim.org)",
+   "Museu Afro Brasil: educativo"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "territorios-4",
+  "titulo": "Quilombos e terras indígenas: territórios do Brasil",
+  "seg": "AI",
+  "ano": "4º ano",
+  "comp": "Geografia",
+  "destaques": [
+   "afro",
+   "indigena"
+  ],
+  "habilidades": [
+   "EF04GE06",
+   "EF04GE01"
+  ],
+  "saberes": [
+   "Abertura à Diversidade",
+   "Responsabilidade e Participação",
+   "Pensamento Científico, Crítico e Criatividade"
+  ],
+  "ods": [
+   "10 Redução das desigualdades",
+   "15 Vida terrestre"
+  ],
+  "aulas": 4,
+  "resumo": "O que é território; quilombos de ontem e de hoje (do Palmares aos quilombos do Vale do Ribeira); terras indígenas na cidade de São Paulo (Jaraguá e Tenondé Porã); mapa da turma.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "O que é um território?",
+    "objetivo": "Entender território como lugar de vida, cultura e direitos.",
+    "atividades": [
+     "Começar pela turma: qual é o nosso território (casa, rua, bairro)?",
+     "Desenho do caminho de casa até a escola com os lugares importantes.",
+     "Pergunta: e se alguém quisesse tirar o seu território?"
+    ],
+    "recursos": [
+     "Papel",
+     "Lápis de cor"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Quilombos: ontem e hoje",
+    "objetivo": "Conhecer os quilombos como resistência e como comunidades atuais.",
+    "atividades": [
+     "Palmares, Zumbi e Dandara: história contada com imagens.",
+     "Quilombos hoje: comunidades do Vale do Ribeira, em SP (por exemplo, Ivaporunduva), com fotos e vídeos.",
+     "Comparar: o que é igual e o que é diferente do nosso bairro?"
+    ],
+    "recursos": [
+     "Imagens e vídeos curtos",
+     "Mapa do estado de SP"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Terras indígenas em São Paulo",
+    "objetivo": "Saber que há povos indígenas na cidade hoje.",
+    "atividades": [
+     "Os Guarani Mbya da Terra Indígena Jaraguá (zona norte) e da Tenondé Porã (Parelheiros).",
+     "Vídeo feito por indígenas (Vídeo nas Aldeias) ou página do povo Guarani Mbya no PIB Mirim.",
+     "Palavras do guarani no português de São Paulo: Ibirapuera, Anhangabaú, Tietê, Itaquera."
+    ],
+    "recursos": [
+     "Mapa da cidade",
+     "Vídeo",
+     "Fichas com as palavras"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Mapa dos territórios",
+    "objetivo": "Representar e explicar os territórios estudados.",
+    "atividades": [
+     "Mapa coletivo de SP com quilombos e terras indígenas (legenda com cores e símbolos).",
+     "Cada grupo escreve uma ficha: quem vive, o que faz, o que reivindica.",
+     "Apresentação para outra turma."
+    ],
+    "recursos": [
+     "Mapa grande impresso",
+     "Etiquetas e canetas"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Começa pelo território da própria criança e chega a comunidades reais e próximas.",
+   "representacao": "Mapas, fotos, vídeos e palavras do cotidiano.",
+   "acao_expressao": "Desenho, mapa, ficha escrita ou apresentação oral."
+  },
+  "acessibilidade": [
+   "Mapa tátil com barbante e texturas para as áreas estudadas",
+   "Vídeos com legenda",
+   "Audiodescrição das fotos",
+   "Glossário com imagens: território, quilombo, terra indígena, aldeia"
+  ],
+  "avaliacao": "Compare o desenho da primeira aula com o mapa final e verifique se a turma explica, com suas palavras, o que é um quilombo e uma terra indígena hoje.",
+  "fontes": [
+   "Povos Indígenas no Brasil (pib.socioambiental.org)",
+   "PIB Mirim (mirim.org)",
+   "FUNAI (gov.br/funai)"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "reinos-africanos-7",
+  "titulo": "Reinos africanos antes da chegada dos europeus",
+  "seg": "AF",
+  "ano": "7º ano",
+  "comp": "História",
+  "destaques": [
+   "afro"
+  ],
+  "habilidades": [
+   "EF07HI03",
+   "EF07HI14",
+   "EF07HI02"
+  ],
+  "saberes": [
+   "Repertório Cultural",
+   "Pensamento Científico, Crítico e Criatividade",
+   "Abertura à Diversidade"
+  ],
+  "ods": [
+   "4 Educação de qualidade",
+   "10 Redução das desigualdades"
+  ],
+  "aulas": 4,
+  "resumo": "Desfazer estereótipos sobre a África e conhecer o Império do Mali (Mansa Musa e Tombuctu), o Reino do Congo e o Grande Zimbábue. Fecha com o \"museu da turma\".",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "O que eu sei sobre a África?",
+    "objetivo": "Levantar e questionar estereótipos.",
+    "atividades": [
+     "Nuvem de palavras: o que vem à cabeça quando ouço \"África\"?",
+     "Mapa: 54 países, desertos, florestas, grandes cidades (Lagos, Cairo, Joanesburgo).",
+     "Discussão: por que a nossa nuvem tem (ou não tem) essas imagens?"
+    ],
+    "recursos": [
+     "Mapa da África",
+     "Fotos de cidades africanas atuais"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Mali: ouro, comércio e saber",
+    "objetivo": "Conhecer a organização e a riqueza do Império do Mali.",
+    "atividades": [
+     "A peregrinação de Mansa Musa a Meca (1324) e as rotas de comércio pelo Saara.",
+     "Tombuctu: mesquitas, a escola de Sankoré e os manuscritos.",
+     "Linha do tempo comparando com a Europa da mesma época."
+    ],
+    "recursos": [
+     "Imagens de manuscritos e da mesquita de Djinguereber",
+     "Linha do tempo impressa"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Congo e Grande Zimbábue",
+    "objetivo": "Comparar formas de organização social e técnicas.",
+    "atividades": [
+     "Estações: Reino do Congo (organização política e contato com os portugueses) e Grande Zimbábue (muralhas de pedra sem argamassa).",
+     "Tabela comparativa: governo, economia, construções e comércio.",
+     "Debate: por que esses reinos aparecem tão pouco nos livros?"
+    ],
+    "recursos": [
+     "Textos curtos e imagens por estação",
+     "Tabela comparativa"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Museu da turma",
+    "objetivo": "Comunicar o que aprendeu a outros públicos.",
+    "atividades": [
+     "Grupos montam uma \"sala\" do museu: cartaz, objeto feito pela turma e legenda.",
+     "Visita guiada para outra turma.",
+     "Volta à nuvem da primeira aula: o que mudou?"
+    ],
+    "recursos": [
+     "Cartolina",
+     "Sucata para réplicas"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Começa pelo que a turma pensa e termina com a turma ensinando outros.",
+   "representacao": "Mapa, imagens, linha do tempo, textos curtos e objetos.",
+   "acao_expressao": "Cartaz, réplica, visita guiada oral ou texto de legenda."
+  },
+  "acessibilidade": [
+   "Mapa tátil da África",
+   "Textos em letra ampliada e com glossário",
+   "Audiodescrição das imagens",
+   "Legendas da exposição em Libras gravada (com a ajuda do intérprete, se houver)"
+  ],
+  "avaliacao": "Tabela comparativa, sala do museu e comparação entre a nuvem de palavras inicial e a final.",
+  "fontes": [
+   "Museu Afro Brasil: educativo",
+   "Geledés: seção África",
+   "IPEAFRO"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "pos-abolicao-9",
+  "titulo": "Depois da abolição: luta, direitos e ações afirmativas",
+  "seg": "AF",
+  "ano": "9º ano",
+  "comp": "História",
+  "destaques": [
+   "afro"
+  ],
+  "habilidades": [
+   "EF09HI03",
+   "EF09HI04",
+   "EF09HI23",
+   "EF09HI26"
+  ],
+  "saberes": [
+   "Responsabilidade e Participação",
+   "Pensamento Científico, Crítico e Criatividade",
+   "Comunicação"
+  ],
+  "ods": [
+   "10 Redução das desigualdades",
+   "16 Paz e justiça"
+  ],
+  "aulas": 4,
+  "resumo": "O que mudou (e o que não mudou) depois de 13 de maio de 1888; protagonistas negros na luta por direitos; dados de hoje e o debate sobre as cotas. Termina com um podcast.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "Liberdade sem terra, sem escola, sem trabalho",
+    "objetivo": "Analisar a situação da população negra no pós-abolição.",
+    "atividades": [
+     "Ler o texto curtíssimo da Lei Áurea: o que ela não diz?",
+     "Lei de Terras (1850) e a política de imigração europeia: quem ganhou terra e trabalho?",
+     "Mapa mental coletivo das causas da desigualdade."
+    ],
+    "recursos": [
+     "Texto da Lei Áurea",
+     "Fontes históricas curtas"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Quem lutou",
+    "objetivo": "Conhecer o protagonismo negro antes e depois da abolição.",
+    "atividades": [
+     "Estações: Luiz Gama, André Rebouças, Frente Negra Brasileira (1931), Teatro Experimental do Negro (Abdias Nascimento, 1944).",
+     "Cada grupo faz um card: quem, quando, o que fez, o que mudou.",
+     "Galeria dos cards."
+    ],
+    "recursos": [
+     "Fichas biográficas",
+     "Acervo do IPEAFRO"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Os números de hoje",
+    "objetivo": "Relacionar o passado às desigualdades atuais.",
+    "atividades": [
+     "Gráficos do IBGE (\"Desigualdades sociais por cor ou raça no Brasil\"): renda, escolaridade, violência.",
+     "Interpretar em duplas: o que o gráfico mostra? O que pode explicar isso?",
+     "Constituição de 1988: racismo é crime inafiançável (art. 5º)."
+    ],
+    "recursos": [
+     "Gráficos impressos ou projetados",
+     "Trecho da Constituição"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Ações afirmativas: podcast da turma",
+    "objetivo": "Argumentar com base em fontes.",
+    "atividades": [
+     "O que é a Lei de Cotas (Lei 12.711/2012) e quais resultados ela teve.",
+     "Roteiro em grupos: um episódio de 3 minutos com dados, uma história e uma opinião fundamentada.",
+     "Escuta coletiva e comentários."
+    ],
+    "recursos": [
+     "Celular para gravar",
+     "Roteiro impresso"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Tema ligado à vida e às escolhas futuras dos estudantes.",
+   "representacao": "Leis, biografias, gráficos e áudio.",
+   "acao_expressao": "Mapa mental, card, interpretação de gráfico e podcast."
+  },
+  "acessibilidade": [
+   "Gráficos com descrição em texto",
+   "Transcrição do podcast",
+   "Textos com glossário e letra ampliada",
+   "Combinados de respeito antes do debate"
+  ],
+  "avaliacao": "Cards biográficos, interpretação dos gráficos e podcast (rubrica: uso de dados, uso de fontes, argumentação e respeito).",
+  "fontes": [
+   "IPEAFRO: Abdias Nascimento",
+   "Geledés",
+   "CEERT"
+  ],
+  "jogo": ""
+ },
+ {
+  "id": "vozes-literatura-7",
+  "titulo": "Vozes indígenas e negras na literatura",
+  "seg": "AF",
+  "ano": "7º ano",
+  "comp": "Língua Portuguesa",
+  "destaques": [
+   "afro",
+   "indigena"
+  ],
+  "habilidades": [
+   "EF67LP28",
+   "EF69LP44",
+   "EF69LP46"
+  ],
+  "saberes": [
+   "Repertório Cultural",
+   "Comunicação",
+   "Abertura à Diversidade"
+  ],
+  "ods": [
+   "4 Educação de qualidade"
+  ],
+  "aulas": 4,
+  "resumo": "Contos indígenas de Daniel Munduruku, a escrevivência de Conceição Evaristo e o diário de Carolina Maria de Jesus. Termina com um sarau aberto à comunidade.",
+  "etapas": [
+   {
+    "aula": 1,
+    "titulo": "Quem conta a história?",
+    "objetivo": "Perceber a diferença entre falar sobre um povo e o povo falar por si.",
+    "atividades": [
+     "Comparar um texto antigo sobre indígenas escrito por um não indígena com um texto de Daniel Munduruku.",
+     "Pergunta: quem escreveu? De onde fala? O que muda?",
+     "Lista de autores indígenas e negros que a turma conhece (provavelmente curta)."
+    ],
+    "recursos": [
+     "Trechos impressos"
+    ]
+   },
+   {
+    "aula": 2,
+    "titulo": "Contos indígenas",
+    "objetivo": "Ler e interpretar narrativas indígenas.",
+    "atividades": [
+     "Leitura de um conto de \"Contos indígenas brasileiros\" (Daniel Munduruku).",
+     "Roda: que visão de mundo aparece no conto (natureza, tempo, comunidade)?",
+     "Reconto oral em grupos."
+    ],
+    "recursos": [
+     "Livro",
+     "Áudio do conto, se houver"
+    ]
+   },
+   {
+    "aula": 3,
+    "titulo": "Escrevivência",
+    "objetivo": "Ler textos autobiográficos de autoras negras.",
+    "atividades": [
+     "Trechos de \"Quarto de despejo\" (Carolina Maria de Jesus): o diário de uma moradora do Canindé, em São Paulo.",
+     "Um conto curto de Conceição Evaristo escolhido pelo professor.",
+     "O que é escrevivência: escrever a partir da própria vida e da vida coletiva."
+    ],
+    "recursos": [
+     "Trechos selecionados pelo professor"
+    ]
+   },
+   {
+    "aula": 4,
+    "titulo": "Sarau",
+    "objetivo": "Compartilhar leituras e produções.",
+    "atividades": [
+     "Cada estudante escreve um texto curto de escrevivência ou escolhe um trecho para ler.",
+     "Sarau com leitura em voz alta, música e convidados da comunidade.",
+     "Registro em áudio para a rádio ou o blog da escola."
+    ],
+    "recursos": [
+     "Microfone ou caixa de som",
+     "Varal de textos"
+    ]
+   }
+  ],
+  "dua": {
+   "engajamento": "Autores próximos da realidade da turma e um sarau com público real.",
+   "representacao": "Texto impresso, áudio, leitura em voz alta e vídeo.",
+   "acao_expressao": "Ler, recontar, escrever, declamar ou gravar."
+  },
+  "acessibilidade": [
+   "Textos em letra ampliada e em áudio",
+   "Leitura compartilhada para quem ainda lê com dificuldade",
+   "Libras no sarau, se houver intérprete",
+   "Opção de participar do sarau gravando em vez de ler ao vivo"
+  ],
+  "avaliacao": "Reconto oral, roda de interpretação e texto do sarau (rubrica: compreensão, relação com o contexto do autor e expressividade).",
+  "fontes": [
+   "Daniel Munduruku: Contos indígenas brasileiros",
+   "Carolina Maria de Jesus: Quarto de despejo",
+   "Conceição Evaristo: Olhos d'água"
+  ],
+  "jogo": ""
+ }
 ]

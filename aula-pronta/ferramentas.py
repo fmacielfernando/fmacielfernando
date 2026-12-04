@@ -8,7 +8,9 @@ from __future__ import annotations
 import json
 
 import ia
-from gerador import ACERVO, CURRICULO, habilidades_para
+import re
+
+from gerador import ACERVO, CURRICULO, DIVERSIDADE, habilidades_para
 
 # ------------------------------------------------------------------ conteúdo fixo (modo modelo)
 INCLUSAO = {
@@ -172,12 +174,14 @@ RUBRICA = [("Avançado", "Faz sozinho, explica como fez e aplica em situações 
 
 # ------------------------------------------------------------------ montar
 def modelo(tipo: str, t: dict, p: dict) -> dict:
-    seg, ano, comp, tema = t.get("seg", "AI"), t.get("ano", ""), t.get("comp", ""), p.get("tema", "")
+    seg, ano, comp, tema = t.get("seg", "AI"), t.get("ano", ""), t.get("comp", ""), str(p.get("tema") or "")[:120]
     if tipo == "inclusao":
         nec = p.get("necessidade", "TEA (autismo)")
         return {"titulo": f"Adaptação: {nec}", "blocos": _blocos_inclusao(nec, tema), "imprimir": True}
     if tipo == "relatorio":
         return relatorio_modelo(seg, p.get("aspectos", {}))
+    if tipo == "diversidade":
+        return diversidade_modelo(seg, ano, comp, tema, str(p.get("foco") or "As duas"))
     if tipo == "recado":
         tit, txt = RECADOS.get(p.get("tipo_recado"), RECADOS["Reunião de pais"])
         txt = txt.format(data=p.get("data") or "___/___", hora=p.get("hora") or "___h")
@@ -207,7 +211,7 @@ def modelo(tipo: str, t: dict, p: dict) -> dict:
                      "Agrupamentos produtivos: duplas com hipóteses próximas (ex.: silábica com valor + silábico-alfabética)."]
         return {"titulo": "Sondagem e agrupamentos", "blocos": [{"titulo": "Como fazer", "itens": itens},
                                                                {"titulo": "Dica", "texto": "Repita a sondagem a cada bimestre e compare: é a melhor evidência de avanço."}], "imprimir": True}
-    hs = habilidades_para(seg, comp, ano)[:2]
+    hs = habilidades_para(seg, comp, ano, tema)[:2]
     if tipo == "prova":
         n = int(p.get("questoes") or 5)
         modelos = ["Observe a imagem e responda: ...", "Complete: ...", "Marque a alternativa correta: ...", "Explique com suas palavras: ...",
@@ -226,6 +230,55 @@ def modelo(tipo: str, t: dict, p: dict) -> dict:
             "imprimir": True}
 
 
+# ------------------------------------------------------------------ relações étnico-raciais
+FOCOS = {"Africana e afro-brasileira": {"afro"}, "Indígena": {"indigena"}, "As duas": {"afro", "indigena"}}
+
+
+def _serve_para(faixa: str, seg: str, ano: str) -> bool:
+    """A faixa do livro ("EI e 1º ao 3º", "8º e 9º (trechos)", "professor") serve para a turma?"""
+    if seg == "EI":
+        return "EI" in faixa
+    n = int(ano[0]) if ano[:1].isdigit() else 0
+    nums = [int(x) for x in re.findall(r"(\d)º", faixa)]
+    if not nums:
+        return False
+    if " ao " in faixa:
+        return nums[0] <= n <= nums[-1]
+    return n in nums
+
+
+def diversidade_modelo(seg: str, ano: str, comp: str, tema: str, foco: str) -> dict:
+    alvo = FOCOS.get(foco, FOCOS["As duas"])
+    amplo = alvo | {"diversidade"}   # identidade e respeito às diferenças entram depois das específicas
+    marcadas = lambda hs: sorted([h for h in hs if amplo & set(h.get("destaques", []))],
+                                 key=lambda h: not (alvo & set(h.get("destaques", []))))
+    hs = marcadas(habilidades_para(seg, comp, ano, tema))
+    blocos = []
+    if hs:
+        blocos.append({"titulo": f"Habilidades da BNCC de {comp} ({ano}) ligadas ao tema", "itens": [f"{h['codigo']} {h['texto']}" for h in hs[:5]]})
+    else:   # o componente não tem habilidade marcada neste ano: mostra as de outros componentes do mesmo ano
+        outras = marcadas([h for h in CURRICULO["habilidades"] if h["seg"] == seg and ano in h.get("anos", [])])
+        blocos.append({"titulo": f"{comp} não tem habilidade da BNCC que cite o tema no {ano}. Conexões com outros componentes do mesmo ano",
+                       "itens": [f"{h['codigo']} ({h['comp']}) {h['texto']}" for h in outras[:5]] or
+                                ["Use as habilidades do seu componente e traga o tema pelos exemplos, autores e materiais: é o que pedem as Leis 10.639 e 11.645."]})
+    ideias = DIVERSIDADE["ideias"].get(seg, [])
+    blocos.append({"titulo": "Ideias de aula prontas", "itens": [f"{i['titulo']}: {i['texto']} ({', '.join(i['habilidades'])})" for i in ideias]})
+    livros = [l for l in DIVERSIDADE["literatura"] if _serve_para(l["faixa"], seg, ano)]
+    if livros:
+        blocos.append({"titulo": "📚 Para ler com a turma", "itens": [f"{l['titulo']}, de {l['autor']} ({l['tema']})" for l in livros[:8]]})
+    blocos.append({"titulo": "⚠️ Cuidados: evite → faça", "itens": [f"Evite: {c['evite']} Faça: {c['faca']}" for c in DIVERSIDADE["cuidados"]]})
+    blocos.append({"titulo": "📅 Datas para trabalhar ao longo do ano", "itens": [f"{d['data']} {d['nome']}: {d['ideia']}" for d in DIVERSIDADE["calendario"]]})
+    fontes = DIVERSIDADE["fontes"]
+    if alvo == {"indigena"}:
+        fontes = [f for f in fontes if any(k in f["nome"] for k in ("ndígen", "Aldeias", "FUNAI"))]
+    elif alvo == {"afro"}:
+        fontes = [f for f in fontes if not any(k in f["nome"] for k in ("ndígen", "Aldeias", "FUNAI"))]
+    blocos.append({"titulo": "🔗 Onde pesquisar", "itens": [f"{f['nome']}: {f['url']}" for f in fontes]})
+    blocos.append({"titulo": "⚖️ O que diz a lei", "itens": [f"{l['nome']}: {l['texto']}" for l in DIVERSIDADE["leis"][:3]]})
+    titulo = f"Relações étnico-raciais: {tema}" if tema else "Relações étnico-raciais na sua turma"
+    return {"titulo": f"{titulo} ({ano})", "blocos": blocos, "imprimir": True}
+
+
 INSTRUCOES = {
     "atividade": "Crie uma folha de atividades para imprimir sobre o tema, em 3 níveis (🟢 com bastante apoio, 🟡 com algum apoio, 🔵 desafio), com enunciados prontos e conteúdo real do tema (palavras, números, exemplos). 3 a 4 itens por nível.",
     "prova": "Crie uma avaliação com o número de questões pedido, com conteúdo real, gabarito, rubrica de 4 níveis e versão acessível.",
@@ -235,6 +288,10 @@ INSTRUCOES = {
     "foco": "Sugira 6 dinâmicas de até 5 minutos para recuperar a atenção, adequadas à idade e, se possível, ligadas ao tema.",
     "aula_vaga": "Sugira 4 atividades sem preparo para aula vaga/substituição, com roteiro de tempo.",
     "sondagem": "Explique como fazer a sondagem adequada ao ano e componente e como formar agrupamentos produtivos.",
+    "diversidade": ("Crie uma aula sobre o tema na perspectiva da educação das relações étnico-raciais (Leis 10.639/2003 e 11.645/2008), "
+                    "adequada ao ano e ao componente, com passo a passo concreto. Mostre pessoas negras e indígenas como protagonistas, "
+                    "fale de povos indígenas no presente e respeite os cuidados do modelo de referência. Indique SOMENTE livros e sites "
+                    "que estão no modelo de referência; não invente obras nem links. Mantenha os blocos de cuidados e de datas."),
 }
 
 
@@ -246,7 +303,7 @@ def executar(tipo: str, turma: dict, params: dict) -> dict:
         base["origem"] = "modelo"
         return base
     contexto = {"turma": turma, "parametros": params,
-                "habilidades_disponiveis": habilidades_para(turma.get("seg", "AI"), turma.get("comp", ""), turma.get("ano", ""))[:6],
+                "habilidades_disponiveis": habilidades_para(turma.get("seg", "AI"), turma.get("comp", ""), turma.get("ano", ""), params.get("tema", ""))[:6],
                 "modelo_de_referencia": base}
     sistema = ("Você é uma coordenadora pedagógica da rede municipal de São Paulo, especialista em DUA e inclusão. "
                "Escreva em português do Brasil, linguagem simples e prática. Nunca invente códigos de habilidade. "

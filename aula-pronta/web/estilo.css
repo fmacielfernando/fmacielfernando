@@ -66,3 +66,16 @@ textarea{min-height:80px}
 .palco:fullscreen{border-radius:0}
 @keyframes pula{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4%) scale(1.04)}}
 @media (prefers-reduced-motion: reduce){.palco .emo{animation:none}}
+
+/* relações étnico-raciais e povos indígenas */
+.aba.destaque-erer{border-color:#8A4B12;background:color-mix(in srgb,#C2691B 14%,var(--papel))}
+.aba.destaque-erer[aria-selected="true"]{background:#7A3E0C;color:#fff;border-color:#7A3E0C}
+.faixa-erer{border:0;color:#fff;background:linear-gradient(120deg,#5B2A0A 0%,#8A4B12 45%,#1F6B4A 100%)}
+.faixa-erer h2,.faixa-erer p{color:#fff}
+.faixa-erer .btn:not(.prim){background:rgba(255,255,255,.12);color:#fff;border-color:#fff;box-shadow:0 2px 0 #fff}
+.chip.afro{background:#7A3E0C;color:#fff}.chip.ind{background:#1F6B4A;color:#fff}.chip.div{background:var(--roxo);color:#fff}
+.lista-habs{max-height:340px;overflow:auto;border:2px solid var(--linha);border-radius:12px;padding:6px 10px}
+.hab-erer{background:color-mix(in srgb,#C2691B 9%,var(--papel));border-radius:8px}
+.cuidado .ev{color:var(--rosa);font-weight:700}.cuidado .fz{color:var(--verde);font-weight:700}
+:root[data-contraste="alto"] .faixa-erer{background:#000;border:2px solid #fff}
+:root[data-contraste="alto"] .chip.afro,:root[data-contraste="alto"] .chip.ind{background:#000;border:1px solid #fff}

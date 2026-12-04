@@ -100,6 +100,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(gerador.SEQUENCIAS)
         if rota == "/api/acervo":
             return self._json(gerador.ACERVO)
+        if rota == "/api/diversidade":
+            return self._json(gerador.DIVERSIDADE)
         if rota == "/api/videoaulas":
             return self._json(VIDEOAULAS)
         if rota == "/api/opiniao":

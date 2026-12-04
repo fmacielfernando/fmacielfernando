@@ -16,6 +16,7 @@
   </header>
   <nav class="abas" role="tablist" aria-label="Seções">
     <button class="aba" role="tab" data-p="rapido">⚡ 1 clique</button>
+    <button class="aba destaque-erer" role="tab" data-p="diversidade">✊🏾🪶 Afro e indígena</button>
     <button class="aba" role="tab" data-p="criar">📋 Criar plano</button>
     <button class="aba" role="tab" data-p="videoteca">📺 Videoaulas prontas</button>
     <button class="aba" role="tab" data-p="prontas">📚 Sequências prontas</button>
@@ -48,6 +49,41 @@
     <div id="ferr-res" style="margin-top:20px"></div>
   </section>
 
+  <section class="painel" id="diversidade" role="tabpanel">
+    <div class="cartao faixa-erer">
+      <h2>✊🏾🪶 Relações étnico-raciais e povos indígenas</h2>
+      <p id="div-chamada"></p>
+      <p><button class="btn prim" id="div-ferr">✨ Montar uma aula sobre o tema para a minha turma</button>
+         <button class="btn" data-ir="div-habs">📋 Habilidades da BNCC</button>
+         <button class="btn" data-ir="div-seqs">📚 Sequências prontas</button>
+         <button class="btn" data-ir="div-livros">📖 Livros</button>
+         <button class="btn" data-ir="div-cuidados">⚠️ Cuidados</button></p>
+    </div>
+    <h3 id="div-habs" style="margin-top:24px">Habilidades da BNCC que tratam do tema</h3>
+    <p style="color:var(--suave)">As 1.397 habilidades da BNCC foram lidas. Aqui estão as que citam a África, a população negra, os quilombos, o racismo e os povos indígenas, e as de identidade e respeito às diferenças.</p>
+    <div class="cartao">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><label for="div-seg">Segmento</label><select id="div-seg"></select></div>
+        <div><label for="div-ano">Ano / turma</label><select id="div-ano"></select></div>
+      </div>
+      <div data-chips="div-foco" data-multi="0" style="margin-top:10px"></div>
+      <div id="div-lista-habs"></div>
+    </div>
+    <h3 id="div-seqs" style="margin-top:24px">Sequências prontas sobre o tema</h3>
+    <div id="div-lista-seqs" class="grade"></div>
+    <div id="div-seq-aberta" style="margin-top:20px"></div>
+    <h3 id="div-livros" style="margin-top:24px">📖 Livros com protagonistas negros e indígenas</h3>
+    <div class="cartao"><div id="div-lista-livros"></div></div>
+    <h3 id="div-cuidados" style="margin-top:24px">⚠️ Cuidados: evite → faça</h3>
+    <div id="div-lista-cuidados" class="grade"></div>
+    <div class="grade" style="margin-top:24px">
+      <div class="cartao"><h3 style="margin-top:0">📅 O ano todo, e não só em abril e novembro</h3><div id="div-calendario"></div></div>
+      <div class="cartao"><h3 style="margin-top:0">⚖️ O que diz a lei</h3><div id="div-leis"></div></div>
+      <div class="cartao"><h3 style="margin-top:0">🔗 Onde pesquisar</h3><div id="div-fontes"></div></div>
+    </div>
+    <p class="aviso" id="div-aviso" style="margin-top:16px"></p>
+  </section>
+
   <section class="painel" id="videoteca" role="tabpanel">
     <h2>Videoaulas prontas para projetar</h2>
     <p style="color:var(--suave)">Com narração, legenda e pausas para a turma responder. Clique em tela cheia para usar no projetor ou na TV.</p>
@@ -69,7 +105,13 @@
           <div><label for="aulas">Nº de aulas</label><input id="aulas" type="number" min="1" max="10" value="4"></div>
           <div><label for="minutos">Minutos/aula</label><input id="minutos" type="number" min="20" max="120" value="50"></div>
         </div>
-        <fieldset style="border:0;padding:0;margin:0"><legend><label style="margin-bottom:0">Habilidades BNCC</label></legend><div id="habs"></div></fieldset>
+        <fieldset style="border:0;padding:0;margin:0"><legend><label style="margin-bottom:0">Habilidades BNCC</label></legend>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+            <input id="habs-busca" placeholder="Buscar habilidade (código ou palavra)" style="flex:1;min-width:180px">
+            <label style="font-weight:400;display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="habs-erer" style="width:auto">✊🏾🪶 só relações étnico-raciais</label>
+          </div>
+          <p id="habs-info" style="font-size:.85rem;color:var(--suave);margin:0 0 6px"></p>
+          <div id="habs" class="lista-habs"></div></fieldset>
         <details><summary><b>Matriz de Saberes (Currículo da Cidade) e ODS</b></summary><div id="saberes"></div>
           <label for="ods">ODS (opcional)</label><select id="ods" multiple size="4"></select></details>
         <label for="obs">Sua turma (opcional)</label><textarea id="obs" placeholder="Ex.: 2 estudantes com TEA, 1 com baixa visão, turma agitada após o recreio, pouco material"></textarea>
@@ -81,7 +123,8 @@
 
   <section class="painel" id="prontas" role="tabpanel">
     <h2>Sequências prontas</h2>
-    <p><label for="filtro" class="sr">Filtrar</label><input id="filtro" placeholder="Filtrar por tema, ano ou componente"></p>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label for="filtro" class="sr">Filtrar</label><input id="filtro" placeholder="Filtrar por tema, ano ou componente" style="flex:1;min-width:200px">
+      <button type="button" class="chipbtn" id="filtro-erer" aria-pressed="false">✊🏾🪶 Afro e indígena</button></p>
     <div id="lista-prontas" class="grade"></div>
     <div id="pronta-aberta" style="margin-top:20px"></div>
   </section>
