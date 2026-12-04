@@ -24,7 +24,8 @@ rot_g = [(c["narracao"].replace("{tema}", "{tema}"), c["audiodescricao"], c["tex
 son = {k: f.modelo("sondagem", t, {})["blocos"][0]["itens"] for k, t in
        {"EI": {"seg": "EI"}, "MA": {"seg": "AI", "comp": "Matemática"}, "LP": {"seg": "AI", "comp": "Língua Portuguesa"}}.items()}
 dados = {
-    "curriculo": g.CURRICULO, "acervo": g.ACERVO, "sequencias": g.SEQUENCIAS,
+    "curriculo": g.CURRICULO, "acervo": g.ACERVO, "sequencias": g.SEQUENCIAS, "diversidade": g.DIVERSIDADE,
+    "gatilhos": g._GATILHOS, "focos": {k: sorted(v) for k, v in f.FOCOS.items()},
     "videoaulas": json.load(open(os.path.join(RAIZ, "dados", "videoaulas.json"), encoding="utf-8")),
     "ferr": {"momentos": g.MOMENTOS, "dua": mod["dua"], "acessibilidade": mod["acessibilidade"], "avaliacao": mod["avaliacao"],
              "dicas": mod["dicas_para_criar"], "inclusao": f.INCLUSAO, "foco": f.FOCO, "aula_vaga": f.AULA_VAGA, "aspectos": f.ASPECTOS,
