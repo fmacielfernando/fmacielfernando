@@ -103,3 +103,11 @@ textarea{min-height:80px}
 .v-img-op small{display:block;padding:4px 6px;font-size:.72rem;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-img-op:hover,.v-img-op:focus-visible{border-color:var(--laranja)}
 .v-img-op.sel{border-color:var(--verde)}
+.v-modos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.v-modo{border:2px solid var(--linha);background:var(--papel);color:inherit;border-radius:999px;padding:5px 12px;font-weight:700;cursor:pointer}
+.v-modo.sel{border-color:var(--verde);background:color-mix(in srgb,var(--verde) 14%,var(--papel))}
+.v-lousa{display:flex;gap:10px;flex-wrap:wrap}
+.v-lousa figure{position:relative;margin:0;width:120px;background:#fff;border:1px solid var(--linha);border-radius:12px;padding:6px;text-align:center}
+.v-lousa img{width:100%;height:90px;object-fit:contain}
+.v-lousa figcaption{font-size:.8rem;font-weight:700;color:#1E2235}
+.v-tira{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:var(--linha);cursor:pointer;color:#1E2235}

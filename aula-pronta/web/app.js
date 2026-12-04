@@ -246,7 +246,7 @@ function renderRoteiro(r) {
     catch (err) { $('#v-msg').innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
   };
 }
-// ---- escolha das imagens de cada cena (antes de fazer o vídeo)
+// ---- o que aparece no quadro de cada cena (antes de fazer o vídeo): foto, desenho animado (lousa) ou cartão
 const BUSCAS_IMG = {};
 async function candidatasImg(termo) {
   const k = termo.trim().toLowerCase();
@@ -254,36 +254,90 @@ async function candidatasImg(termo) {
   return BUSCAS_IMG[k];
 }
 function montarImagens(r) {
-  document.querySelectorAll('#v-res .v-img').forEach(el => {
+  document.querySelectorAll('#v-res .v-img').forEach(async el => {
     const c = arr(r.cenas)[+el.dataset.i];
     if (!c) return;
-    if (c.desenho && c.desenho.desenho) { el.innerHTML = `<p class="v-img-info">✏️ Desenho feito por código (${esc(c.desenho.desenho)}), nas cores da matéria.</p>`; return; }
-    desenharEscolha(el, c);
-    if (c.busca_imagem && !c.commons && !c.sem_imagem) {
+    if (c.desenho && c.desenho.desenho) { el.innerHTML = `<p class="v-img-info">✏️ Desenho de matemática feito por código (${esc(c.desenho.desenho)}), nas cores da matéria.</p>`; return; }
+    el.innerHTML = '<p class="v-img-info"><span class="carregando"></span> Procurando imagens e desenhos…</p>';
+    // desenhos do acervo que a narração cita: com 2 ou mais, a cena começa como lousa desenhada
+    try { c._citados = (await api('/api/video/desenhos', {texto: c.narracao || ''})).itens; } catch (e) { c._citados = []; }
+    if (!c.visual) {
+      c.visual = c._citados.length >= 2 ? 'desenho' : (c.busca_imagem ? 'foto' : 'cartao');
+      if (c.visual === 'desenho') c.lousa = c._citados.map(x => x.id);
+      c._lousa = c._citados.slice();
+    }
+    desenharCena(el, c);
+    if (c.busca_imagem && !c.commons) {
       candidatasImg(c.busca_imagem).then(l => {
-        if (c.commons || c.sem_imagem) return;
+        if (c.commons) return;
         if (l.length) Object.assign(c, {commons: l[0].titulo, _mini: l[0].miniatura, _cred: l[0].autor + ' · ' + l[0].licenca});
         else c._nada = true;
-        desenharEscolha(el, c);
-      }).catch(() => { c._erro = true; desenharEscolha(el, c); });
+        desenharCena(el, c);
+      }).catch(() => { c._erro = true; desenharCena(el, c); });
     }
   });
 }
-function desenharEscolha(el, c) {
-  const atual = c.sem_imagem || (!c.busca_imagem && !c.commons) || c._nada
-    ? `<div class="v-img-cartao">🔤 Cartão com o texto<br><b>${esc(c.texto_na_tela || '')}</b></div>`
-    : c._mini ? `<img src="${esc(c._mini)}" alt="Imagem escolhida para a cena" loading="lazy">`
-    : c._erro ? '<div class="v-img-cartao">⚠️ Banco de imagens fora do ar</div>' : '<div class="v-img-cartao"><span class="carregando"></span></div>';
-  el.innerHTML = `<div class="v-img-atual">${atual}<div><p class="v-img-info">${c.sem_imagem || !c._mini ? '' : '🖼️ ' + esc(c._cred || '') + ' · Wikimedia Commons'}</p>
-      <button type="button" class="btn peq" data-acao="trocar" aria-expanded="false">🔁 Trocar imagem</button></div></div>
+function desenharCena(el, c) {
+  const modo = c.visual || 'foto', i = el.dataset.i;
+  const aba = (m, rot) => `<button type="button" class="v-modo${modo === m ? ' sel' : ''}" data-modo="${m}" aria-pressed="${modo === m}">${rot}</button>`;
+  el.innerHTML = `<div class="v-modos" role="group" aria-label="O que aparece no quadro">${aba('foto', '📷 Foto')}${aba('desenho', '✏️ Desenho animado')}${aba('cartao', '🔤 Só texto')}</div><div class="v-modo-corpo"></div>`;
+  el.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => {
+    c.visual = b.dataset.modo; c.sem_imagem = c.visual === 'cartao';
+    if (c.visual === 'desenho' && !arr(c.lousa).length) c.lousa = arr(c._lousa || c._citados).map(x => x.id);
+    desenharCena(el, c);
+  });
+  const corpo = el.querySelector('.v-modo-corpo');
+  if (modo === 'cartao') { corpo.innerHTML = `<div class="v-img-cartao">🔤 Cartão com o texto<br><b>${esc(c.texto_na_tela || '')}</b></div>`; return; }
+  if (modo === 'desenho') return painelLousa(corpo, c, i);
+  painelFoto(corpo, c, i);
+}
+function painelLousa(corpo, c, i) {
+  c._lousa = c._lousa || [];
+  const ids = arr(c.lousa);
+  const itens = ids.map(id => c._lousa.find(x => x.id === id) || arr(c._citados).find(x => x.id === id) || {id, rotulo: id.split(':').pop(), miniatura: '/api/video/desenho?id=' + encodeURIComponent(id)});
+  corpo.innerHTML = `<div class="v-lousa">${itens.length ? itens.map(x => `<figure><img src="${esc(x.miniatura)}" alt="${esc(x.rotulo)}"><figcaption>${esc(x.rotulo)}</figcaption>
+      <button type="button" class="v-tira" data-tira="${esc(x.id)}" aria-label="Tirar ${esc(x.rotulo)}">✕</button></figure>`).join('')
+      : '<p class="v-img-info">Nenhum desenho ainda. Procure abaixo.</p>'}</div>
+    <p class="v-img-info">Os desenhos são traçados no quadro na hora em que a narração fala deles (até 6 por cena).</p>
+    <form class="v-img-busca"><label class="sr" for="vd-${i}">Procurar desenho</label>
+      <input id="vd-${i}" placeholder="ex.: sol, coração, vulcão, arara"><button class="btn peq prim">🔎 Procurar desenho</button></form>
+    <div class="v-img-grade v-des-grade"></div>`;
+  corpo.querySelectorAll('[data-tira]').forEach(b => b.onclick = () => { c.lousa = arr(c.lousa).filter(x => x !== b.dataset.tira); painelLousa(corpo, c, i); });
+  const grade = corpo.querySelector('.v-des-grade');
+  corpo.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    const termo = corpo.querySelector('input').value.trim(); if (!termo) return;
+    grade.innerHTML = '<span class="carregando"></span>';
+    try {
+      const d = await api('/api/video/desenhos', {termo});
+      if (!d.acervo) { grade.innerHTML = '<p class="aviso">O acervo de desenhos não está neste computador.</p>'; return; }
+      grade.innerHTML = d.itens.length ? d.itens.map((x, k) => `<button type="button" class="v-img-op${arr(c.lousa).includes(x.id) ? ' sel' : ''}" data-k="${k}">
+          <img src="${esc(x.miniatura)}" alt="${esc(x.rotulo)}" loading="lazy" style="object-fit:contain;background:#fff"><small>${esc(x.rotulo)}</small></button>`).join('')
+        : '<p class="v-img-info">Nada com esse nome no acervo. Tente outra palavra.</p>';
+      grade.onclick = ev => {
+        const b = ev.target.closest('[data-k]'); if (!b) return;
+        const x = d.itens[+b.dataset.k];
+        if (arr(c.lousa).includes(x.id) || arr(c.lousa).length >= 6) return;
+        c.lousa = [...arr(c.lousa), x.id]; c._lousa.push(x);
+        painelLousa(corpo, c, i);
+      };
+    } catch (err) { grade.innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
+  };
+}
+function painelFoto(corpo, c, i) {
+  const atual = c._mini ? `<img src="${esc(c._mini)}" alt="Imagem escolhida para a cena" loading="lazy">`
+    : c._erro ? '<div class="v-img-cartao">⚠️ Banco de imagens fora do ar</div>'
+    : (c._nada || !c.busca_imagem) && !c.commons ? '<div class="v-img-cartao">Nenhuma foto escolhida ainda</div>'
+    : '<div class="v-img-cartao"><span class="carregando"></span></div>';
+  corpo.innerHTML = `<div class="v-img-atual">${atual}<div><p class="v-img-info">${c._mini ? '🖼️ ' + esc(c._cred || '') + ' · Wikimedia Commons' : ''}</p>
+      <button type="button" class="btn peq" data-acao="trocar" aria-expanded="false">🔁 Trocar foto</button></div></div>
     <div class="v-img-escolha" hidden>
-      <form class="v-img-busca"><label class="sr" for="vb-${el.dataset.i}">Procurar imagem</label>
-        <input id="vb-${el.dataset.i}" value="${esc(c.busca_imagem || '')}" placeholder="ex.: baobab tree, Map of Brazil">
-        <button class="btn peq prim">🔎 Procurar</button>
-        <button type="button" class="btn peq" data-acao="sem">🔤 Sem imagem</button></form>
+      <form class="v-img-busca"><label class="sr" for="vb-${i}">Procurar foto</label>
+        <input id="vb-${i}" value="${esc(c.busca_imagem || '')}" placeholder="ex.: baobab tree, Map of Brazil">
+        <button class="btn peq prim">🔎 Procurar</button></form>
       <p class="v-img-info">Dica: em inglês o banco tem muito mais imagens. Todas têm licença aberta e passam por filtro de conteúdo.</p>
       <div class="v-img-grade" role="list"></div></div>`;
-  const painel = el.querySelector('.v-img-escolha'), grade = el.querySelector('.v-img-grade'), bt = el.querySelector('[data-acao="trocar"]');
+  const painel = corpo.querySelector('.v-img-escolha'), grade = corpo.querySelector('.v-img-grade'), bt = corpo.querySelector('[data-acao="trocar"]');
   let vez = 0;  // só vale a resposta da última busca (uma busca lenta não apaga a mais nova)
   const procurar = async termo => {
     if (!termo.trim()) return;
@@ -299,16 +353,15 @@ function desenharEscolha(el, c) {
         const b = e.target.closest('[data-k]'); if (!b) return;
         const x = l[+b.dataset.k];
         Object.assign(c, {commons: x.titulo, _mini: x.miniatura, _cred: x.autor + ' · ' + x.licenca, sem_imagem: false, _nada: false, busca_imagem: termo});
-        desenharEscolha(el, c);
+        painelFoto(corpo, c, i);
       };
     } catch (err) { if (minha === vez) grade.innerHTML = `<p class="aviso">${esc(err.message)}</p>`; }
   };
   bt.onclick = () => {
     painel.hidden = !painel.hidden; bt.setAttribute('aria-expanded', String(!painel.hidden));
-    if (!painel.hidden && !grade.innerHTML) procurar(el.querySelector('input').value);
+    if (!painel.hidden && !grade.innerHTML) procurar(corpo.querySelector('input').value);
   };
-  el.querySelector('form').onsubmit = e => { e.preventDefault(); procurar(el.querySelector('input').value); };
-  el.querySelector('[data-acao="sem"]').onclick = () => { Object.assign(c, {sem_imagem: true, commons: '', _mini: ''}); desenharEscolha(el, c); };
+  corpo.querySelector('form').onsubmit = e => { e.preventDefault(); procurar(corpo.querySelector('input').value); };
 }
 
 async function fazerVideo(r) {

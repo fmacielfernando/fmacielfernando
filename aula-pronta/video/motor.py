@@ -41,6 +41,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import banco_klipbolt  # noqa: E402
 import desenhos  # noqa: E402
 import imagens  # noqa: E402
 import voz  # noqa: E402
@@ -76,7 +77,17 @@ def normalizar(rot: dict) -> dict:
             c["falas"] = frases_de(c.get("narracao", ""))
             tela = _sem_emoji(c.get("texto_na_tela", ""))
             img = c.get("imagem") if isinstance(c.get("imagem"), dict) else None
-            if c.get("sem_imagem"):  # o professor escolheu: sem imagem, só o cartão
+            visual = c.get("visual") or ""
+            if not visual and not c.get("sem_imagem") and not str(c.get("commons") or "").startswith("File:") \
+                    and not (isinstance(c.get("desenho"), dict) and c["desenho"].get("desenho")) \
+                    and len(banco_klipbolt.citados(c.get("narracao", ""), 6)) >= 2:
+                visual = "desenho"  # a fala cita vários desenhos do acervo: lousa desenhada ao vivo
+            if visual == "desenho" and (c.get("lousa") or banco_klipbolt.citados(c.get("narracao", ""), 6)):
+                c["lousa"] = c.get("lousa") or True
+                img = None
+                c.setdefault("titulo", tela)
+                c["tipo"] = "imagem"
+            elif c.get("sem_imagem") or visual == "cartao":  # o professor escolheu: sem imagem, só o cartão
                 img = None
             elif str(c.get("commons") or "").startswith("File:"):  # imagem escolhida pelo professor
                 img = {"commons": c["commons"]}
@@ -84,7 +95,9 @@ def normalizar(rot: dict) -> dict:
                 img = c["desenho"]
             elif str(c.get("busca_imagem") or "").strip():
                 img = {"busca": str(c["busca_imagem"]).strip()[:80]}
-            if img:
+            if c.get("lousa"):
+                c.pop("imagem", None)
+            elif img:
                 c["imagem"] = img
                 c.setdefault("titulo", tela)
             elif re.search(r"\bpause\b", (tela + " " + c.get("narracao", "")).lower()) and "?" in c.get("narracao", ""):
@@ -125,6 +138,51 @@ def _imagem(pedido, t: dict, avisos: list) -> dict | None:
         return None
 
 
+def _plano_lousa(c: dict) -> list:
+    """Para cada fala da cena: (desenhos na lousa, os que aparecem agora, lugares reservados).
+    Desenho citado numa fala surge nessa fala. Desenho escolhido pelo professor e nunca citado entra aos poucos,
+    para a lousa estar completa na última fala."""
+    falas = [f["texto"] for f in c["falas"]]
+    citacoes = [banco_klipbolt.citados(texto, 6) for texto in falas]
+    if isinstance(c["lousa"], list):
+        escolhidos = [it for it in (banco_klipbolt.por_id(str(x)) for x in c["lousa"][:6]) if it]
+        ids = {e["id"] for e in escolhidos}
+        citacoes = [[it for it in cit if it["id"] in ids] for cit in citacoes]
+        citados_alguma_vez = {it["id"] for cit in citacoes for it in cit}
+        livres = [e for e in escolhidos if e["id"] not in citados_alguma_vez]
+    else:
+        livres = []
+    na_lousa, plano, livres_postos = [], [], 0
+    for i, texto in enumerate(falas):
+        entram = [{**it, "rotulo": banco_klipbolt.rotulo(it, texto)} for it in citacoes[i]]
+        meta = -(-len(livres) * (i + 1) // len(falas))  # quantos livres já deviam estar na lousa (arredonda para cima)
+        while livres_postos < meta:
+            entram.append({**livres[livres_postos], "rotulo": banco_klipbolt.rotulo(livres[livres_postos])})
+            livres_postos += 1
+        novos = []
+        for it in entram:
+            palavras = set(it["chave"].split())
+            repetido = any(palavras <= set(x["chave"].split()) or set(x["chave"].split()) <= palavras for x in na_lousa)
+            if not repetido and len(na_lousa) < 6:  # "nuvem" não entra se "nuvem de chuva" já está na lousa
+                na_lousa.append(it)
+                novos.append(it["id"])
+        plano.append((list(na_lousa), set(novos)))
+    return [(itens, novos, len(na_lousa)) for itens, novos in plano]  # len(na_lousa): lugares reservados desde o começo
+
+
+def _lousa_imagem(estado: tuple, t: dict) -> dict | None:
+    itens, novos, vagas = estado
+    if not itens:
+        return None
+    import hashlib
+    svg = banco_klipbolt.lousa_svg(itens, novos, t, vagas=vagas)
+    destino = desenhos.CACHE / ("lousa-" + hashlib.sha1(svg.encode()).hexdigest()[:16] + ".svg")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(svg, encoding="utf-8")
+    creditos = sorted({it["credito"] for it in itens if it.get("credito")})
+    return {"arquivo": str(destino), "desenho": True, "credito_curto": "", "credito": " | ".join(creditos)}
+
+
 def planejar(rot: dict, t: dict, formato: str, avisos: list) -> list[dict]:
     """Uma entrada por frase: o que a tela mostra enquanto ela é dita."""
     quadros, n_cenas = [], len(rot["cenas"])
@@ -133,8 +191,11 @@ def planejar(rot: dict, t: dict, formato: str, avisos: list) -> list[dict]:
         img = _imagem(c.get("imagem"), t, avisos)
         itens = c.get("itens", [])
         intro = 1 if itens and len(c["falas"]) == len(itens) + 1 else 0
+        lousa = _plano_lousa(c) if c.get("lousa") else None
         for i, f in enumerate(c["falas"]):
-            if f.get("imagem"):
+            if lousa:
+                img = _lousa_imagem(lousa[i], t)
+            elif f.get("imagem"):
                 img = _imagem(f["imagem"], t, avisos)
             quadros.append({
                 "tipo": tipo, "cena": ic, "fim_de_cena": i == len(c["falas"]) - 1,
@@ -150,9 +211,10 @@ def creditos(quadros: list, rot: dict) -> list[str]:
     vistos, linhas = set(), []
     for q in quadros:
         im = q.get("imagem") or {}
-        if im.get("credito") and im["credito"] not in vistos:
-            vistos.add(im["credito"])
-            linhas.append(im["credito"])
+        for cred in (im.get("credito") or "").split(" | "):  # a lousa junta os créditos dos seus desenhos
+            if cred and cred not in vistos:
+                vistos.add(cred)
+                linhas.append(cred)
     linhas += [f"Fonte: {f['nome']} — {f.get('url', '')}" for f in rot.get("fontes", [])]
     linhas.append("Desenhos, roteiro e montagem: Aula Pronta. Voz sintetizada (Microsoft Edge, pt-BR).")
     return linhas
@@ -163,24 +225,40 @@ def _ts(s: float, sep: str = ",") -> str:
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}{sep}{ms % 1000:03d}"
 
 
-def montar_video(pngs: list[Path], duracoes: list[float], trocas_de_cena: list[bool], audio: Path, destino: Path) -> None:
-    """Junta os quadros com fusões suaves; a duração de cada quadro casa com a fala (o áudio manda)."""
+def montar_video(pngs: list[Path], duracoes: list[float], trocas_de_cena: list[bool], audio: Path, destino: Path,
+                 animados: list | None = None) -> None:
+    """Junta os quadros com fusões suaves; a duração de cada quadro casa com a fala (o áudio manda).
+    Quadro com animação de entrada: toca a animação (sequência de JPG) e depois segura o último instante."""
     args = ["ffmpeg", "-y", "-loglevel", "error"]
     n = len(pngs)
+    animados = animados or [[] for _ in pngs]
+    filtros = []
     for i, (p, d) in enumerate(zip(pngs, duracoes)):
-        args += ["-loop", "1", "-framerate", str(FPS), "-t", f"{d + (TRANSICAO if i < n - 1 else 0):.3f}", "-i", str(p)]
+        total = d + (TRANSICAO if i < n - 1 else 0)
+        seq = animados[i]
+        if seq:
+            args += ["-framerate", str(FPS), "-start_number", "0", "-i", str(seq[0].with_name(seq[0].stem[:-3] + "%03d.jpg"))]
+            resto = total - len(seq) / FPS
+            pre = f"tpad=stop_mode=clone:stop_duration={resto:.3f}," if resto > 0 else ""
+            filtros.append(f"[{i}:v]{pre}trim=duration={total:.3f},fps={FPS},format=yuv420p,setsar=1,settb=AVTB,setpts=PTS-STARTPTS[p{i}]")
+        else:
+            args += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.3f}", "-i", str(p)]
+            filtros.append(f"[{i}:v]fps={FPS},format=yuv420p,setsar=1,settb=AVTB,setpts=PTS-STARTPTS[p{i}]")
     args += ["-i", str(audio)]
-    filtros, ultimo, acumulado = [], "[0:v]", 0.0
+    ultimo, acumulado = "[p0]", 0.0
     for i in range(1, n):
         acumulado += duracoes[i - 1]
         efeito = "smoothleft" if trocas_de_cena[i] else "fade"
-        filtros.append(f"{ultimo}[{i}:v]xfade=transition={efeito}:duration={TRANSICAO}:offset={acumulado:.3f}[v{i}]")
+        filtros.append(f"{ultimo}[p{i}]xfade=transition={efeito}:duration={TRANSICAO}:offset={acumulado:.3f}[v{i}]")
         ultimo = f"[v{i}]"
     filtros.append(f"{ultimo}format=yuv420p[saida]")
     args += ["-filter_complex", ";".join(filtros), "-map", "[saida]", "-map", f"{n}:a",
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS),
              "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", str(destino)]
     subprocess.run(args, check=True)
+    for seq in animados:  # as sequências só servem para montar
+        for q in seq:
+            q.unlink(missing_ok=True)
 
 
 def previa_html(rot: dict, quadros: list, tempos: list, info: dict) -> str:
@@ -201,8 +279,9 @@ def _fmt(s: float) -> str:
     return f"{int(s // 60)}:{s % 60:04.1f}"
 
 
-def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = False) -> dict:
+def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = False, animar: bool = True) -> dict:
     t0 = time.time()
+    animar = animar and not so_previa
     rot = normalizar(rot)
     formato = formato or rot.get("formato", "libras")
     t = tema(rot.get("seg", ""), rot.get("comp", ""), rot.get("ano", ""))
@@ -246,12 +325,19 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
 
     # quadros: um PNG por frase
     from desenhar import Desenhista
-    pngs = []
+    pngs, animados = [], []
+    anterior = None
     with Desenhista() as des:
         for i, q in enumerate(quadros):
-            if i % 4 == 0:
-                _estado(saida, f"Desenhando os quadros ({i + 1} de {len(quadros)})", 45 + int(25 * i / len(quadros)))
-            pngs.append(des.png(quadro_html(q, t, formato), pasta_q / f"{i:03d}.png"))
+            if i % 3 == 0:
+                _estado(saida, f"Desenhando e animando os quadros ({i + 1} de {len(quadros)})", 45 + int(25 * i / len(quadros)))
+            # anima quando aparece algo novo no quadro (outra imagem, outro tópico, outra cena); só a legenda mudou: quadro parado
+            chave = (q["cena"], q["tipo"], (q.get("imagem") or {}).get("arquivo"), q.get("item_atual"), q.get("texto"))
+            entra = animar and chave != anterior
+            anterior = chave
+            seq, _ = des.animacao(quadro_html(q, t, formato, entrada=entra), pasta_q / f"{i:03d}.png", FPS)
+            pngs.append(pasta_q / f"{i:03d}.png")
+            animados.append(seq)
         if formato == "libras":  # uma imagem de conferência com o espaço do intérprete marcado
             des.png(quadro_html(quadros[min(2, len(quadros) - 1)], t, formato, previa=True), saida / "zona-libras.png")
     for h in pasta_q.glob("*.html"):
@@ -261,7 +347,7 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
     trocas = [i > 0 and quadros[i]["cena"] != quadros[i - 1]["cena"] for i in range(len(quadros))]
     if not so_previa:
         _estado(saida, "Montando o vídeo", 75)
-        montar_video(pngs, duracoes, trocas, audio, saida / "video.mp4")
+        montar_video(pngs, duracoes, trocas, audio, saida / "video.mp4", animados)
 
     # legendas (os mesmos tempos das frases)
     srt, vtt = [], ["WEBVTT", ""]
@@ -288,6 +374,7 @@ if __name__ == "__main__":
     ap.add_argument("roteiro"), ap.add_argument("saida")
     ap.add_argument("--formato", choices=["libras", "cheio"])
     ap.add_argument("--so-previa", action="store_true", help="só os quadros e a prévia, sem montar o MP4")
+    ap.add_argument("--sem-animacao", action="store_true", help="quadros parados (mais rápido)")
     a = ap.parse_args()
-    info = gerar(json.loads(Path(a.roteiro).read_text(encoding="utf-8")), Path(a.saida), a.formato, a.so_previa)
+    info = gerar(json.loads(Path(a.roteiro).read_text(encoding="utf-8")), Path(a.saida), a.formato, a.so_previa, not a.sem_animacao)
     print(json.dumps({k: info[k] for k in ("titulo", "duracao_s", "quadros", "formato", "avisos", "gerado_em_s")}, ensure_ascii=False, indent=1))

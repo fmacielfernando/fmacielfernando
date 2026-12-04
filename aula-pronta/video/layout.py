@@ -65,29 +65,28 @@ body::after{{content:"";position:absolute;left:0;top:0;width:12px;height:100%;ba
 h1{{font:700 56px/1.08 Lexend;letter-spacing:-.01em;text-shadow:none;display:flex;align-items:baseline;gap:22px}}
 h1 .t{{min-width:0;overflow:hidden;text-overflow:ellipsis}}
 h1 .num{{font:600 30px Lexend;color:#111;background:{ac};padding:4px 12px;border-radius:3px;letter-spacing:.04em;transform:translateY(-8px)}}
-.quadro{{border-radius:6px;box-shadow:0 30px 70px -25px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.14);background:#11141B}}
-.fundoimg{{opacity:.35;filter:blur(40px) saturate(.9) brightness(.7)}}
+.quadro{{border-radius:6px;box-shadow:0 30px 70px -25px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.14);background:#FFFFFF}}
 .faixa{{border-radius:2px;font:700 36px/1.1 Lexend;text-transform:uppercase;letter-spacing:.04em;left:0;top:28px;padding:12px 26px 12px 30px;
   clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%)}}
 .credito{{border-radius:2px}}
 .legenda{{border-radius:4px;background:rgba(8,10,15,.86);border-left:10px solid {ac};padding-left:32px}}
 .progresso{{height:6px;border-radius:0;background:rgba(255,255,255,.14)}}
 .progresso i{{border-radius:0}}
-.claro{{background:#151925;color:#EEF0F5;box-shadow:0 30px 70px -25px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.10)}}
+.claro{{background:#FFFFFF;color:#1d1f27}}
 .ideia{{align-items:flex-start;text-align:left;padding:60px 80px;border-left:14px solid {ac}}}
-.ideia b{{font:700 88px/1.05 Lexend;color:#fff;letter-spacing:-.015em}}
-.ideia span{{color:rgba(255,255,255,.75);font:400 42px/1.3 Lexend}}
-.lista li{{color:rgba(255,255,255,.42);font:500 38px/1.2 Lexend}}
-.lista li::before{{border-radius:2px;background:rgba(255,255,255,.2)}}
-.lista li.ja{{color:rgba(255,255,255,.78)}}
-.lista li.agora{{color:#fff;font-weight:700}}
-.pausa{{background:#151925;color:#fff}}
-.pausa .ideia b{{color:{ac};font:600 32px Lexend;letter-spacing:.2em;text-transform:uppercase}}
-.pausa .ideia span{{color:#fff;font:700 54px/1.2 Lexend}}
+.ideia b{{font:700 88px/1.05 Lexend;color:#14161D;letter-spacing:-.015em}}
+.ideia span{{color:#3a3d48;font:400 42px/1.3 Lexend}}
+.lista li{{color:#9a9cab;font:500 38px/1.2 Lexend}}
+.lista li::before{{border-radius:2px;background:#d4d6de}}
+.lista li.ja{{color:#3a3d48}}
+.lista li.agora{{color:#111;font-weight:700}}
+.pausa{{background:#FFFFFF;color:#111}}
+.pausa .ideia b{{color:{t["c1"]};font:600 32px Lexend;letter-spacing:.2em;text-transform:uppercase}}
+.pausa .ideia span{{color:#111;font:700 54px/1.2 Lexend}}
 .pausa .icone{{background:{ac};border-radius:6px;width:96px;height:96px}}
-.pausa .icone i{{background:#151925;width:16px;height:44px;border-radius:2px}}
-.creditos{{color:rgba(255,255,255,.82)}}
-.creditos h3{{color:{ac};font:600 26px Lexend;letter-spacing:.16em;text-transform:uppercase}}
+.pausa .icone i{{background:#111;width:16px;height:44px;border-radius:2px}}
+.creditos{{color:#2b2d36}}
+.creditos h3{{color:{t["c1"]};font:600 26px Lexend;letter-spacing:.16em;text-transform:uppercase}}
 .abertura h1{{font-size:96px;display:block;letter-spacing:-.02em}}
 .abertura .kicker{{position:absolute;left:{x}px;top:236px;font:600 28px Lexend;letter-spacing:.24em;text-transform:uppercase;color:{ac}}}
 .abertura .sub{{font:400 40px Lexend;color:rgba(255,255,255,.8);border-left:6px solid {ac};padding-left:24px}}
@@ -120,18 +119,18 @@ h1{{position:absolute;left:{x}px;top:126px;width:{w}px;font:{t["peso_titulo"]} 5
   text-shadow:0 3px 18px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .quadro{{position:absolute;left:{x}px;top:218px;width:{w}px;height:596px;border-radius:{raio}px;overflow:hidden;
   background:#fff;box-shadow:0 30px 60px -20px rgba(0,0,0,.45), 0 0 0 {borda}px {_rgba("#FFFFFF", .28)}}}
-.fundoimg{{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(36px) saturate(1.1);opacity:.55}}
+.foto{{position:absolute;inset:26px 26px 44px 26px;width:calc(100% - 52px);height:calc(100% - 70px);object-fit:contain}}
 .img{{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}}
 .faixa{{position:absolute;left:28px;top:28px;max-width:80%;font:{t["peso_titulo"]} 44px/1.1 '{t["titulo"]}';
   color:#1b1b1b;background:{t["acento"]};padding:14px 28px;border-radius:{max(10, raio // 2)}px;box-shadow:0 10px 24px rgba(0,0,0,.25)}}
-.credito{{position:absolute;right:14px;bottom:10px;font:400 17px Atkinson;color:#fff;background:rgba(0,0,0,.55);
+.credito{{position:absolute;right:14px;bottom:8px;font:400 17px Atkinson;color:#5a5d68;background:none;
   padding:3px 10px;border-radius:8px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .legenda{{position:absolute;left:{x}px;top:846px;width:{w}px;min-height:150px;display:flex;align-items:center;
   font:700 40px/1.28 Atkinson;color:#fff;background:rgba(10,10,20,.80);padding:18px 34px;border-radius:{max(12, raio // 2)}px}}
 .progresso{{position:absolute;left:{x}px;top:1050px;width:{w}px;height:8px;border-radius:8px;background:{_rgba("#FFFFFF", .22)}}}
 .progresso i{{display:block;height:100%;border-radius:8px;background:{t["acento"]}}}
 /* quadro de texto, lista e pergunta */
-.claro{{background:#FBFAF7;color:#1d1d26}}
+.claro{{background:#FFFFFF;color:#1d1d26}}
 .ideia{{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
   padding:40px 70px;gap:26px}}
 .ideia b{{font:{t["peso_titulo"]} 110px/1.05 '{t["titulo"]}';color:{t["c1"]}}}
@@ -169,10 +168,48 @@ def _img(q: dict | None) -> str:
         return f'<div style="position:absolute;inset:0;background:#fff"></div><div style="position:absolute;inset:96px 20px 16px 20px">{svg}</div>'
     uri = Path(q["arquivo"]).resolve().as_uri()
     cred = f'<div class="credito">{_e(q.get("credito_curto"))}</div>' if q.get("credito_curto") else ""
-    return f'<div class="fundoimg" style="background-image:url(\'{uri}\')"></div><img class="img" src="{uri}">{cred}'
+    return f'<img class="foto" src="{uri}">{cred}'
 
 
-def quadro_html(f: dict, t: dict, formato: str = "libras", previa: bool = False) -> str:
+ANIMACAO = """
+// Animação de entrada do quadro. O motor congela o tempo e fotografa quadro a quadro:
+// __anim.preparar() cria as animações (pausadas) e devolve a duração; __anim.tempo(s) leva tudo ao instante s.
+window.__anim = {
+  preparar() {
+    if (!document.body.classList.contains('entra')) return 0;
+    const fim = [];
+    const ani = (el, kf, o) => { const a = el.animate(kf, Object.assign({fill: 'both', easing: 'cubic-bezier(.2,.8,.2,1)'}, o)); a.pause();
+      fim.push(((o.delay || 0) + o.duration) / 1000); };
+    document.querySelectorAll('.foto').forEach(el => ani(el, [{opacity: 0, transform: 'scale(.88) translateY(36px)'}, {opacity: 1, transform: 'none'}], {duration: 750}));
+    document.querySelectorAll('.quadro svg').forEach(svg => {   // desenho: cada traço é desenhado, depois pintado
+      // lousa: só os desenhos novos desta fala são traçados; os outros já estavam lá
+      const novos = svg.hasAttribute('data-lousa') || svg.querySelector('[data-novo]') ? [...svg.querySelectorAll('[data-novo]')] : [svg];
+      novos.forEach((grupo, g) => {
+        const tracos = [...grupo.querySelectorAll('path,line,circle,rect,polyline,polygon,ellipse')]
+          .filter(e => (e.getAttribute('stroke') || 'none') !== 'none');
+        const n = Math.max(1, tracos.length), total = Math.min(2400, 600 + n * 110), cada = Math.max(380, 1.7 * total / n);
+        tracos.forEach((e, k) => {
+          const L = e.getTotalLength ? Math.ceil(e.getTotalLength()) + 2 : 2000, d0 = 0.8 * total * k / n;
+          e.style.strokeDasharray = L;
+          ani(e, [{strokeDashoffset: L}, {strokeDashoffset: 0}], {duration: cada, delay: d0, easing: 'ease-in-out'});
+          if ((e.getAttribute('fill') || 'none') !== 'none') ani(e, [{fillOpacity: 0}, {fillOpacity: 1}], {duration: 380, delay: d0 + 0.75 * cada});
+        });
+        grupo.querySelectorAll('[data-pinta]').forEach(e => ani(e, [{fillOpacity: 0}, {fillOpacity: 1}], {duration: 500, delay: 0.85 * total}));
+        grupo.querySelectorAll('image').forEach(e => ani(e, [{opacity: 0, transform: 'scale(.85)', transformOrigin: 'center', transformBox: 'fill-box'}, {opacity: 1, transform: 'none', transformOrigin: 'center', transformBox: 'fill-box'}], {duration: 700}));
+        grupo.querySelectorAll('text').forEach(e => ani(e, [{opacity: 0, transform: 'translateY(10px)'}, {opacity: 1, transform: 'none'}], {duration: 420, delay: 0.75 * total}));
+      });
+    });
+    document.querySelectorAll('.faixa').forEach(el => ani(el, [{opacity: 0, transform: 'translateX(-50px)'}, {opacity: 1, transform: 'none'}], {duration: 520, delay: 380}));
+    document.querySelectorAll('.lista li.agora').forEach(el => ani(el, [{opacity: .25, transform: 'translateX(26px)'}, {opacity: 1, transform: 'none'}], {duration: 520}));
+    document.querySelectorAll('.ideia > *').forEach((el, k) => ani(el, [{opacity: 0, transform: 'translateY(30px)'}, {opacity: 1, transform: 'none'}], {duration: 600, delay: 160 * k}));
+    return fim.length ? Math.max(...fim) : 0;
+  },
+  tempo(s) { document.getAnimations().forEach(a => { a.currentTime = s * 1000; }); }
+};
+"""
+
+
+def quadro_html(f: dict, t: dict, formato: str = "libras", previa: bool = False, entrada: bool = False) -> str:
     """f: {tipo, titulo, legenda, imagem, faixa, itens, item_atual, texto, sub, progresso, ano, creditos}"""
     tipo = f.get("tipo", "imagem")
     f2 = t["seg"] == "AF"
@@ -215,4 +252,4 @@ def quadro_html(f: dict, t: dict, formato: str = "libras", previa: bool = False)
     prog = f'<div class="progresso"><i style="width:{100 * f.get("progresso", 0):.1f}%"></i></div>'
     zona = ('<div class="zona">Intérprete de Libras<br>(espaço reservado)</div>' if previa and formato == "libras" else "")
     return (f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>{css(t, formato)}</style></head>'
-            f'<body>{topo}{corpo}{legenda}{prog}{zona}</body></html>')
+            f'<body class="{"entra" if entrada else ""}">{topo}{corpo}{legenda}{prog}{zona}<script>{ANIMACAO}</script></body></html>')

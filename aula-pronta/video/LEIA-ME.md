@@ -3,7 +3,7 @@
 Transforma um roteiro em JSON numa videoaula MP4 (1920×1080) com narração, legenda e espaço para o intérprete de Libras.
 Tudo é feito por código: desenhos gerados, banco de imagens e moldes visuais. **Nenhuma IA é obrigatória.**
 
-Um vídeo de 2 minutos sai em cerca de 2 minutos num computador comum.
+Um vídeo de 2 minutos sai em cerca de 2 minutos num computador comum, com as animações.
 
 ## Instalar (uma vez)
 
@@ -63,6 +63,29 @@ o professor escolhe "com espaço para Libras" ou "tela cheia", acompanha o andam
 - Antes de fazer o vídeo, o professor vê a imagem de cada cena e pode **trocar**: escolher outra entre 8 do banco, procurar outra palavra ou deixar a cena **sem imagem**, só com o cartão de texto.
   A escolha vai ao motor pelo nome exato do arquivo (`"commons": "File:..."`), e mesmo assim passa de novo pelo filtro de licença e de conteúdo.
 - Cena sem imagem confiável vira um cartão com o texto da tela, e "Pause e responda" vira o quadro de pergunta.
+
+## Lousa animada (acervo do KlipBolt)
+
+Uma cena pode mostrar uma **lousa** em vez de foto. Os desenhos são traçados no quadro, traço a traço, e depois pintados.
+Cada desenho surge na frase da narração que fala dele ("o **sol** aquece…" → o sol aparece nessa hora), e a lousa vai se completando.
+
+- Os desenhos vêm do acervo do KlipBolt, que é só lido, nunca alterado nem copiado para este repositório:
+  - `biblioteca_v3`: traços vetoriais;
+  - `biblioteca_auto`: ícones de licença MIT, Apache ou ISC, com crédito;
+  - `biblioteca_figuras`: figuras recortadas.
+  - A pasta fica em `KLIPBOLT_BIBLIOTECA` ou, se essa variável não estiver definida, em `~/projetos/klipbolt/runtime/prototipo-boneco`.
+  - Sem essa pasta, a lousa só não aparece; foto, cartão e desenhos de matemática continuam funcionando.
+- **Automático:** se a narração de uma cena cita 2 ou mais desenhos do acervo, a cena já começa como lousa.
+- **Na aba 🎬:** o professor escolhe por cena entre 📷 Foto, ✏️ Desenho animado ou 🔤 Só texto, tira desenhos e procura outros no acervo (até 6 por cena).
+- **No roteiro:** `"visual": "desenho"` e `"lousa": ["v3:sol", "v3:nuvem_chuva"]`. Um desenho escolhido que a fala nunca cita entra aos poucos ao longo da cena.
+- Testar a busca: `.venv/bin/python banco_klipbolt.py "O sol aquece a água e forma nuvens de chuva."`
+- O acervo ainda não tem nada sobre culturas indígenas ou afro-brasileiras: nesses temas, use fotos e o banco curado.
+
+## Animação
+
+As fotos surgem no quadro branco com um movimento suave, os desenhos são traçados e os tópicos das listas deslizam.
+A animação só acontece quando algo novo aparece. Quando só a legenda muda, o quadro fica parado.
+`--sem-animacao` faz quadros parados, o que é mais rápido.
 
 ## Imagens
 

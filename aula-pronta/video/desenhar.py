@@ -43,6 +43,27 @@ class Desenhista:
                 self._pag = self._nav.new_page(viewport={"width": LARGURA, "height": ALTURA})
         return destino
 
+    def animacao(self, html: str, destino: Path, fps: int = 30) -> tuple[list[Path], float]:
+        """Fotografa a animação de entrada do quadro (destino_000.jpg, destino_001.jpg...) e o estado final em destino.png.
+        Devolve (quadros da animação, duração em segundos). Sem animação: ([], 0) e só o PNG final."""
+        destino = Path(destino).resolve()
+        fonte = destino.with_suffix(".html")
+        fonte.write_text(html, encoding="utf-8")
+        self._pag.goto(fonte.as_uri(), wait_until="load")
+        self._pag.evaluate("document.fonts.ready")
+        dur = float(self._pag.evaluate("window.__anim ? __anim.preparar() : 0") or 0)
+        quadros = []
+        if dur > 0:
+            n = int(dur * fps) + 2  # o último quadro já é o estado final (senão a fusão com a próxima frase "fantasma")
+            for k in range(n):
+                self._pag.evaluate(f"__anim.tempo({min(k / fps, dur + 0.05)})")
+                q = destino.with_name(f"{destino.stem}_{k:03d}.jpg")
+                self._pag.screenshot(path=str(q), type="jpeg", quality=92, timeout=20000)
+                quadros.append(q)
+            self._pag.evaluate(f"__anim.tempo({dur + 1})")
+        self._pag.screenshot(path=str(destino), type="png", timeout=20000)
+        return quadros, (len(quadros) / fps if quadros else 0.0)
+
     def __exit__(self, *a):
         self._nav.close()
         self._pw.stop()

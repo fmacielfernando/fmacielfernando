@@ -17,6 +17,7 @@ import re
 import secrets
 import threading
 import time
+import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -28,6 +29,7 @@ import videos
 import sys as _sys
 _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "video"))
 import imagens  # noqa: E402  (banco de imagens do motor: só biblioteca padrão)
+import banco_klipbolt  # noqa: E402  (acervo de desenhos do KlipBolt, só leitura)
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(PASTA, "web")
@@ -100,7 +102,9 @@ def _roteiro_limpo(r) -> dict:
         cenas.append({"n": len(cenas) + 1, "narracao": txt(c.get("narracao"), 600), "texto_na_tela": txt(c.get("texto_na_tela"), 80),
                       "busca_imagem": txt(c.get("busca_imagem"), 80), "desenho": des,
                       "commons": commons if commons.startswith("File:") and "\n" not in commons else "",
-                      "sem_imagem": bool(c.get("sem_imagem"))})
+                      "sem_imagem": bool(c.get("sem_imagem")),
+                      "visual": c.get("visual") if c.get("visual") in ("foto", "desenho", "cartao") else "",
+                      "lousa": [str(x)[:120] for x in c.get("lousa", [])][:6] if isinstance(c.get("lousa"), list) else []})
     fontes = [{"nome": txt(f.get("nome"), 120), "url": txt(f.get("url"), 300)}
               for f in (r.get("fontes") or [])[:5] if isinstance(f, dict) and str(f.get("url", "")).startswith("http")]
     seg = r.get("seg") if r.get("seg") in ("EI", "AI", "AF") else ""
@@ -209,6 +213,21 @@ class Handler(SimpleHTTPRequestHandler):
             q = dict(p.split("=", 1) for p in (self.path.split("?", 1) + [""])[1].split("&") if "=" in p)
             r = videos.estado(q.get("id", ""))
             return self._json(r, 404 if "erro" in r and "estado" not in r else 200)
+        if rota == "/api/video/desenho":
+            q = dict(p.split("=", 1) for p in (self.path.split("?", 1) + [""])[1].split("&") if "=" in p)
+            it = banco_klipbolt.por_id(urllib.parse.unquote(q.get("id", "")))
+            if not it:
+                return self._json({"erro": "desenho não encontrado"}, 404)
+            if it["tipo"] == "figura":
+                return self._arquivo(it["arquivo"])
+            corpo = banco_klipbolt.miniatura_svg(it).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
         if rota.startswith("/api/video/arquivo/"):
             partes = rota[len("/api/video/arquivo/"):].split("/", 1)
             arq = videos.caminho(partes[0], partes[1]) if len(partes) == 2 else None
@@ -252,6 +271,18 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"candidatas": candidatas_de_imagem(str(d.get("termo", "")))})
             except Exception as e:  # noqa: BLE001  (sem internet ou Commons fora do ar)
                 return self._json({"erro": f"o banco de imagens não respondeu ({type(e).__name__})"}, 502)
+
+        if rota == "/api/video/desenhos":
+            if d.get("termo"):
+                itens = banco_klipbolt.buscar(str(d["termo"])[:60], 12)
+                lista = [{"id": it["id"], "rotulo": banco_klipbolt.rotulo(it)} for it in itens]
+            else:
+                texto = str(d.get("texto", ""))[:1500]
+                itens = banco_klipbolt.citados(texto, 6)
+                lista = [{"id": it["id"], "rotulo": banco_klipbolt.rotulo(it, texto)} for it in itens]
+            for x in lista:
+                x["miniatura"] = "/api/video/desenho?id=" + urllib.parse.quote(x["id"])
+            return self._json({"itens": lista, "acervo": banco_klipbolt.disponivel()})
 
         if rota == "/api/video/gerar":
             r = _roteiro_limpo(d.get("roteiro"))
