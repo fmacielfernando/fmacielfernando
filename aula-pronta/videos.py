@@ -60,7 +60,7 @@ def pedir(roteiro: dict, formato: str) -> dict:
         with open(os.path.join(_pasta(id_), "roteiro.json"), "w", encoding="utf-8") as f:
             json.dump(roteiro, f, ensure_ascii=False)
         _jobs[id_] = {"estado": "fila", "formato": formato, "inicio": time.time(),
-                      "lento": str(roteiro.get("narrador", "")).startswith("qwen:")}
+                      "lento": str(roteiro.get("narrador", "")).startswith(("qwen:", "minha:"))}
         _fila.append(id_)
         if not _trabalhando:
             _trabalhando = True

@@ -4,6 +4,8 @@ Narradores:
   kokoro        Kokoro (voz neural local, sem internet; padrão). Roda no ambiente de voz do KlipBolt (KOKORO_PYTHON).
                 Fund 1: pf_dora um pouco mais devagar; Fund 2: pm_alex.
   edge          vozes neurais do Microsoft Edge (precisam de internet): Francisca no Fund 1, Antonio no Fund 2.
+  minha:<nome>  a voz do professor pelo motor de voz próprio (~/projetos/motor-voz): o Kokoro fala e o conversor põe o timbre
+                de uma gravação APROVADA no laboratório de vozes. ~95% parecida com a voz real, ~3x a duração da fala.
   qwen:<voz>    voz clonada do próprio professor (Qwen3-TTS, KlipBolt). Só no processador: ~15x mais lenta que o vídeo.
 Se o narrador escolhido falhar, o vídeo sai com o Edge e o aviso vai para o info.json. Sem internet nem Kokoro,
 gera silêncio com a duração estimada da fala, para dar para testar o vídeo mesmo assim.
@@ -26,6 +28,7 @@ _KB = Path(os.environ.get("KLIPBOLT_RUNTIME") or Path.home() / "projetos/klipbol
 KOKORO_PY = Path(os.environ.get("KOKORO_PYTHON") or _KB / "teste-voz/.venv/bin/python")
 KOKORO_MOD = Path(os.environ.get("KOKORO_MODELOS") or _KB / "teste-voz/modelos")
 KOKORO_VOZES = {"AI": ("pf_dora", 0.92), "AF": ("pm_alex", 1.0)}
+MOTOR_VOZ = Path(os.environ.get("MOTOR_VOZ") or Path.home() / "projetos/motor-voz")
 QWEN_PY = Path(os.environ.get("QWEN_TTS_PYTHON") or _KB / "teste-voz/.venv-qwen/bin/python")
 QWEN_SCRIPT = _KB / "teste-voz/clona_lote.py"
 QWEN_VOZES = _KB / "estudio_canal/vozes"
@@ -33,7 +36,17 @@ QWEN_VOZES = _KB / "estudio_canal/vozes"
 
 def narradores() -> list[dict]:
     """Os narradores que funcionam neste computador (para a tela do professor)."""
-    lista = [{"id": "kokoro", "nome": "Kokoro (voz local, sem internet)", "ok": KOKORO_PY.exists() and (KOKORO_MOD / "kokoro-v1.0.onnx").exists()},
+    lista = []
+    if (MOTOR_VOZ / ".venv/bin/python").exists() and (MOTOR_VOZ / "lote.py").exists():
+        for m in sorted((MOTOR_VOZ / "referencias").glob("*/meta.json")):
+            try:
+                d = json.loads(m.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if d.get("aprovada") and (m.parent / "gravacao1.wav").exists():
+                lista.append({"id": f"minha:{m.parent.name}", "nome": f"Minha voz: {d.get('autor') or m.parent.name} (Kokoro + conversor)",
+                              "ok": True})
+    lista += [{"id": "kokoro", "nome": "Kokoro (voz local, sem internet)", "ok": KOKORO_PY.exists() and (KOKORO_MOD / "kokoro-v1.0.onnx").exists()},
              {"id": "edge", "nome": "Microsoft Edge (precisa de internet)", "ok": True}]
     nomes = {}
     try:
@@ -66,6 +79,11 @@ def _lote(frases: list[str], narrador: str, seg: str) -> list[Path]:
     if narrador == "kokoro":
         voz, rapidez = KOKORO_VOZES.get(seg, KOKORO_VOZES["AI"])
         marca = f"kokoro|{voz}|{rapidez}"
+    elif narrador.startswith("minha:"):
+        voz, rapidez = narrador.split(":", 1)[1], 1.0
+        ref = MOTOR_VOZ / "referencias" / voz / "gravacao1.wav"
+        cfg = (MOTOR_VOZ / "config.json").read_text(encoding="utf-8") if (MOTOR_VOZ / "config.json").exists() else ""
+        marca = f"minha|{voz}|{ref.stat().st_mtime_ns if ref.exists() else 0}|{cfg}"  # gravação ou voz de base nova -> grava de novo
     else:
         voz, rapidez = narrador.split(":", 1)[1], 1.0
         marca = f"qwen|{voz}"
@@ -77,6 +95,10 @@ def _lote(frases: list[str], narrador: str, seg: str) -> list[Path]:
             pedido.write_text(json.dumps({"modelo": str(KOKORO_MOD / "kokoro-v1.0.onnx"), "vozes": str(KOKORO_MOD / "voices-v1.0.bin"),
                                           "itens": [[w, f, voz, rapidez] for w, f in faltam]}, ensure_ascii=False), encoding="utf-8")
             cmd = [str(KOKORO_PY), str(AQUI / "voz_kokoro.py"), str(pedido)]
+        elif narrador.startswith("minha:"):
+            pedido.write_text(json.dumps({"voz": "padrao", "timbre": voz, "itens": [[w, f] for w, f in faltam]},
+                                         ensure_ascii=False), encoding="utf-8")
+            cmd = [str(MOTOR_VOZ / ".venv/bin/python"), str(MOTOR_VOZ / "lote.py"), str(pedido)]
         else:
             ref = QWEN_VOZES / voz
             ref_txt = (ref / "ref.txt").read_text(encoding="utf-8") if (ref / "ref.txt").exists() else ""
@@ -84,7 +106,8 @@ def _lote(frases: list[str], narrador: str, seg: str) -> list[Path]:
                                          ensure_ascii=False), encoding="utf-8")
             cmd = ["nice", "-n", "10", str(QWEN_PY), str(QWEN_SCRIPT), str(pedido)]
         try:
-            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=6 * 3600)
+            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=6 * 3600,
+                           cwd=str(MOTOR_VOZ) if narrador.startswith("minha:") else None)
         finally:
             pedido.unlink(missing_ok=True)
     for w in saidas:
@@ -134,7 +157,7 @@ async def _uma(texto: str, voz: str, ritmo: str, sem: asyncio.Semaphore) -> tupl
 def gravar(frases: list[str], voz: str, ritmo: str = "+0%", narrador: str = "edge", seg: str = "AI",
            avisos: list | None = None) -> tuple[list[Path], bool]:
     """Devolve um .wav por frase e se todas saíram com voz de verdade. voz/ritmo: a voz do Edge (reserva)."""
-    if narrador == "kokoro" or narrador.startswith("qwen:"):
+    if narrador == "kokoro" or narrador.startswith(("qwen:", "minha:")):
         try:
             return _lote(frases, narrador, seg), True
         except Exception as e:  # noqa: BLE001

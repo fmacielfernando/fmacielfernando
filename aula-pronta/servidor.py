@@ -117,8 +117,8 @@ def _roteiro_limpo(r) -> dict:
 
 def _narrador(n) -> str:
     """Só um narrador que existe neste computador (kokoro, edge ou qwen:<voz própria>)."""
-    validos = {x["id"] for x in voz.narradores()}
-    return n if isinstance(n, str) and n in validos else ("kokoro" if "kokoro" in validos else "edge")
+    validos = [x["id"] for x in voz.narradores()]  # o primeiro é o padrão (a voz do professor, se houver uma aprovada)
+    return n if isinstance(n, str) and n in validos else (validos[0] if validos else "edge")
 
 
 def _int(v, padrao, minimo, maximo):

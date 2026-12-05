@@ -221,7 +221,7 @@ function renderRoteiro(r) {
         <label class="opcao"><input type="radio" name="v-formato" value="libras" checked> 🤟 Com espaço para intérprete de Libras</label>
         <label class="opcao"><input type="radio" name="v-formato" value="cheio"> 🖥️ Tela cheia</label>
         ${arr(INFO.narradores).length ? `<p style="margin:10px 0 4px"><b>🎙️ Narrador</b></p>` + arr(INFO.narradores).map((n, k) => `<label class="opcao"><input type="radio" name="v-narrador" value="${esc(n.id)}" ${k === 0 ? 'checked' : ''}> ${esc(n.nome)}</label>`).join('')
-          + `<p class="v-img-info">A sua voz clonada roda no processador e demora: uns 15 minutos para cada minuto de vídeo. Dá para deixar gerando e voltar depois.</p>` : ''}
+          + `<p class="v-img-info">"Minha voz" leva uns 3 minutos para cada minuto de vídeo; a clonada pelo Qwen, uns 15. Dá para deixar gerando e voltar depois.</p>` : ''}
       </div>
       <p style="margin:12px 0 0"><button class="btn prim" id="v-fazer">🎬 Fazer o vídeo</button></p>
       <div id="v-andamento" aria-live="polite"></div>

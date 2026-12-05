@@ -122,7 +122,8 @@ Com `--formato cheio` o quadro ocupa a tela toda, para os vídeos que não terã
 ## Narrador, cores e lousa que constrói a ideia
 
 - **Narrador** (escolha na aba 🎬, antes de fazer o vídeo):
-  - **Kokoro** (padrão): voz neural local, sem internet. Fund 1 usa `pf_dora`, um pouco mais devagar; Fund 2 usa `pm_alex`. Roda no ambiente de voz do KlipBolt (`KOKORO_PYTHON`, `KOKORO_MODELOS`), pelo `voz_kokoro.py`.
+  - **Kokoro**: voz neural local, sem internet. Fund 1 usa `pf_dora`, um pouco mais devagar; Fund 2 usa `pm_alex`. Roda no ambiente de voz do KlipBolt (`KOKORO_PYTHON`, `KOKORO_MODELOS`), pelo `voz_kokoro.py`.
+  - **Minha voz** (padrão quando existe uma gravação aprovada): o motor de voz próprio (`~/projetos/motor-voz`, fora deste repositório). O Kokoro fala e um conversor de voz (Chatterbox VC) põe o timbre de uma gravação **aprovada** no Laboratório de vozes (http://localhost:8102). Fica cerca de 95% parecida com a voz real e leva uns 3 minutos para cada minuto de vídeo. Variável de ambiente: `MOTOR_VOZ`.
   - **Edge**: as vozes do Microsoft Edge (precisa de internet). É também a reserva se outro narrador falhar.
   - **Minha voz (Qwen)**: a voz clonada do professor, gerada pelo `clona_lote.py` do KlipBolt. Roda no processador e leva cerca de 15 minutos para cada minuto de vídeo.
 - **Duração**: 3, 4, 5, 7 ou 10 minutos, como no KlipBolt. A IA escreve cerca de 140 palavras por minuto no Fund 1 e 165 no Fund 2.

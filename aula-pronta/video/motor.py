@@ -317,10 +317,14 @@ def gerar(rot: dict, saida: Path, formato: str | None = None, so_previa: bool = 
 
     # voz: uma gravação por frase
     falas = [q["fala"] for q in quadros if q["fala"]]
-    narrador = str(rot.get("narrador") or os.environ.get("NARRADOR") or "kokoro")
-    if narrador == "kokoro" and not any(n["id"] == "kokoro" for n in voz.narradores()):
-        narrador = "edge"
-    _estado(saida, "Gravando a narração" + (" com a sua voz (demora: uns 15 minutos por minuto de vídeo)" if narrador.startswith("qwen:") else ""), 25)
+    disponiveis = [n["id"] for n in voz.narradores()]
+    narrador = str(rot.get("narrador") or os.environ.get("NARRADOR") or (disponiveis[0] if disponiveis else "edge"))
+    if narrador not in disponiveis and narrador != "edge":
+        avisos.append(f"O narrador {narrador} não está disponível; usei {disponiveis[0] if disponiveis else 'edge'}.")
+        narrador = disponiveis[0] if disponiveis else "edge"
+    demora = {"qwen": " com a sua voz clonada (uns 15 minutos por minuto de vídeo)",
+              "minha": " com a sua voz (uns 3 minutos por minuto de vídeo)"}.get(narrador.split(":")[0], "")
+    _estado(saida, "Gravando a narração" + demora, 25)
     wavs, com_voz = voz.gravar(falas, t["voz"], t["ritmo"], narrador, t["seg"], avisos) if falas else ([], True)
     if not com_voz:
         avisos.append("Sem conexão com o serviço de voz: o vídeo saiu com silêncio no lugar da narração.")
